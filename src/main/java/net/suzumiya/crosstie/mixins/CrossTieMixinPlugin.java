@@ -360,11 +360,22 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasJourneyMap = isModPresent("journeymap");
             shouldApply = isClient && hasJourneyMap;
             debugReason = "isClient=" + isClient + ", JourneyMap=" + hasJourneyMap;
+        } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.mimic.")) {
+            boolean hasAnyMimic = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
+            shouldApply = isClient && hasAnyMimic;
+            debugReason = "isClient=" + isClient + ", kwsmmod=" + isModPresent("kwsmmod")
+                    + ", BambooMod=" + isModPresent("BambooMod") + ", h10bm=" + isModPresent("h10bm");
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.recipeplus.")) {
             boolean hasRecipePlus = isModPresent("RecipePlusMod");
+            boolean hasAnyMimic = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
             if (mixinClassName.endsWith(".BlockPaneRecipePlusMixin")) {
                 shouldApply = hasRecipePlus;
                 debugReason = "RecipePlusMod=" + hasRecipePlus;
+            } else if (mixinClassName.endsWith(".RenderBlocksRecipePlusGrassMixin")
+                    || mixinClassName.endsWith(".BlockBreakableRecipePlusMixin")) {
+                shouldApply = isClient && (hasRecipePlus || hasAnyMimic);
+                debugReason = "isClient=" + isClient + ", RecipePlusMod=" + hasRecipePlus
+                        + ", mimicMods=" + hasAnyMimic;
             } else {
                 shouldApply = isClient && hasRecipePlus;
                 debugReason = "isClient=" + isClient + ", RecipePlusMod=" + hasRecipePlus;
@@ -391,6 +402,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 + isModPresent("FastCraft") + ", WebCTC=" + isModPresent("WebCTC") + ", JourneyMap="
                 + isModPresent("journeymap") + ", PanoramaMaker=" + isModPresent("PanoramaMaker")
                 + ", RecipePlusMod=" + isModPresent("RecipePlusMod")
+                + ", kwsmmod=" + isModPresent("kwsmmod")
+                + ", BambooMod=" + isModPresent("BambooMod")
+                + ", h10bm=" + isModPresent("h10bm")
                 + ", lwjgl3ify=" + isModPresent("lwjgl3ify")
                 + ", nativeRenderGlobalDisplayLists=" + isNativeRenderGlobalDisplayListsEnabled());
     }
@@ -539,7 +553,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("angelica.AngelicaGlassPaneRendererFixMixin");
                 mixins.add("angelica.AngelicaCtmTextureGeneratorFixMixin");
                 mixins.add("angelica.AngelicaBlockStairsTransparentFixMixin");
-                if (isModPresent("RecipePlusMod")) {
+                if (isModPresent("RecipePlusMod") || isModPresent("kwsmmod") || isModPresent("BambooMod")
+                        || isModPresent("h10bm")) {
                     mixins.add("angelica.AngelicaCtmRecipePlusGlassMixin");
                     mixins.add("angelica.AngelicaBlockOrientationRecipePlusGlassMixin");
                     mixins.add("angelica.AngelicaBlockStateMatcherRecipePlusGlassMixin");
@@ -743,13 +758,19 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("journeymap.ScreenEventHandlerMixin");
         }
 
-        // RecipePlusMod (BlockBreakable / BlockPane / RenderBlocks hooks are registered here; RecipePlusMod target mixins are registered in CrossTieLateMixinLoader)
-        if (isModPresent("RecipePlusMod")) {
+        // RecipePlusMod / 擬態ブロック系 (Suzumiya-KwsmMod SSPC / BambooMod / Ha10gen's BuildingMaterialMod)
+        // Block / BlockBreakable / BlockPane / RenderBlocks hooks are registered here; RecipePlusMod target mixins are registered in CrossTieLateMixinLoader
+        boolean hasRecipePlus = isModPresent("RecipePlusMod");
+        boolean hasAnyMimicMod = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
+        if (hasRecipePlus) {
             mixins.add("recipeplus.BlockPaneRecipePlusMixin");
-            if (isClient) {
-                mixins.add("recipeplus.BlockBreakableRecipePlusMixin");
-                mixins.add("recipeplus.RenderBlocksRecipePlusGrassMixin");
-            }
+        }
+        if (isClient && hasAnyMimicMod) {
+            mixins.add("mimic.BlockMimicRenderPassMixin");
+        }
+        if (isClient && (hasRecipePlus || hasAnyMimicMod)) {
+            mixins.add("recipeplus.BlockBreakableRecipePlusMixin");
+            mixins.add("recipeplus.RenderBlocksRecipePlusGrassMixin");
         }
 
         System.out.println(

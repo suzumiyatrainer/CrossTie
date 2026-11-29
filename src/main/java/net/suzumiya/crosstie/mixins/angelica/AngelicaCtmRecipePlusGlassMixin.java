@@ -6,7 +6,9 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.util.IIcon;
+import net.suzumiya.crosstie.compat.mimic.MimicBlockCompat;
 import net.suzumiya.crosstie.compat.recipeplus.IRecipePlusGlassBlock;
 import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGlassCompat;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,9 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Angelica (MCPatcherForge CTM) の {@link CTMUtils#hasCandidates} で、
- * RecipePlusMod のガラス系拡張ブロック (階段・ハーフ・クォーター) に対しても 元ブロック ({@code Blocks.glass} /
- * {@code Blocks.stained_glass} 等) の {@code matchBlocks} CTM 定義を候補として認識させる
- * Mixin。
+ * RecipePlusMod のガラス系拡張ブロックおよび SSPC / BambooMod / H10BM の擬態ブロックに対しても
+ * 元ブロック ({@code Blocks.glass} / {@code Blocks.stained_glass} 等) の
+ * {@code matchBlocks} CTM 定義を候補として認識させる Mixin。
  */
 @Mixin(value = CTMUtils.class, remap = false)
 public abstract class AngelicaCtmRecipePlusGlassMixin {
@@ -37,12 +39,16 @@ public abstract class AngelicaCtmRecipePlusGlassMixin {
         if (Boolean.TRUE.equals(cir.getReturnValue())) {
             return;
         }
-        if (!(block instanceof IRecipePlusGlassBlock)) {
+        boolean isMimic = MimicBlockCompat.isMimicBlock(block);
+        if (!(block instanceof IRecipePlusGlassBlock) && !isMimic) {
             return;
         }
-        Block base = ((IRecipePlusGlassBlock) block).crosstie$getBaseBlock();
-        if (base == null || base == block || !RecipePlusGlassCompat.isCullableGlassBase(base)) {
-            return;
+        Block base = null;
+        if (block instanceof IRecipePlusGlassBlock) {
+            base = ((IRecipePlusGlassBlock) block).crosstie$getBaseBlock();
+            if (base == null || base == block || !RecipePlusGlassCompat.isCullableGlassBase(base)) {
+                return;
+            }
         }
         try {
             if (!crosstie$fieldsResolved) {
@@ -66,8 +72,20 @@ public abstract class AngelicaCtmRecipePlusGlassMixin {
             @SuppressWarnings("unchecked")
             Map<Block, List<BlockStateMatcher>> blockMap = (Map<Block, List<BlockStateMatcher>>) crosstie$blockMapField
                     .get(overridesObj);
-            if (blockMap != null && blockMap.get(base) != null) {
-                cir.setReturnValue(Boolean.TRUE);
+            if (blockMap == null || blockMap.isEmpty()) {
+                return;
+            }
+            if (base != null) {
+                if (blockMap.get(base) != null) {
+                    cir.setReturnValue(Boolean.TRUE);
+                }
+            } else if (isMimic) {
+                // 擬態ブロックは座標ごとにガラス/色ガラス等へ変化するため、ガラス系 CTM 定義が存在すれば候補とする
+                if (blockMap.get(Blocks.glass) != null
+                        || blockMap.get(Blocks.stained_glass) != null
+                        || blockMap.get(Blocks.ice) != null) {
+                    cir.setReturnValue(Boolean.TRUE);
+                }
             }
         } catch (Throwable ignored) {
         }

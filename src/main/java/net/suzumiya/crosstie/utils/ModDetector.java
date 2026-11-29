@@ -74,6 +74,15 @@ public class ModDetector {
         // RecipePlusMod
         MOD_PATTERNS.put("RecipePlusMod", new String[] { "recipeplus" });
 
+        // Suzumiya-KwsmMod (SSPC)
+        MOD_PATTERNS.put("kwsmmod", new String[] { "kwsmmod", "sspc" });
+
+        // BambooMod (竹Mod)
+        MOD_PATTERNS.put("BambooMod", new String[] { "bamboo" });
+
+        // Ha10gen's BuildingMaterialMod (H10BM / H10Lib)
+        MOD_PATTERNS.put("h10bm", new String[] { "h10bm", "buildingmaterial" });
+
         // lwjgl3ify (LWJGL 2 to LWJGL 3 / SDL compatibility layer)
         MOD_PATTERNS.put("lwjgl3ify", new String[] { "lwjgl3ify" });
     }

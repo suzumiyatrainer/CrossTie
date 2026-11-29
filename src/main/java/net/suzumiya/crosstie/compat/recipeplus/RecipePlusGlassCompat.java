@@ -173,7 +173,8 @@ public final class RecipePlusGlassCompat {
         }
         Block neighbor = world.getBlock(nx, ny, nz);
         if (!(neighbor instanceof IRecipePlusGlassBlock)) {
-            return false;
+            return net.suzumiya.crosstie.compat.mimic.MimicBlockCompat
+                    .shouldCullVanillaBreakableSideAgainstMimic(selfBreakable, world, nx, ny, nz, side);
         }
 
         IRecipePlusGlassBlock nGlass = (IRecipePlusGlassBlock) neighbor;
