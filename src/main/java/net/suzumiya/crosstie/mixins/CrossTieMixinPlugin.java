@@ -247,7 +247,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             }
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.mcte.")) {
             boolean hasMcte = isModPresent("MCTE");
-            if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")) {
+            if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")
+                    || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")) {
                 shouldApply = isClient && hasMcte;
                 debugReason = "isClient=" + isClient + ", MCTE=" + hasMcte;
             } else {
@@ -663,6 +664,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             // MCTE client
             if (isModPresent("MCTE")) {
                 mixins.add("mcte.RenderMiniatureOptimizationMixin");
+                mixins.add("mcte.RenderEditorGlStateFixMixin");
             }
         }
 
