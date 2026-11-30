@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.client.ForgeHooksClient;
+import net.suzumiya.crosstie.compat.mimic.GlassStairsRenderCompat;
 import net.suzumiya.crosstie.compat.mimic.MimicBlockCompat;
 import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGrassCompat;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,6 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *   <li>草ブロック擬態時の側面・下面の土部分へのバイオーム草色ティント誤適用防止 (AO ON/OFF 両対応)</li>
  *   <li>ガラス・氷等の半透明ブロック擬態時のレンダーパス動的選別 (pass 0 / pass 1)</li>
  *   <li>同色ガラス擬態時の隣接面カリング ({@link Block#shouldSideBeRendered})</li>
+ *   <li>RecipePlus Exガラス階段および各種擬態ガラス階段のブロック内重複面・内壁除去</li>
  * </ul>
  * を行う Mixin。
  *
@@ -34,31 +36,39 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = RenderBlocks.class, remap = false)
 public abstract class RenderBlocksRecipePlusGrassMixin {
 
-        // --- 擬態ブロックのレンダーパス選別 (pass 0: 不透明/カットアウト, pass 1: 半透明ガラス等) ---
+        // --- 擬態ブロックのレンダーパス選別 (pass 0: 不透明/カットアウト, pass 1: 半透明ガラス等)
+        //     および ガラス階段のブロック内つなぎ目・重複面除去描画 ---
 
         @Inject(method = { "func_147805_b",
                         "renderBlockByRenderType" }, at = @At("HEAD"), cancellable = true, remap = false, require = 0)
         private void crosstie$filterMimicRenderPass(Block block, int x, int y, int z,
                         CallbackInfoReturnable<Boolean> cir) {
-                if (!MimicBlockCompat.isMimicBlock(block)) {
-                        return;
-                }
-                int currentPass = ForgeHooksClient.getWorldRenderPass();
-                if (currentPass < 0) {
-                        return;
-                }
                 RenderBlocks self = (RenderBlocks) (Object) this;
-                int expectedPass = MimicBlockCompat.getExpectedRenderPass(self.blockAccess, block, x, y, z);
-                if (currentPass != expectedPass) {
-                        cir.setReturnValue(Boolean.FALSE);
+                if (MimicBlockCompat.isMimicBlock(block)) {
+                        int currentPass = ForgeHooksClient.getWorldRenderPass();
+                        if (currentPass >= 0) {
+                                int expectedPass = MimicBlockCompat.getExpectedRenderPass(self.blockAccess, block, x, y,
+                                                z);
+                                if (currentPass != expectedPass) {
+                                        cir.setReturnValue(Boolean.FALSE);
+                                        return;
+                                }
+                        }
+                }
+                if (GlassStairsRenderCompat.isGlassStairs(self.blockAccess, block, x, y, z)) {
+                        boolean rendered = GlassStairsRenderCompat.renderSeamlessGlassStairs(self, block, x, y, z);
+                        cir.setReturnValue(Boolean.valueOf(rendered));
                 }
         }
 
-        // --- 擬態ガラスブロックの隣接面カリング (shouldSideBeRendered / func_149646_a) ---
+        // --- 擬態ガラスブロックの隣接面カリング & ガラス階段内部面スキップ (shouldSideBeRendered / func_149646_a) ---
 
         @Unique
         private boolean crosstie$shouldSideBeRenderedWithMimicGlass(Block block, IBlockAccess world, int nx, int ny,
                         int nz, int side) {
+                if (GlassStairsRenderCompat.shouldSkipInternalFace(side)) {
+                        return false;
+                }
                 RenderBlocks self = (RenderBlocks) (Object) this;
                 Boolean override = MimicBlockCompat.shouldSideBeRenderedForMimicGlass(self, block, world, nx, ny, nz,
                                 side);
