@@ -330,7 +330,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = hasRtm;
                 debugReason = "RTM=" + hasRtm;
             } else if (mixinClassName.endsWith(".EntityRendererRainOcclusionMixin")
-                    || mixinClassName.endsWith(".WorldPrecipitationHeightOcclusionMixin")) {
+                    || mixinClassName.endsWith(".WorldPrecipitationHeightOcclusionMixin")
+                    || mixinClassName.endsWith(".TileEntityRendererRtmLightingMixin")) {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = isClient && hasRtm;
                 debugReason = "isClient=" + isClient + ", RTM=" + hasRtm;
@@ -361,13 +362,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             shouldApply = isClient && hasJourneyMap;
             debugReason = "isClient=" + isClient + ", JourneyMap=" + hasJourneyMap;
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.mimic.")) {
-            boolean hasAnyMimic = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
+            boolean hasAnyMimic = isModPresent("BambooMod") || isModPresent("h10bm");
             shouldApply = isClient && hasAnyMimic;
-            debugReason = "isClient=" + isClient + ", kwsmmod=" + isModPresent("kwsmmod")
+            debugReason = "isClient=" + isClient
                     + ", BambooMod=" + isModPresent("BambooMod") + ", h10bm=" + isModPresent("h10bm");
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.recipeplus.")) {
             boolean hasRecipePlus = isModPresent("RecipePlusMod");
-            boolean hasAnyMimic = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
+            boolean hasAnyMimic = isModPresent("BambooMod") || isModPresent("h10bm");
             if (mixinClassName.endsWith(".BlockPaneRecipePlusMixin")) {
                 shouldApply = hasRecipePlus;
                 debugReason = "RecipePlusMod=" + hasRecipePlus;
@@ -402,7 +403,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 + isModPresent("FastCraft") + ", WebCTC=" + isModPresent("WebCTC") + ", JourneyMap="
                 + isModPresent("journeymap") + ", PanoramaMaker=" + isModPresent("PanoramaMaker")
                 + ", RecipePlusMod=" + isModPresent("RecipePlusMod")
-                + ", kwsmmod=" + isModPresent("kwsmmod")
                 + ", BambooMod=" + isModPresent("BambooMod")
                 + ", h10bm=" + isModPresent("h10bm")
                 + ", lwjgl3ify=" + isModPresent("lwjgl3ify")
@@ -553,8 +553,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("angelica.AngelicaGlassPaneRendererFixMixin");
                 mixins.add("angelica.AngelicaCtmTextureGeneratorFixMixin");
                 mixins.add("angelica.AngelicaBlockStairsTransparentFixMixin");
-                if (isModPresent("RecipePlusMod") || isModPresent("kwsmmod") || isModPresent("BambooMod")
-                        || isModPresent("h10bm")) {
+                if (isModPresent("RecipePlusMod") || isModPresent("BambooMod") || isModPresent("h10bm")) {
                     mixins.add("angelica.AngelicaCtmRecipePlusGlassMixin");
                     mixins.add("angelica.AngelicaBlockOrientationRecipePlusGlassMixin");
                     mixins.add("angelica.AngelicaBlockStateMatcherRecipePlusGlassMixin");
@@ -584,6 +583,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             // RTM client
             if (isModPresent("RTM")) {
                 mixins.add("minecraft.EntityRendererRainOcclusionMixin");
+                mixins.add("minecraft.TileEntityRendererRtmLightingMixin");
                 mixins.add("rtm.RenderElectricalWiringOptimizationMixin");
                 mixins.add("rtm.BlockLinePoleConnectionCacheMixin");
                 mixins.add("rtm.RenderLargeRailOptimizationMixin");
@@ -758,10 +758,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("journeymap.ScreenEventHandlerMixin");
         }
 
-        // RecipePlusMod / 擬態ブロック系 (Suzumiya-KwsmMod SSPC / BambooMod / Ha10gen's BuildingMaterialMod)
+        // RecipePlusMod / 擬態ブロック系 (BambooMod / Ha10gen's BuildingMaterialMod)
         // Block / BlockBreakable / BlockPane / RenderBlocks hooks are registered here; RecipePlusMod target mixins are registered in CrossTieLateMixinLoader
         boolean hasRecipePlus = isModPresent("RecipePlusMod");
-        boolean hasAnyMimicMod = isModPresent("kwsmmod") || isModPresent("BambooMod") || isModPresent("h10bm");
+        boolean hasAnyMimicMod = isModPresent("BambooMod") || isModPresent("h10bm");
         if (hasRecipePlus) {
             mixins.add("recipeplus.BlockPaneRecipePlusMixin");
         }

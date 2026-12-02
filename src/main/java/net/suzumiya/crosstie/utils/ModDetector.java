@@ -74,9 +74,6 @@ public class ModDetector {
         // RecipePlusMod
         MOD_PATTERNS.put("RecipePlusMod", new String[] { "recipeplus" });
 
-        // Suzumiya-KwsmMod (SSPC)
-        MOD_PATTERNS.put("kwsmmod", new String[] { "kwsmmod", "sspc" });
-
         // BambooMod (竹Mod)
         MOD_PATTERNS.put("BambooMod", new String[] { "bamboo" });
 

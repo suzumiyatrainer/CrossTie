@@ -8,4 +8,25 @@ updates:
     labels:
       - "dependencies"
     ignore:
+      # Minecraft 1.7.10 / Forge 10.13.4.1614 (RetroFuturaGradle) の固定ランタイム依存であり、
+      # CrossTie JAR には同梱されず、強制アップグレードすると 1.7.10 ソースのコンパイルや
+      # 実行時互換性が破壊されるため Dependabot による更新対象から除外する。
+      # - Guava: MC 1.7.10 が Guava 14/17 API (Objects.firstNonNull 等) を使用しており 21+ 不可
+      - dependency-name: "com.google.guava:guava"
+      # - Scala: Forge 1.7.10 FML が Scala 2.11 系前提のため 2.13/3.x へ更新不可
+      - dependency-name: "org.scala-lang:scala-compiler"
+      - dependency-name: "org.scala-lang:scala-library"
+      - dependency-name: "org.scala-lang:scala-reflect"
+      # - Netty: MC 1.7.10 が Netty 4.0.10.Final 固定のため更新不可
+      - dependency-name: "io.netty:netty-all"
+      # - Log4j: MC 1.7.10/Forge 提供ライブラリ（build.gradle で force + JVM フラグで対策済み）
       - dependency-name: "org.apache.logging.log4j:*"
+      # - 以下は build.gradle の resolutionStrategy.force / constraints で修正版を適用済みだが、
+      #   RetroFuturaGradle のバニラ 1.7.10 内部コンフィギュレーション経由で旧版が検出されるため
+      #   不要な更新 PR を抑止する。
+      - dependency-name: "commons-io:commons-io"
+      - dependency-name: "com.google.code.gson:gson"
+      - dependency-name: "org.apache.commons:commons-compress"
+      - dependency-name: "org.apache.commons:commons-lang3"
+      - dependency-name: "org.apache.httpcomponents:httpclient"
+      - dependency-name: "org.apache.httpcomponents:httpcore"

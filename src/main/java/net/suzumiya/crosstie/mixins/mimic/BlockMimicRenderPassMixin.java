@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * SSPC / BambooMod / Ha10gen's BuildingMaterialMod の擬態ブロックが、
+ * BambooMod / Ha10gen's BuildingMaterialMod の擬態ブロックが、
  * 擬態先ブロックの透明度に応じてレンダーパス 0 (不透明/カットアウト) と
  * レンダーパス 1 (半透明: 色付きガラス・氷等) の両方で描画候補となるようにする Mixin。
  *

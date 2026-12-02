@@ -1,7 +1,6 @@
 package net.suzumiya.crosstie.compat.mimic;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -15,8 +14,8 @@ import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGlassCompat;
 import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGrassCompat;
 
 /**
- * SSPC ({@code Suzumiya-KwsmMod})、竹Mod ({@code BambooMod})、
- * Ha10gen's BuildingMaterialMod ({@code h10bm}) の擬態ブロック共通互換ヘルパー。
+ * 竹Mod ({@code BambooMod}) および Ha10gen's BuildingMaterialMod ({@code h10bm}) の
+ * 擬態ブロック共通互換ヘルパー。
  *
  * <p>マルチスレッドチャンクビルド (Angelica / Celeritas) からも安全に呼び出せるよう、
  * クラス種別判定は {@link ConcurrentHashMap} でキャッシュし、ワールド参照も副作用を持たない。
@@ -24,28 +23,17 @@ import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGrassCompat;
 public final class MimicBlockCompat {
 
     public static final int KIND_NONE = 0;
-    public static final int KIND_SSPC = 1;
     public static final int KIND_BAMBOO_DELUDE = 2;
     public static final int KIND_H10BM_MIMICRY = 3;
 
     private static final int MAX_RESOLVE_DEPTH = 16;
     private static final double EPS = 1.0E-4D;
 
-    private static final String SSPC_BASE_CLASS = "net.suzumiya.sspc.block.BlockSignPictureBase";
     private static final String BAMBOO_DELUDE_IFACE = "ruby.bamboo.block.IDelude";
     private static final String BAMBOO_DELUDE_STAIR = "ruby.bamboo.block.BlockDeludeStair";
     private static final String H10BM_MIMICRY_IFACE = "asta.h10bm.util.Interface.IMimicryBlock";
 
     private static final ConcurrentHashMap<Class<?>, Integer> MIMIC_KIND_CACHE = new ConcurrentHashMap<>();
-
-    private static volatile boolean sspcReflectionInitialized = false;
-    private static volatile Method sspcResolveMimicTargetMethod = null;
-    private static volatile Field sspcMimicTargetBlockField = null;
-    private static volatile Field sspcMimicTargetMetaField = null;
-    private static volatile Field sspcMimicTargetHasCoordsField = null;
-    private static volatile Field sspcMimicTargetXField = null;
-    private static volatile Field sspcMimicTargetYField = null;
-    private static volatile Field sspcMimicTargetZField = null;
 
     private static volatile boolean bambooHeightSlabFieldResolved = false;
     private static volatile Field bambooHeightSlabField = null;
@@ -86,14 +74,6 @@ public final class MimicBlockCompat {
 
     private static int classifyMimicClass(Class<?> clazz) {
         for (Class<?> cur = clazz; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-            String name = cur.getName();
-            if (SSPC_BASE_CLASS.equals(name)
-                    || "net.suzumiya.sspc.block.BlockSignPictureFull".equals(name)
-                    || "net.suzumiya.sspc.block.BlockSignPictureHalf".equals(name)
-                    || "net.suzumiya.sspc.block.BlockSignPictureQuarter".equals(name)
-                    || "net.suzumiya.sspc.block.BlockSignPictureStairs".equals(name)) {
-                return KIND_SSPC;
-            }
             for (Class<?> iface : cur.getInterfaces()) {
                 String ifaceName = iface.getName();
                 if (BAMBOO_DELUDE_IFACE.equals(ifaceName)) {
@@ -136,41 +116,6 @@ public final class MimicBlockCompat {
                     return null;
                 }
                 return new MimicTargetInfo(curBlock, world.getBlockMetadata(cx, cy, cz));
-            }
-
-            if (kind == KIND_SSPC) {
-                Object target = invokeSspcResolveMimicTarget(curBlock.getClass(), world, cx, cy, cz);
-                if (target == null) {
-                    return null;
-                }
-                try {
-                    Object blkObj = sspcMimicTargetBlockField.get(target);
-                    if (!(blkObj instanceof Block)) {
-                        return null;
-                    }
-                    Block tBlock = (Block) blkObj;
-                    int tMeta = sspcMimicTargetMetaField != null ? sspcMimicTargetMetaField.getInt(target) : 0;
-                    boolean hasCoords = sspcMimicTargetHasCoordsField != null
-                            && sspcMimicTargetHasCoordsField.getBoolean(target);
-                    if (hasCoords && isMimicBlock(tBlock) && sspcMimicTargetXField != null) {
-                        cx = sspcMimicTargetXField.getInt(target);
-                        cy = sspcMimicTargetYField.getInt(target);
-                        cz = sspcMimicTargetZField.getInt(target);
-                        curBlock = tBlock;
-                        continue;
-                    }
-                    if (tBlock instanceof IRecipePlusGlassBlock) {
-                        IRecipePlusGlassBlock rp = (IRecipePlusGlassBlock) tBlock;
-                        Block rpBase = rp.crosstie$getBaseBlock();
-                        return rpBase != null ? new MimicTargetInfo(rpBase, rp.crosstie$getBaseBlockMeta()) : null;
-                    }
-                    if (tBlock == Blocks.air) {
-                        return null;
-                    }
-                    return new MimicTargetInfo(tBlock, tMeta);
-                } catch (Throwable ignored) {
-                    return null;
-                }
             }
 
             if (kind == KIND_BAMBOO_DELUDE) {
@@ -369,7 +314,7 @@ public final class MimicBlockCompat {
             return Boolean.TRUE;
         }
 
-        // 4. 隣接がフルブロック（バニラガラス / SSPCフル / ダブルスラブ等）なら全面覆うためカリング
+        // 4. 隣接がフルブロック（バニラガラス等）なら全面覆うためカリング
         if (isFullCubeMimicOrGlass(neighbor, nTarget.block)) {
             return Boolean.FALSE;
         }
@@ -379,7 +324,7 @@ public final class MimicBlockCompat {
         int selfMeta = world.getBlockMetadata(cx, cy, cz);
         int neighborMeta = world.getBlockMetadata(nx, ny, nz);
 
-        // 同一ブロック・同一メタデータ同士が共有境界で接するケース（同形状の階段・縦ハーフ・横ハーフ・クォーター等）
+        // 同一ブロック・同一メタデータ同士が共有境界で接するケース（同形状の階段・縦ハーフ・横ハーフ等）
         if (neighbor == selfBlock && isSameShapeMatchingFace(selfBlock, selfMeta, neighborMeta, side)) {
             return Boolean.FALSE;
         }
@@ -502,16 +447,7 @@ public final class MimicBlockCompat {
             return true;
         }
         String name = block.getClass().getName();
-        // SSPC Full はメタデータによらず常にフルブロック
-        if ("net.suzumiya.sspc.block.BlockSignPictureFull".equals(name)) {
-            return true;
-        }
-        // SSPC Half / Quarter: 下位 3 bit が配置方向 (0..5)
-        if ("net.suzumiya.sspc.block.BlockSignPictureHalf".equals(name)
-                || "net.suzumiya.sspc.block.BlockSignPictureQuarter".equals(name)) {
-            return (metaA & 7) == (metaB & 7);
-        }
-        // SSPC Stairs / Bamboo DeludeStair / H10BM MimicryBlockStair: 下位 3 bit が向き+上下反転
+        // Bamboo DeludeStair / H10BM MimicryBlockStair: 下位 3 bit が向き+上下反転
         if (isStairBlock(block)) {
             return (metaA & 7) == (metaB & 7);
         }
@@ -557,42 +493,15 @@ public final class MimicBlockCompat {
     }
 
     private static boolean isFullCubeMimicOrGlass(Block block, Block resolvedBase) {
-        if (block == resolvedBase) {
-            return true;
-        }
-        String name = block.getClass().getName();
-        return "net.suzumiya.sspc.block.BlockSignPictureFull".equals(name);
+        return block == resolvedBase;
     }
 
     private static boolean isStairBlock(Block block) {
-        if (block == null) {
-            return false;
-        }
-        if (block instanceof net.minecraft.block.BlockStairs) {
-            return true;
-        }
-        return "net.suzumiya.sspc.block.BlockSignPictureStairs".equals(block.getClass().getName());
+        return block instanceof net.minecraft.block.BlockStairs;
     }
 
     private static boolean isSameShapeMatchingFace(Block block, int metaA, int metaB, int side) {
         String name = block.getClass().getName();
-        // SSPC Half / Quarter: 同一配置で横並び/縦並びに接する面
-        if ("net.suzumiya.sspc.block.BlockSignPictureHalf".equals(name)
-                || "net.suzumiya.sspc.block.BlockSignPictureQuarter".equals(name)) {
-            int a = metaA & 7;
-            int b = metaB & 7;
-            if (a == b) {
-                if ((a == 0 || a == 1) && side >= 2) {
-                    return true;
-                }
-                if ((a == 2 || a == 3) && (side == 0 || side == 1 || side == 4 || side == 5)) {
-                    return true;
-                }
-                if ((a == 4 || a == 5) && (side == 0 || side == 1 || side == 2 || side == 3)) {
-                    return true;
-                }
-            }
-        }
         // H10BM MimicryBlockSlab (横ハーフ): 上下一致で水平方向隣接
         if (name.endsWith(".MimicryBlockSlab")) {
             if ((metaA & 8) == (metaB & 8) && side >= 2) {
@@ -636,17 +545,11 @@ public final class MimicBlockCompat {
     }
 
     /**
-     * 単一ボックス形状のブロック（SSPC Half/Quarter, H10BM Slab/VerticalSlab, Bamboo Delude 等）の
+     * 単一ボックス形状のブロック（H10BM Slab/VerticalSlab, Bamboo Delude, RecipePlus Slab 等）の
      * バウンディングボックスを返す。複数ボックス（階段等）や不明形状は {@code null} を返す。
      */
     private static double[] computeSimpleBounds(IBlockAccess world, Block block, int x, int y, int z, int meta) {
         String name = block.getClass().getName();
-        if ("net.suzumiya.sspc.block.BlockSignPictureHalf".equals(name)) {
-            return computeSspcSlabBounds(meta & 7, 0.5D);
-        }
-        if ("net.suzumiya.sspc.block.BlockSignPictureQuarter".equals(name)) {
-            return computeSspcSlabBounds(meta & 7, 0.25D);
-        }
         if (name.endsWith(".MimicryBlockSlab")) {
             boolean top = (meta & 8) != 0;
             return top
@@ -674,24 +577,6 @@ public final class MimicBlockCompat {
             }
         }
         return null;
-    }
-
-    private static double[] computeSspcSlabBounds(int m, double t) {
-        switch (m) {
-            case 1: // 上
-                return new double[] { 0.0D, 1.0D - t, 0.0D, 1.0D, 1.0D, 1.0D };
-            case 2: // 北 (-Z)
-                return new double[] { 0.0D, 0.0D, 0.0D, 1.0D, 1.0D, t };
-            case 3: // 南 (+Z)
-                return new double[] { 0.0D, 0.0D, 1.0D - t, 1.0D, 1.0D, 1.0D };
-            case 4: // 西 (-X)
-                return new double[] { 0.0D, 0.0D, 0.0D, t, 1.0D, 1.0D };
-            case 5: // 東 (+X)
-                return new double[] { 1.0D - t, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D };
-            case 0: // 下
-            default:
-                return new double[] { 0.0D, 0.0D, 0.0D, 1.0D, t, 1.0D };
-        }
     }
 
     private static double[] computeVerticalSlabBounds(int dir) {
@@ -833,69 +718,6 @@ public final class MimicBlockCompat {
             return "grass_top".equals(iconName) || "minecraft:grass_top".equals(iconName);
         } catch (Throwable ignored) {
             return false;
-        }
-    }
-
-    private static Object invokeSspcResolveMimicTarget(Class<?> blockClass, IBlockAccess world, int x, int y, int z) {
-        ensureSspcReflection(blockClass);
-        Method resolveMethod = sspcResolveMimicTargetMethod;
-        if (resolveMethod == null || sspcMimicTargetBlockField == null) {
-            return null;
-        }
-        try {
-            return resolveMethod.invoke(null, world, Integer.valueOf(x), Integer.valueOf(y), Integer.valueOf(z));
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static void ensureSspcReflection(Class<?> blockClass) {
-        if (sspcReflectionInitialized) {
-            return;
-        }
-        synchronized (MimicBlockCompat.class) {
-            if (sspcReflectionInitialized) {
-                return;
-            }
-            try {
-                Class<?> baseClass = null;
-                for (Class<?> cur = blockClass; cur != null && cur != Object.class; cur = cur.getSuperclass()) {
-                    if (SSPC_BASE_CLASS.equals(cur.getName())) {
-                        baseClass = cur;
-                        break;
-                    }
-                }
-                if (baseClass != null) {
-                    Method resolveMethod = baseClass.getMethod("resolveMimicTarget", IBlockAccess.class, int.class,
-                            int.class, int.class);
-                    Class<?> targetClass = resolveMethod.getReturnType();
-                    Field blockField = targetClass.getField("block");
-                    Field metaField = targetClass.getField("meta");
-                    Field hasCoordsField = targetClass.getField("hasCoords");
-                    Field xField = targetClass.getField("x");
-                    Field yField = targetClass.getField("y");
-                    Field zField = targetClass.getField("z");
-                    resolveMethod.setAccessible(true);
-                    blockField.setAccessible(true);
-                    metaField.setAccessible(true);
-                    hasCoordsField.setAccessible(true);
-                    xField.setAccessible(true);
-                    yField.setAccessible(true);
-                    zField.setAccessible(true);
-                    sspcResolveMimicTargetMethod = resolveMethod;
-                    sspcMimicTargetBlockField = blockField;
-                    sspcMimicTargetMetaField = metaField;
-                    sspcMimicTargetHasCoordsField = hasCoordsField;
-                    sspcMimicTargetXField = xField;
-                    sspcMimicTargetYField = yField;
-                    sspcMimicTargetZField = zField;
-                }
-            } catch (Throwable ignored) {
-                sspcResolveMimicTargetMethod = null;
-                sspcMimicTargetBlockField = null;
-            } finally {
-                sspcReflectionInitialized = true;
-            }
         }
     }
 }

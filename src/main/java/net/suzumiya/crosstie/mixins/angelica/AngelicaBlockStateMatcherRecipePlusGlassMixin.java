@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Angelica (MCPatcherForge CTM) の {@link BlockStateMatcher#match(IBlockAccess, int, int, int)} で、
- * RecipePlusMod のガラス系拡張ブロックおよび SSPC / BambooMod / H10BM の擬態ガラスブロックを
+ * RecipePlusMod のガラス系拡張ブロックおよび BambooMod / H10BM の擬態ガラスブロックを
  * 元ブロック ({@code Blocks.glass} / {@code Blocks.stained_glass} 等) および
  * 元ブロックの色メタデータとして照合させる Mixin。
  */

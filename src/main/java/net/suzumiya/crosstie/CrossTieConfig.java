@@ -61,7 +61,7 @@ public final class CrossTieConfig {
                         // Fixes
                         "fixAngelicaCloudRendering", "fixAngelicaRebuildSync", "fixAngelicaWaterRenderDistance",
                         "disableSignalCulling", "fixOptiFineRailBrightness", "fixOptiFineWireNormalize",
-                        "fixOptiFineWireShadowPass", "fixConnectedTrainClipping",
+                        "fixOptiFineWireShadowPass", "fixConnectedTrainClipping", "fixRtmOccludedLighting",
                         // Features
                         "enableWireFastRemove", "standingRoomEnabled", "enableCustomTitleScreen",
                         "preventRainInVehicle", "enableVehicleRollFollow", "enableTrainMinimalChunkLoader",
@@ -211,6 +211,12 @@ public final class CrossTieConfig {
          * 編成内の位置同期パケット送信位相の統一、クライアント側での編成単位バリア同期・車間距離補正、およびパケット遅延時の外挿ガードを有効化する。
          */
         public static boolean fixConnectedTrainClipping;
+
+        /**
+         * RTM の架線柱・腕金・碍子・ストラクチャー・信号機・機械類が周辺ブロックに埋まっている／塞がっている場合に
+         * 光源値が極端に暗くなる問題を改善する（透過ブロックも考慮した上方向光源スキャン）。
+         */
+        public static boolean fixRtmOccludedLighting = true;
 
         // ---- 初期化 ---- //
 
@@ -438,6 +444,10 @@ public final class CrossTieConfig {
                 fixConnectedTrainClipping = config.getBoolean("fixConnectedTrainClipping", CAT_FIXES, false,
                                 "[実験的] KaizPatchX/RTM 環境で連結車両の前後車両同士がめり込む・離れてしまう不具合を修正します。"
                                                 + " 位置同期パケットの送信位相統一・編成単位バリア同期・車間距離補正・遅延時外挿ガードを有効化します。");
+
+                fixRtmOccludedLighting = config.getBoolean("fixRtmOccludedLighting", CAT_FIXES, true,
+                                "RTM の架線柱・腕金・碍子・ストラクチャー・信号機・機械類が周辺ブロックに埋まっている／塞がっている場合に"
+                                                + " 光源値が暗くなる問題を改善します（透過ブロックも考慮した上方向光源スキャン）。");
         }
 
         /**
@@ -474,6 +484,7 @@ public final class CrossTieConfig {
                 fixOptiFineWireNormalize = true;
                 fixOptiFineWireShadowPass = true;
                 fixConnectedTrainClipping = false;
+                fixRtmOccludedLighting = true;
         }
 
         /**

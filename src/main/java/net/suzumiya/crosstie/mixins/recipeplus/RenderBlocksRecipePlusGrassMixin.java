@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * RecipePlusMod の Ex草ブロック (階段・ハーフ・クォーター・フェンス・フェンスゲート・壁) および
- * 擬態ブロック（Suzumiya-KwsmMod SSPC / BambooMod / Ha10gen's BuildingMaterialMod）について:
+ * 擬態ブロック（BambooMod / Ha10gen's BuildingMaterialMod）について:
  * <ul>
  *   <li>草ブロック擬態時の側面・下面の土部分へのバイオーム草色ティント誤適用防止 (AO ON/OFF 両対応)</li>
  *   <li>ガラス・氷等の半透明ブロック擬態時のレンダーパス動的選別 (pass 0 / pass 1)</li>
@@ -122,18 +122,18 @@ public abstract class RenderBlocksRecipePlusGrassMixin {
                 return self.getBlockIcon(iconBlock);
         }
 
-        // --- AO パス (スムースライティング ON): SSPC 草擬態時の grass_top 判定補正 ---
+        // --- AO パス (スムースライティング ON): BambooMod / H10BM 草擬態時の grass_top 判定補正 ---
 
         @Redirect(method = { "func_147751_a", "renderStandardBlockWithAmbientOcclusion", "func_147808_b",
                         "renderStandardBlockWithAmbientOcclusionPartial" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderBlocks;func_147745_b(Lnet/minecraft/block/Block;)Lnet/minecraft/util/IIcon;"), remap = false, require = 0)
-        private IIcon crosstie$fixSspcGrassAoTopIconSrg(RenderBlocks self, Block iconBlock, Block block, int x, int y,
+        private IIcon crosstie$fixMimicGrassAoTopIconSrg(RenderBlocks self, Block iconBlock, Block block, int x, int y,
                         int z, float r, float g, float b) {
                 return crosstie$resolveGrassTopIconForAo(self, iconBlock, block, x, y, z, r, g, b);
         }
 
         @Redirect(method = { "func_147751_a", "renderStandardBlockWithAmbientOcclusion", "func_147808_b",
                         "renderStandardBlockWithAmbientOcclusionPartial" }, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderBlocks;getBlockIcon(Lnet/minecraft/block/Block;)Lnet/minecraft/util/IIcon;"), remap = false, require = 0)
-        private IIcon crosstie$fixSspcGrassAoTopIconMcp(RenderBlocks self, Block iconBlock, Block block, int x, int y,
+        private IIcon crosstie$fixMimicGrassAoTopIconMcp(RenderBlocks self, Block iconBlock, Block block, int x, int y,
                         int z, float r, float g, float b) {
                 return crosstie$resolveGrassTopIconForAo(self, iconBlock, block, x, y, z, r, g, b);
         }

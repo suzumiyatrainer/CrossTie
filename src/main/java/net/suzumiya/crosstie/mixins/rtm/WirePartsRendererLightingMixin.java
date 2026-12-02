@@ -16,6 +16,7 @@ import jp.ngt.rtm.render.WirePartsRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.suzumiya.crosstie.client.RtmLightingHelper;
 import net.suzumiya.crosstie.client.WireDisplayListCache;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
@@ -161,7 +162,7 @@ public abstract class WirePartsRendererLightingMixin extends TileEntityPartsRend
             by = 0;
         }
         if (world.blockExists(bx, by, bz)) {
-            int brightness = world.getLightBrightnessForSkyBlocks(bx, by, bz, 0);
+            int brightness = RtmLightingHelper.resolveBrightness(world, bx, by, bz);
             GLHelper.setBrightness(brightness);
         }
     }

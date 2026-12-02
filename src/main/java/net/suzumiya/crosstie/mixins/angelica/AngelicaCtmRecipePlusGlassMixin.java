@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Angelica (MCPatcherForge CTM) の {@link CTMUtils#hasCandidates} で、
- * RecipePlusMod のガラス系拡張ブロックおよび SSPC / BambooMod / H10BM の擬態ブロックに対しても
+ * RecipePlusMod のガラス系拡張ブロックおよび BambooMod / H10BM の擬態ブロックに対しても
  * 元ブロック ({@code Blocks.glass} / {@code Blocks.stained_glass} 等) の
  * {@code matchBlocks} CTM 定義を候補として認識させる Mixin。
  */

@@ -8,18 +8,16 @@ import net.suzumiya.crosstie.compat.recipeplus.IRecipePlusGlassBlock;
 import net.suzumiya.crosstie.compat.recipeplus.RecipePlusGlassCompat;
 
 /**
- * RecipePlusMod の Exガラス階段および各種擬態ガラス階段 (SSPC / BambooMod / H10BM) の
+ * RecipePlusMod の Exガラス階段および各種擬態ガラス階段 (BambooMod / H10BM) の
  * ブロック内つなぎ目（ベースハーフ上面と上段ステップ下面の重複・内壁）を完全に除去して
  * 描画するヘルパー。
  *
  * <p>バニラ階段の「下半分 + 上段」構成ではガラス等の透過ブロックで {@code Y = 0.5} に
  * 内部水平面が二重描画されてしまうため、フル高さ部分とハーフ高さ部分に分割し、
- * 内部で接する共有面を {@link #getSkipFaceMask()} でカリングすることで、
+ * 内部で接する共有面を {@link #shouldSkipInternalFace(int)} でカリングすることで、
  * 直線・外角・内角・上下反転すべてにおいて内壁・重複面ゼロで描画する。
  */
 public final class GlassStairsRenderCompat {
-
-    private static final String SSPC_STAIRS_CLASS = "net.suzumiya.sspc.block.BlockSignPictureStairs";
 
     private static final int ALL_FACES = 0x3F; // bits 0..5
 
@@ -322,7 +320,7 @@ public final class GlassStairsRenderCompat {
     }
 
     private static boolean isStairLike(Block b) {
-        return b instanceof BlockStairs || (b != null && SSPC_STAIRS_CLASS.equals(b.getClass().getName()));
+        return b instanceof BlockStairs;
     }
 
     private static int getStairMeta(IBlockAccess world, int x, int y, int z) {

@@ -15,6 +15,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.client.CrossTieBlendStateHelper;
+import net.suzumiya.crosstie.client.RtmLightingHelper;
 import net.suzumiya.crosstie.utils.CrossTieDiagnostics;
 import net.suzumiya.crosstie.mixins.CrossTieMixinPlugin;
 import org.lwjgl.opengl.GL11;
@@ -128,10 +129,10 @@ public abstract class RenderElectricalWiringOptimizationMixin {
             by = 0;
         }
         if (world.blockExists(bx, by, bz)) {
-            return world.getLightBrightnessForSkyBlocks(bx, by, bz, 0);
+            return RtmLightingHelper.resolveBrightness(world, bx, by, bz);
         }
         if (world.blockExists(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord)) {
-            return world.getLightBrightnessForSkyBlocks(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord, 0);
+            return RtmLightingHelper.resolveBrightness(world, tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord);
         }
         return -1;
     }
@@ -151,10 +152,10 @@ public abstract class RenderElectricalWiringOptimizationMixin {
             by = 0;
         }
         if (world.blockExists(bx, by, bz)) {
-            return world.getLightBrightnessForSkyBlocks(bx, by, bz, 0);
+            return RtmLightingHelper.resolveBrightness(world, bx, by, bz);
         }
         if (world.blockExists(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord)) {
-            return world.getLightBrightnessForSkyBlocks(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord, 0);
+            return RtmLightingHelper.resolveBrightness(world, tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord);
         }
         return -1;
     }
