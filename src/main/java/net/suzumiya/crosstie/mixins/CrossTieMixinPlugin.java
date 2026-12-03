@@ -29,13 +29,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
 
         logDetectedCompatMods();
 
-        if (isClient && isModPresent("lwjgl3ify")) {
-            try {
-                net.suzumiya.crosstie.compat.lwjgl3ify.ImeCompat.registerEarlyHooks();
-            } catch (Throwable ignored) {
-            }
-        }
-
         // Angelica and PanoramaMaker compatibility
         // if (isModPresent("PanoramaMaker")) {
         // try {
@@ -156,10 +149,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = hasLwjgl3ify && hasRtm;
                 debugReason = "lwjgl3ify=" + hasLwjgl3ify + ", RTM=" + hasRtm;
-            } else if (mixinClassName.endsWith(".GuiTextFieldCustomImeMixin")) {
-                boolean hasNgtLib = isModPresent("NGTLib");
-                shouldApply = isClient && hasLwjgl3ify && hasNgtLib;
-                debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify + ", NGTLib=" + hasNgtLib;
+            } else if (mixinClassName.endsWith(".WhiteChatWindowHandleMixin")) {
+                boolean hasWhiteChatIme = isWhiteChatImePresent();
+                shouldApply = isClient && hasLwjgl3ify && hasWhiteChatIme;
+                debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify
+                        + ", White-Chat Japanese IME=" + hasWhiteChatIme;
             } else {
                 shouldApply = isClient && hasLwjgl3ify;
                 debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify;
@@ -522,13 +516,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("lwjgl3ify.Lwjgl3ifyKeyboardIsKeyDownMixin");
                 mixins.add("lwjgl3ify.Lwjgl3ifyKeyboardRedirectMixin");
                 mixins.add("lwjgl3ify.Lwjgl3ifyMouseButtonMixin");
-                // IME汎用補正(自動TextInput有効化・二重入力除去・クリック位置記録・アクティブテキスト欄追跡)
-                mixins.add("lwjgl3ify.Lwjgl3ifyImeKeyboardMixin");
-                mixins.add("lwjgl3ify.Lwjgl3ifyImeMouseMixin");
-                mixins.add("lwjgl3ify.GuiScreenImeMixin");
-                mixins.add("lwjgl3ify.GuiTextFieldImeMixin");
-                if (isModPresent("NGTLib")) {
-                    mixins.add("lwjgl3ify.GuiTextFieldCustomImeMixin");
+                if (isWhiteChatImePresent()) {
+                    mixins.add("lwjgl3ify.WhiteChatWindowHandleMixin");
                 }
                 // GuiSelectModel モデルプレビューを GLStateManager 経由に切り替え
                 // lwjgl3ify + Angelica 環境での投影行列 desync / ライティング破壊を修正
@@ -776,6 +765,16 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         System.out.println(
                 "[CrossTieMixin] Dynamic mixin count: " + mixins.size() + " / " + (isClient ? "CLIENT" : "SERVER"));
         return mixins;
+    }
+
+    private boolean isWhiteChatImePresent() {
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            return loader != null && loader.getResource("dev/whitejpn/chatime/WindowIme.class") != null;
+        } catch (Throwable ignored) {
+            // White-Chat is optional; failed detection must leave its compatibility mixin disabled.
+            return false;
+        }
     }
 
     @Override

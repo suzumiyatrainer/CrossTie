@@ -72,15 +72,6 @@ public class CrossTie {
             net.suzumiya.crosstie.compat.AngelicaDynamicBoundsCompat.registerDynamicTileEntities();
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(new net.suzumiya.crosstie.client.ConnectedTrainSyncHandler());
-            // lwjgl3ify(SDL3)環境のIME汎用補正
-            try {
-                Class.forName("org.lwjglx.opengl.Display");
-                net.suzumiya.crosstie.client.ImeTicker imeTicker = new net.suzumiya.crosstie.client.ImeTicker();
-                cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(imeTicker);
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(imeTicker);
-                LOGGER.info("lwjgl3ify detected: IME compat enabled");
-            } catch (Throwable ignored) {
-            }
         }
     }
 
