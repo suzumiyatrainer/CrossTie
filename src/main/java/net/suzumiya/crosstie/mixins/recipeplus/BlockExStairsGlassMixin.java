@@ -1,5 +1,7 @@
 package net.suzumiya.crosstie.mixins.recipeplus;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.world.IBlockAccess;
@@ -65,6 +67,7 @@ public abstract class BlockExStairsGlassMixin extends BlockStairs implements IRe
         return IRecipePlusGlassBlock.SHAPE_STAIRS;
     }
 
+    @SideOnly(Side.CLIENT)
     @Override
     public int getRenderBlockPass() {
         if (this.baseBlock != null) {
@@ -73,6 +76,7 @@ public abstract class BlockExStairsGlassMixin extends BlockStairs implements IRe
         return super.getRenderBlockPass();
     }
 
+    @SideOnly(Side.CLIENT)
     @Override
     public boolean shouldSideBeRendered(IBlockAccess world, int x, int y, int z, int side) {
         Boolean result = RecipePlusGlassCompat.shouldSideBeRendered(this, this, world, x, y, z, side);

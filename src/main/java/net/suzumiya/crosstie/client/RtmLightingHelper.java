@@ -59,20 +59,26 @@ public final class RtmLightingHelper {
     }
 
     /**
-     * 対象 TileEntity が RTM の光源改善対象（架線柱・腕金・装飾・碍子・架線・信号・機械・標識等）か判定する。
-     * バニラや他 Mod の TileEntity には一切干渉しない。
+     * 対象 TileEntity が KaizPatchX (RTM / NGTLib / MCTE) 由来の TileEntity か判定する。
+     * バニラや他 Mod の TileEntity には一切干渉せず、RTM・NGTLib・MCTE のすべての
+     * TileEntity に対して正しいライトマップ値をシェーダーへ供給する。
      */
     public static boolean isRtmLightingTarget(TileEntity tileEntity) {
         if (tileEntity == null || !CrossTieConfig.fixRtmOccludedLighting) {
             return false;
         }
-        return tileEntity instanceof TileEntityOrnament
+        if (tileEntity instanceof TileEntityOrnament
                 || tileEntity instanceof TileEntityElectricalWiring
                 || tileEntity instanceof TileEntityMachineBase
                 || tileEntity instanceof TileEntitySignal
                 || tileEntity instanceof TileEntitySignBoard
                 || tileEntity instanceof TileEntityRailroadSign
-                || tileEntity instanceof TileEntityFlag;
+                || tileEntity instanceof TileEntityFlag
+                || tileEntity instanceof TileEntityPlaceable) {
+            return true;
+        }
+        String className = tileEntity.getClass().getName();
+        return className.startsWith("jp.ngt.") || className.startsWith("jp.kaiz.");
     }
 
     /**

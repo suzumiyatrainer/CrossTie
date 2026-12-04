@@ -1,5 +1,7 @@
 package net.suzumiya.crosstie.mixins.recipeplus;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.world.IBlockAccess;
@@ -54,6 +56,7 @@ public abstract class BlockExSlabGlassMixin extends Block implements IRecipePlus
         return kind;
     }
 
+    @SideOnly(Side.CLIENT)
     @Override
     public boolean shouldSideBeRendered(IBlockAccess world, int x, int y, int z, int side) {
         Boolean result = RecipePlusGlassCompat.shouldSideBeRendered(this, this, world, x, y, z, side);

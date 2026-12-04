@@ -194,8 +194,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = hasNgtScriptUtil;
                 debugReason = "NGTScriptUtil=" + hasNgtScriptUtil;
             } else if (mixinClassName.endsWith(".ModelLoaderKtFallbackMixin")) {
-                shouldApply = hasKaizPatch;
-                debugReason = "KaizPatch=" + hasKaizPatch;
+                shouldApply = isClient && hasKaizPatch;
+                debugReason = "isClient=" + isClient + ", KaizPatch=" + hasKaizPatch;
             } else {
                 shouldApply = hasNgtScriptUtil;
                 debugReason = "NGTScriptUtil=" + hasNgtScriptUtil;
@@ -232,7 +232,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             if (mixinClassName.endsWith(".TextureSetMixin")
                     || mixinClassName.endsWith(".GLHelperCleanupMixin")
                     || mixinClassName.endsWith(".NGTTessellatorDrawVertexArrayFixMixin")
-                    || mixinClassName.endsWith(".NGTRendererOptimizationMixin")) {
+                    || mixinClassName.endsWith(".NGTRendererOptimizationMixin")
+                    || mixinClassName.endsWith(".TileEntityPlaceableAabbMixin")) {
                 shouldApply = isClient && hasNgtLib;
                 debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib;
             } else {
@@ -242,7 +243,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.mcte.")) {
             boolean hasMcte = isModPresent("MCTE");
             if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")
-                    || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")) {
+                    || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")
+                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")) {
                 shouldApply = isClient && hasMcte;
                 debugReason = "isClient=" + isClient + ", MCTE=" + hasMcte;
             } else {
@@ -287,6 +289,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".RenderItemWithModelCacheMixin")
                     || mixinClassName.endsWith(".ModelObjectPass1BlendMixin")
                     || mixinClassName.endsWith(".TileEntityEWDisplayListCleanupMixin")
+                    || mixinClassName.endsWith(".TileEntityMachineBaseAabbMixin")
+                    || mixinClassName.endsWith(".TileEntityFlagAabbMixin")
+                    || mixinClassName.endsWith(".TileEntityOrnamentAabbMixin")
+                    || mixinClassName.endsWith(".TileEntityLargeRailCoreSwitchDisplayListMixin")
+                    || mixinClassName.endsWith(".TileEntityPaintDisplayListMixin")
                     || mixinClassName.endsWith(".PartsRendererBindTextureHookMixin")) {
                 // クライアント専用パッチ/API: クライアントかつRTM存在時のみ適用
                 shouldApply = isClient && hasRtm;
@@ -304,13 +311,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".WireShadowPassRenderMixin")
                     || mixinClassName.endsWith(".WireNormalizeShaderFixMixin")
                     || mixinClassName.endsWith(".WireColorShaderFixMixin")) {
-                shouldApply = (hasOptiFine || hasFastCraft) && !hasAngelicaGlsm;
-                debugReason = "OptiFine=" + hasOptiFine + ", FastCraft=" + hasFastCraft + ", AngelicaGlsm="
-                        + hasAngelicaGlsm;
+                shouldApply = isClient && (hasOptiFine || hasFastCraft) && !hasAngelicaGlsm;
+                debugReason = "isClient=" + isClient + ", OptiFine=" + hasOptiFine + ", FastCraft=" + hasFastCraft
+                        + ", AngelicaGlsm=" + hasAngelicaGlsm;
             } else {
-                shouldApply = (hasOptiFine || hasFastCraft) && !hasAngelicaGlsm;
-                debugReason = "OptiFine=" + hasOptiFine + ", FastCraft=" + hasFastCraft + ", AngelicaGlsm="
-                        + hasAngelicaGlsm;
+                shouldApply = isClient && (hasOptiFine || hasFastCraft) && !hasAngelicaGlsm;
+                debugReason = "isClient=" + isClient + ", OptiFine=" + hasOptiFine + ", FastCraft=" + hasFastCraft
+                        + ", AngelicaGlsm=" + hasAngelicaGlsm;
             }
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.minecraft.")) {
             if (mixinClassName.endsWith(".ChatComponentTextNullGuardMixin")
@@ -454,8 +461,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("rtm.TileEntitySignBoardOptimizationMixin");
             mixins.add("rtm.TileEntitySignalConverterOptimizationMixin");
             mixins.add("rtm.TileEntitySCWirelessOptimizationMixin");
-            mixins.add("rtm.TileEntityMachineBaseAabbMixin");
-            mixins.add("rtm.TileEntityFlagAabbMixin");
             mixins.add("rtm.TileEntityMachineUpdateOptimizationMixin");
             mixins.add("rtm.TileEntitySignalUpdateOptimizationMixin");
             // TileEntityEWUpdateOptimizationMixin: TileEntityEWThrottleMixin に完全包含されるため廃止
@@ -468,7 +473,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("rtm.EntityFloorSeatCollisionMixin");
             mixins.add("rtm.EntityVehicleBaseFixRiderPosMixin");
             mixins.add("rtm.TrainMinimalChunkLoaderMixin");
-            mixins.add("rtm.TrainSoundPreloadMixin");
             mixins.add("rtm.VehicleTrackerSyncPhaseMixin");
 
             if (isModPresent("KaizPatch")) {
@@ -487,7 +491,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             }
         }
 
-        if (isModPresent("KaizPatch")) {
+        if (isClient && isModPresent("KaizPatch")) {
             mixins.add("kaizpatch.ModelLoaderKtFallbackMixin");
         }
 
@@ -507,7 +511,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
 
         if (isModPresent("MCTE")) {
             mixins.add("kaizpatch.McteWorldSetBlockDiffMixin");
-            mixins.add("mcte.TileEntityMiniatureOptimizationMixin");
         }
 
         // Client-side mixins
@@ -621,6 +624,12 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("rtm.CameraCopyImageSubDataMixin");
                 mixins.add("rtm.PacketVehicleMovementSyncMixin");
                 mixins.add("rtm.EntityVehicleBaseSyncInterpMixin");
+                mixins.add("rtm.TrainSoundPreloadMixin");
+                mixins.add("rtm.TileEntityMachineBaseAabbMixin");
+                mixins.add("rtm.TileEntityFlagAabbMixin");
+                mixins.add("rtm.TileEntityOrnamentAabbMixin");
+                mixins.add("rtm.TileEntityLargeRailCoreSwitchDisplayListMixin");
+                mixins.add("rtm.TileEntityPaintDisplayListMixin");
 
 
                 if (isModPresent("NGTLib")) {
@@ -665,8 +674,14 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 }
             }
 
+            // NGTLib client (MCTE 単体環境でも動作するよう RTM ブロック外で登録)
+            if (isModPresent("NGTLib")) {
+                mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
+            }
+
             // MCTE client
             if (isModPresent("MCTE")) {
+                mixins.add("mcte.TileEntityMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderEditorGlStateFixMixin");
             }
@@ -721,7 +736,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("ngtlib.PacketNBTRangeBroadcastMixin");
             mixins.add("ngtlib.NGTMathOptimizationMixin");
             mixins.add("ngtlib.BezierCurveOptimizationMixin");
-            mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
         }
 
         // WebCTC (RTM-side hooks are registered here; WebCTC-target mixins are registered in CrossTieLateMixinLoader)

@@ -7,10 +7,10 @@
     "target": "@env(DEFAULT)",
     "compatibilityLevel": "JAVA_8",
     "mixins": [
-        "angelica.AngelicaRebuildSyncRTMRailMixin",
         "customnpc.ScriptControllerInitMixin"
     ],
     "client": [
+        "angelica.AngelicaRebuildSyncRTMRailMixin",
         "angelica.AngelicaCloudRenderingFixMixin",
         "angelica.AngelicaRenderDistanceWaterFixMixin",
         "angelica.IdMapOrderFixMixin",
