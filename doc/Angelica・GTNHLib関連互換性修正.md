@@ -88,32 +88,38 @@ Angelicaは、描画パイプラインを近代的な OpenGL Core Profile ベー
 - **結果**:
   Angelica環境・シェーダー有効環境下でRTM/NGTLibが使用する `NGTTessellator` の頂点データが正しくGPUに転送され、カスタムモデルやレール・架線等の描画が正常に表示されるようになります。
 
-### 2.9 SimpleWorldRenderer における TileEntity 描画ループの Stream API 排除による軽量化
+### 2.9 SimpleWorldRenderer における TileEntity 描画ループの Stream API 排除による軽量化（※現在無効化）
 - **対象ファイル**: `SimpleWorldRendererMixin.java`
-- **問題の背景**: 
-  Angelica (Embeddium/Celeritas) のワールド描画コンポーネントである `SimpleWorldRenderer` は、グローバル TileEntity（`globalBlockEntities`）のレンダリング処理において Java の Stream API（`globalBlockEntities.stream().forEach(...)`）を毎フレーム呼び出していました。これにより、画面内に多数の TileEntity が存在する場合、毎フレーム大量のイテレータや Stream オブジェクトが生成・破棄され、GC（ガベージコレクション）による微小な引っ掛かり（マイクロスタッター）を引き起こしていました。
-- **修正内容**: 
-  `renderGlobalBlockEntities` を `@Overwrite` で置換し、Stream API を一切使わないインデックス直接アクセスの for ループ（`int size = globalBlockEntities.size(); for(int i=0; i<size; i++)`）へ書き換えました。アロケーションフリーな描画ループを実現しています。
-- **結果**: 
-  画面内に多数の TileEntity（RTMの列車や信号、レール等を含む）が存在する状況での描画スレッドのメモリ確保オーバーヘッドがゼロ化され、フレームレートの平滑化に貢献します。
+- **補足**: 最新の Angelica/Celeritas ではターゲットメソッド構造が変更されたため、クラッシュ回避のため現在は自動適用を無効化しています。
 
-### 2.10 ガラス・板ガラスの隣接結合テクスチャ（CTM）バグ修正とオン/オフ設定・透明階段 X-Ray 修正
-- **対象ファイル**: `AngelicaCtmTextureGeneratorFixMixin.java`, `AngelicaGlassPaneCtmPropertiesFixMixin.java`, `AngelicaGlassPaneRendererFixMixin.java`, `AngelicaBlockStairsTransparentFixMixin.java`, `AngelicaCtmRecipePlusGlassMixin.java`, `AngelicaBlockOrientationRecipePlusGlassMixin.java`, `AngelicaBlockStateMatcherRecipePlusGlassMixin.java`
+### 2.10 ガラス・板ガラスの隣接結合テクスチャ（CTM）バグ修正とオン/オフ設定・透明階段 X-Ray 修正・擬態ブロック対応
+- **対象ファイル**: `AngelicaCtmTextureGeneratorFixMixin.java`, `AngelicaGlassPaneCtmPropertiesFixMixin.java`, `AngelicaGlassPaneRendererFixMixin.java`, `AngelicaBlockStairsTransparentFixMixin.java`, `AngelicaCtmRecipePlusGlassMixin.java`, `AngelicaBlockOrientationRecipePlusGlassMixin.java`, `AngelicaBlockStateMatcherRecipePlusGlassMixin.java`, `GlassStairsRenderCompat.java`, `MimicBlockCompat.java`
 - **問題の背景**:
   Angelica（MCPatcherForge CTM / NotFine FaceCulling）環境でガラスや板ガラスを並べた際、以下の不具合が発生していました。
   1. **枠線の縦横が逆になるバグ**: 結合テクスチャの自動生成時に縦用（`cVert`）と横用（`cHori`）が取り違えられており、横に並べた板ガラスの継ぎ目に縦枠が残り、上下の枠が消えてしまっていました。
-  2. **板ガラスで CTM が効かない問題**: 標準の CTM が有効でも、板ガラス用の CTM 設定がデフォルト無効のままだと結合表示されませんでした。
+  2. **板ガラスで CTM が効かない・崩れる問題**: 標準の CTM が有効でも、板ガラス用の CTM 設定がデフォルト無効のままだと結合表示されず、一部テクスチャ生成で崩れが発生していました。
   3. **CTM だけを切りたい場合の手段がない**: ガラスの単体テクスチャは維持したまま、隣接結合だけをオフにしたいケースに対応できませんでした。
-  4. **透明ガラス階段の X-Ray 問題**: NotFine の `MixinBlockStairs#isFaceNonObstructing` がレンダーパス 1（半透明）のみ非遮蔽扱いにしていたため、レンダーパス 0 かつ透過ブロックである通常ガラス階段（`Blocks.glass` ベース）の真下のブロック上面がカリングされて空が透けてしまっていました。
-  5. **RecipePlusMod ガラス系ブロックの CTM 未適用**: 階段・ハーフ・1/4ブロックがバニラガラスとは別ブロック扱いとなり CTM が適用されませんでした。
+  4. **透明ガラス階段の X-Ray・内部重複面問題**: NotFine の `MixinBlockStairs#isFaceNonObstructing` がレンダーパス 1（半透明）のみ非遮蔽扱いにしていたため、レンダーパス 0 かつ透過ブロックである通常ガラス階段（`Blocks.glass` ベース）の真下のブロック上面がカリングされて空が透けてしまっていました。また、階段の `Y = 0.5` 位置に内部水平面が二重描画されていました。
+  5. **RecipePlusMod・擬態ブロック（竹Mod / H10BM）ガラス系ブロックの CTM 未適用**: 階段・ハーフ・1/4ブロックや擬態ガラスブロックがバニラガラスとは別ブロック扱いとなり CTM が適用されませんでした。
 - **修正内容**:
-  - 縦横テクスチャの割り当てミスおよび同一フォルダ内でのテクスチャ上書き汚染を修正しました。
+  - 縦横テクスチャの割り当てミス・同一フォルダ内でのテクスチャ上書き汚染および板ガラス描画崩れを修正しました。
   - 標準 CTM が有効な場合は板ガラスの CTM も正しく動くように補正しました。
   - CrossTie の設定（`enableGlassConnectedTextures`、デフォルト `true`、ゲーム内 Config GUI から変更可能）を `false` にすると、通常ガラス・板ガラス・色付きガラス・遮光ガラスの隣接結合だけを無効化し、単体テクスチャのまま表示できるようにしました（反映には `F3+T` によるリソース再読み込みまたは再起動が必要です）。
-  - 元ブロックが `!isOpaqueCube()` の階段ブロックを常に非遮蔽扱いとし、透明ガラス階段の X-Ray を防止しました。
-  - RecipePlusMod のガラス・色付きガラス系拡張ブロックを元ブロック・色メタデータとして CTM 照合させつつ、同一形状・同一ブロック同士のみ接続（異形状間は非接続）するよう軽量実装しました。
+  - 元ブロックが `!isOpaqueCube()` の階段ブロックを常に非遮蔽扱いとし、透明ガラス階段の X-Ray を防止しました。さらに `GlassStairsRenderCompat` により、ガラス階段のブロック内重複面・内壁を完全除去したシームレス描画を実現しています。
+  - RecipePlusMod のガラス・色付きガラス系拡張ブロックおよび竹Mod / Ha10gen's BuildingMaterialMod（`h10bm`）の擬態ガラスブロックを元ブロック・色メタデータとして CTM 照合させつつ、同一形状・同一ブロック同士のみ接続（異形状間は非接続）するよう軽量実装しました。
 - **結果**:
-  ガラスや板ガラス・RecipePlusMod ガラス建材の枠線が正しい向きで美しくつながり、透明ガラス階段の X-Ray も解消されます。好みに応じてガラスの隣接結合オン/オフを簡単に切り替えられます。
+  ガラスや板ガラス・RecipePlusMod ガラス建材・擬態ガラスブロックの枠線が正しい向きで美しくつながり、透明ガラス階段の X-Ray や内部つなぎ目も解消されます。好みに応じてガラスの隣接結合オン/オフを簡単に切り替えられます。
+
+### 2.11 pass 1 FBO スラッシング根絶および動的バウンディングボックス登録
+- **対象ファイル**: `CrossTieBlendStateHelper.java`, `ModelObjectPass1BlendMixin.java`, `NGTRendererOptimizationMixin.java`, `AngelicaDynamicBoundsCompat.java`
+- **問題の背景**:
+  1. Angelica 2.2.47 の pass 1（`renderBlockEntitiesBeforeTranslucent`）では既に `GL_BLEND = ON` の状態で TESR が呼ばれますが、RTM の `ModelObject` や `NGTRenderer` が末尾で無条件に `glDisable(GL_BLEND)` や 2 引数 `glBlendFunc` を呼ぶため、1 TESR あたり 2 回の不要な FBO 再バインド（スラッシング）が発生していました。
+  2. Angelica の `TileEntityRenderBoundsRegistry` に登録されていない RTM 系の有限 AABB 化済み TileEntity は動的境界として認識されず、カリング最適化の恩恵を十分に受けられませんでした。
+- **修正内容**:
+  - `CrossTieBlendStateHelper` を導入し、Angelica GLSM 環境下では Java 側キャッシュ状態を参照して冗長な `GL_BLEND` / `glBlendFunc` 変更を抑止し、FBO スラッシングを根絶しました（OptiFine / バニラ環境ではネイティブ `glIsEnabled` を呼ばずストールを回避）。
+  - `AngelicaDynamicBoundsCompat` により、有限 AABB キャッシュ対象となる RTM / NGTLib / MCTE の具象 TileEntity クラス群を `TileEntityRenderBoundsRegistry.registerDynamicClass` へ自動登録しました。
+- **結果**:
+  Angelica 環境で半透明・発光パーツを多数描画する場面での FBO 切替コストが激減し、視界外カリングも正確に機能するようになります。
 
 ---
 

@@ -57,70 +57,82 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**:
   マルチプレイサーバーにおいて、列車走行音や警笛等のパケット構築処理負荷（CPU時間）が激減します。
 
-### 2.6 分岐レールのレッドストーン入力判定キャッシュ化
-- **対象ファイル**: `PointRSCacheMixin.java`
+### 2.6 分岐レールのレッドストーン入力判定キャッシュ化・WebCTC 連携最適化
+- **対象ファイル**: `PointRSCacheMixin.java`, `SwitchTypeOptimizationMixin.java`, `TileEntityLargeRailCoreWebCtcHookMixin.java`, `RailRouterTurningOptimizationMixin.java`
 - **問題の背景**:
-  RTMの分岐レール（Point）は、レッドストーン入力を検知して分岐方向を切り替えるため、毎Tickおよび毎フレームの描画更新処理の中で `checkRSInput()` を複数回呼び出していました。この重複したブロック状態の問い合わせが、分岐レールが通常レールに比べて4倍近く重い原因（サーバーTick負荷）となっていました。
+  RTMの分岐レール（Point）は、毎Tickおよび毎フレームの描画更新処理の中で `checkRSInput()` を複数回呼び出しており、分岐なし点（`RailDir.NONE`）に対しても不要なRSチェックが走っていました。また、`SwitchType#onUpdate` の `Arrays.stream` 生成や、WebCTC 併用時の毎 tick O(N²) 走査も負荷源となっていました。
 - **最適化内容**:
-  毎Tickの `onUpdate()` の先頭で1回だけレッドストーン入力状態を判定してキャッシュし、同一Tick内での後続の処理（状態更新やアクティブレールマップの取得）ではそのキャッシュ値を参照するように最適化しました。
+  毎Tickの `onUpdate()` 先頭で1回だけRS入力状態を判定してキャッシュし、`RailDir.NONE` の不要チェックをスキップ。`SwitchType` の Stream を通常 `for` ループ化し、WebCTC フックもキャッシュ参照＋O(1) 判定へ最適化（分岐なし点への偶然の RS 入力による「永久転轍中」誤判定も防止）しました。
 - **結果**:
-  複雑な分岐を多数含む駅構内やヤードなどでのサーバーTick負荷（MSPT）が大幅に軽減されます。
+  複雑な分岐を多数含む駅構内やヤード、WebCTC 導入環境でのサーバーTick負荷（MSPT）が大幅に軽減されます。
+
+### 2.7 車両 UUID ルックアップ O(1) 化・静止車両/パーツ・音響・ネットワーク同期最適化
+- **対象ファイル**: `VehicleUUIDIndex.java`, `WorldVehicleIndexMixin.java`, `EntityBogieUUIDLookupMixin.java`, `EntityVehiclePartUUIDLookupMixin.java`, `EntityVehiclePartOptimizationMixin.java`, `EntityTrainBaseTickOptimizationMixin.java`, `SoundUpdaterVehicleOptimizationMixin.java`, `PacketNBTRangeBroadcastMixin.java`
+- **最適化内容**:
+  - **車両 UUID の O(1) インデックス化**: `EntityBogie` / `EntityVehiclePart` が `loadedEntityList` を線形走査していた処理を、ワールド単位の O(1) マップ（`VehicleUUIDIndex`）参照へ置換。
+  - **静止中の車両パーツ・列車 Tick 最適化**: 親車両が完全静止かつ非搭乗の座席等（`EntityVehiclePart`）の毎 tick 回転・座標再計算をスキップ。停車中のパンタグラフ高さ計算キャッシュおよび `updateBlockCollisionState()` の軽量化を実施。
+  - **遠距離車両サウンド最適化**: `SoundUpdaterVehicle` で音域外の列車に対する毎 tick JS 実行とチャンネル占有を解消し、再接近時に正常再再生されるよう整理。
+  - **PacketNBT 配信範囲の限定**: `PacketNBT#sendToClient` の全プレイヤー配信（`sendToAll`）を追跡・チャンク監視プレイヤーのみへ限定し、マルチプレイ帯域を削減。
 
 ---
 
 ## 3. レール・ポリゴン描画の最適化（LargeRail / Tessellate / PolygonRenderer）
 
-### 3.1 レール描画リスト（DisplayList）の再コンパイル最適化
-- **対象ファイル**: `RenderLargeRailOptimizationMixin.java`, `RailPartsRendererOptimizationMixin.java`
-- **問題の背景**: 
-  RTMのレール（LargeRail）は、描画負荷軽減のためにOpenGLの「DisplayList（ディスプレイリスト）」を使用しています。しかし、レールのTESR（TileEntitySpecialRenderer）において、描画リストの更新フラグの管理が甘く、レールに変化がない場合でも不必要にリストの再構築（再コンパイル）が走ってしまい、FPSの大幅な低下を招いていました。
-- **最適化内容**: 
-  描画リストの有効フラグと更新契機を精密に制御し、レール自体やライトレベルに変更がない限り、絶対にDisplayListの再コンパイルを発生させないよう最適化しました。
-- **結果**: 
-  複雑な配線や多数のレールが密集する駅・車両基地周辺での描画負荷が劇的に低下し、FPSが向上します。
-
-### 3.2 頂点計算（Tessellate）のキャッシュ化
-- **対象ファイル**: `RailTessellateOptimizationMixin.java`
-- **問題の背景**: 
-  レール形状に沿った3Dモデルの頂点を生成する際、非常に重い三角関数演算を伴う頂点計算処理（Tessellate）が繰り返されます。この計算はレールを配置した時点で確定するものであるにもかかわらず、描画スレッド等で重複して呼び出され、CPUのボトルネックとなっていました。
-- **最適化内容**: 
-  レールモデルの頂点計算結果を一時的なメモリキャッシュに保持し、頂点情報が必要になった際は再計算せずにキャッシュから直接データを引き出して描画バッファへ書き込むようにしました。
-- **結果**: 
-  レールのレンダリングにかかるCPU時間が削減され、描画パフォーマンスが向上します。
-
-### 3.3 PolygonRenderer ポリゴン描画ステート最適化
-- **対象ファイル**: `PolygonRendererMixin.java`
-- **問題の背景**: 
-  RTMのモデルパーツ描画を担う `PolygonRenderer` は、描画毎に細かくテクスチャバインドや OpenGL ステートの有効化/無効化（`glEnable` / `glDisable`）を繰り返しており、ステート変更のオーバーヘッドがグラフィックドライバのボトルネックとなっていました。
-- **最適化内容**: 
-  直前の描画ステートをキャッシュし、同一のステートやテクスチャが連続する場合は冗長な GL コールの発行を抑制するように最適化しました。
-- **結果**: 
-  複雑なポリゴンモデルやパーツを多数含む車両・構造物のレンダリング時の DrawCall / ステート変更コストが削減されます。
-
-### 3.4 機械類全般（RenderMachine）の3段階距離描画制御
-- **対象ファイル**: `RenderMachineCullingMixin.java`, `CrossTieRenderFrameTracker.java`
-- **問題の背景**:
-  照明・スピーカー・券売機・信号機・踏切などの RTM 機械類（`RenderMachine`）が駅や街に大量に設置されていると、遠くにあって小さくしか見えない機械まで毎フレーム全力で描画され、FPS を大きく圧迫していました。一方で、視界外カリング（Frustum Culling）を安易にかけると、遮断桿や信号機のような大型・特殊形状のパーツが画面端で突然消えてしまう問題がありました。
+### 3.1 レール・分岐レール描画リスト（DisplayList）および RailPartsRenderer の包括的最適化
+- **対象ファイル**: `RenderLargeRailOptimizationMixin.java`, `RenderBlockLargeRailCacheMixin.java`, `RailPartsRendererMixin.java`, `RailPartsRendererScriptGuardMixin.java`, `TileEntityLargeRailCoreSwitchDisplayListMixin.java`, `PartsRendererBindTextureHookMixin.java`, `CrossTieRailCompileTextureHook.java`
 - **最適化内容**:
-  プレイヤーからの距離とクライアントの描画距離（`renderDistanceChunks`）に応じて、機械類全般の描画を3段階で制御します（設定 `machineTesrCullingEnabled` でオン/オフ可能）。
-  1. **描画距離の半分まで**: 通常通り毎フレーム描画。
-  2. **半分〜最大描画距離**: 2フレームに1回に描画頻度を半減（座標ハッシュでフレームを分散させ、一斉に点滅・負荷集中しないよう制御）。
-  3. **最大描画距離より外側**: 描画のみスキップ（ブロックの動作や内部状態には一切影響しません）。
+  - `RenderLargeRail`: 遠距離点滅や影分離の原因となる時間間引きを廃止し、距離カリング＋シャドウパス距離カリング分離へ整理。
+  - `RenderBlockLargeRail`: チャンク再構築ごとの 4 頂点×128 分割ベジェ探索を、スレッドセーフ不変キャッシュ経由へ切替。
+  - `RailPartsRenderer`: `createMatrix` の 4×4 行列直接展開＋`ThreadLocal<FloatBuffer>` 再利用、`getRailBrightness`/`getBrightness` の 10 tick 座標キャッシュ、`isSwitchRail` の `instanceof` O(1) 判定化、未ロードチャンク時の `createRailGeometry` 暴走抑制（20フレーム間隔）、空の `renderRailDynamic` スキップおよびカスタムスクリプトでの毎フレーム再コンパイルループ修正を実装。
+  - 静止中の分岐レール動的パーツを DisplayList キャッシュ化し、`bindTexture` を DisplayList 外側へ分離して OptiFine シェーダーの法線/スペキュラテクスチャ破損を防止。
 - **結果**:
-  画面端で踏切や信号機が消える不具合を起こさずに、駅構内や市街地での FPS を大きく引き上げます。
+  複雑な配線や外部レールパック（`hi03` 等）が密集する駅・車両基地周辺での描画負荷が劇的に低下し、FPSが大幅に向上します。
+
+### 3.2 頂点計算（Tessellate）・ベジェ曲線・レールリスト生成の最適化
+- **対象ファイル**: `RailTessellateOptimizationMixin.java`, `BezierCurveOptimizationMixin.java`, `RailMapCreateListOptimizationMixin.java`, `NGTMathOptimizationMixin.java`
+- **最適化内容**:
+  - `tessellateParts` のホットループにおける冗長判定・明るさ更新を削減。
+  - `BezierCurve#getNearlestPoint` の全点線形スキャンをゼロアロケーションの 2 段階ハイブリッド探索（粗グリッド上位 2 候補＋局所精密走査）へ最適化。
+  - `RailMap#createRailList` の O(N²) 重複探索を `HashMap<Long, Integer>` で O(N) 化。
+  - `NGTMath#pow` / `compare` から `IntStream` アロケーションを排除。
+
+### 3.3 GLHelper リーク根治・GL ステート切替削減・Tessellator 修正・有限 AABB カリング
+- **対象ファイル**: `GLHelperCleanupMixin.java`, `GLHelperCleanupHandler.java`, `CrossTieShadeModelTracker.java`, `ModelObjectShadeModelMixin.java`, `PartsShadeModelMixin.java`, `PartsRendererShadeModelMixin.java`, `NGTTessellatorDrawVertexArrayFixMixin.java`, `NGTRenderHelperDoorFilterMixin.java`, `AabbCacheHelper.java`, `TileEntityPlaceableAabbMixin.java`, `TileEntityMachineBaseAabbMixin.java`, `TileEntityFlagAabbMixin.java`, `TileEntityOrnamentAabbMixin.java`
+- **最適化内容**:
+  - **GLHelper 根治**: `activeGLLists` を `IdentityHashMap` ベース `Set` で O(1) 化し、フレーム末の分散解放（最大 64 件/フレーム）・ワールドアンロード時全件解放・OptiFine シェーダー切替連動リセットにより DisplayList リーク・Use-After-Free・二重解放を防止。
+  - **ShadeModel 切替削減**: `ModelObject.render()` スコープ内の冗長な `glShadeModel(GL_SMOOTH / GL_FLAT)` 切替を 2N 回 → 2 回へ削減。
+  - **NGTTessellator バッファ再確保タイポ修正**: `drawVertexArray()` の `rawBufferSize << 3` → `>> 3` を修正し、毎回の配列再確保スラッシングを根治。
+  - **有限 AABB キャッシュ（Arvo 法）**: `INFINITE_EXTENT_AABB` を廃止し、回転・オフセット・安全マージンを考慮した 0 アロケーション有限 AABB キャッシュを機械・旗・装飾・配置可能 TileEntity へ適用。
+
+### 3.4 機械類全般（RenderMachine）の距離描画制御と 256m 以遠の超軽量簡略描画
+- **対象ファイル**: `RenderMachineCullingMixin.java`, `DistantMachineSimpleRenderer.java`, `CrossTieRenderFrameTracker.java`
+- **最適化内容**:
+  プレイヤーからの距離と描画パスに応じて、機械類全般の描画を段階的に最適化します（設定 `machineTesrCullingEnabled` でオン/オフ可能）。
+  1. **シャドウパス**: 96m 超で影描画をスキップ。
+  2. **16 チャンク（256m）超のメインパス**: TileEntity 内部の変数・状態・Tick は一切維持したまま、pass 1（半透明/発光）をスキップし、pass 0 を JS スクリプト・パーツ分割・アニメーションをバイパスした共有 1-VBO 静的 DisplayList（1 回の `glCallList`）で描画。
+  3. **最大描画距離より外側**: 描画のみスキップ。
+- **結果**:
+  駅構内や市街地に機械類が大量配置されていても、遠景の見た目を保ちつつ FPS を大きく引き上げます。
+
+### 3.5 信号機・ペイント・旗・車両・アイテム・降水遮蔽の描画最適化
+- **対象ファイル**: `BasicSignalPartsRendererOptimizationMixin.java`, `RenderPaintOptimizationMixin.java`, `TileEntityPaintDisplayListMixin.java`, `RenderFlagOptimizationMixin.java`, `BasicVehiclePartsRendererOptimizationMixin.java`, `RenderVehicleBaseOptimizationMixin.java`, `RenderItemWithModelCacheMixin.java`, `PartsRendererOptimizationMixin.java`, `VehicleModelHeightMap.java`, `VehicleWeatherManager.java`
+- **最適化内容**:
+  - **信号機**: DisplayList 未使用イミディエイト描画および毎フレームの Stream 生成を廃止し、`init()` 時に DisplayList 登録。
+  - **ペイント**: 2D Greedy Meshing（矩形結合）＋DisplayList キャッシュにより、最大 1,536 ピクセルを数十頂点の 1 draw call へ圧縮。
+  - **各種 Stream 排除・リーク修正**: 旗・車両パーツ・方向幕・アイテムモデルの Stream / 正規表現分割を排除し、`PartsRenderer.hittedParts` を `WeakHashMap` 化して強参照リークを修正。
+  - **車両降水遮蔽の超軽量化**: 1 tick に 1 回の近傍走査＋再利用キャッシュで GC ゼロ化し、停車中は Angelica Instanced Weather VBO 再構築をゼロに抑制。
 
 ---
 
 ## 4. 架線・電柱の処理および電力網の最適化
 
-### 4.1 電線・架線モデルの接続キャッシュ
-- **対象ファイル**: `RenderElectricalWiringOptimizationMixin.java`, `BlockLinePoleConnectionCacheMixin.java`
-- **問題の背景**: 
-  RTMの電線（ElectricalWiring）および架線柱（LinePole）は、周囲のどのノードと接続されているかを検知して3Dラインや碍子モデルを描画します。この「接続状況の探索と3Dモデルの幾何学計算」は毎フレーム行われており、電線が張り巡らされたワールドでは深刻なFPS低下を引き起こしていました。
-- **最適化内容**: 
-  電線の接続構造およびモデル形状の計算結果をキャッシュ（メモリ保持）し、ブロックの設置・破壊・状態変化といった明示的な更新がない限り、キャッシュを再利用して描画を完了させるように改修しました。
-- **結果**: 
-  電線を多数設置した大都市や鉄道網沿いでのFPSの低下が大幅に緩和されます。
+### 4.1 電線・架線・桁橋の 1-VBO DisplayList キャッシュと接続キャッシュ
+- **対象ファイル**: `WireDisplayListCache.java`, `TileEntityEWDisplayListCleanupMixin.java`, `RenderElectricalWiringOptimizationMixin.java`, `BlockLinePoleConnectionCacheMixin.java`, `WireManagerMixin.java`
+- **最適化内容**:
+  - 非スクリプト架線・桁橋（`WirePartsRenderer`）の各セグメント変換・ワールド明るさを CPU 側で頂点属性に焼き込み、1 本 1 単一 VBO / DisplayList としてキャッシュ描画（`bindTexture` は DisplayList 外側に維持し OptiFine シェーダーとも完全互換）。
+  - 電柱の隣接接続判定の 1-tick キャッシュおよび `WireManager#getWireY` のプリミティブ `long` オープンアドレッシングテーブル＋空チャンクネガティブキャッシュにより、ホットパスのアロケーションをゼロ化。
+- **結果**:
+  電線を多数設置した大都市や鉄道網沿いでの FPS・TPS 低下が大幅に緩和されます。
 
 ### 4.2 お飾り架線（Decorative Wiring）の処理スキップ
 - **対象ファイル**: `ElectricalWiringDecorativeMixin.java`
@@ -132,14 +144,14 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**: 
   電飾や架線柱の配線など、動作しない「見た目だけ」の電線がワールドに大量に引かれていても、サーバー負荷（MSPT）がほとんど上昇しなくなります。
 
-### 4.3 碍子・架線柱の不要Tick更新（updateEntity）の完全スキップ
-- **対象ファイル**: `TileEntityInsulatorOptimizationMixin.java`, `TileEntityPoleOptimizationMixin.java`
-- **問題の背景**:
-  RTMの碍子（`TileEntityInsulator`）および架線柱（`TileEntityPole`）は、内部に毎Tick実行すべき動的なゲームロジック（Tick更新）が存在しないにもかかわらず、バニラの `TileEntity` として毎Tick `updateEntity()` が呼び出され、ワールド内に大量配置された際にサーバーのMSPT（Tick処理時間）を大幅に消費していました。
+### 4.3 各種 TileEntity の不要 Tick 更新（updateEntity / canUpdate）廃止と最適化
+- **対象ファイル**: `TileEntityInsulatorOptimizationMixin.java`, `TileEntityPoleOptimizationMixin.java`, `TileEntityLargeRailBaseOptimizationMixin.java`, `TileEntityOrnamentOptimizationMixin.java`, `TileEntityPaintOptimizationMixin.java`, `TileEntitySignBoardOptimizationMixin.java`, `TileEntitySignalConverterOptimizationMixin.java`, `TileEntitySCWirelessOptimizationMixin.java`, `TileEntityMachineUpdateOptimizationMixin.java`, `TileEntityMovingMachineOptimizationMixin.java`
 - **最適化内容**:
-  `TileEntityInsulator` および `TileEntityPole` の `updateEntity()` メソッドの先頭に Mixin で割り込み、処理をキャンセル（`ci.cancel()`）して早期リターンさせました。
+  - 碍子・架線柱・ダミーレール・装飾ブロック・ペイント・非 Wireless 信号変換器の毎 tick 空回しを廃止（`canUpdate() = false` 等）。
+  - 通常看板（`TileEntitySignBoard`）やサーバー側スクリプト無しの機械（`TileEntityMachineBase`）の不要な毎 tick 更新をスキップ。
+  - `TileEntitySC_Wireless` の `ADAPTER_MAP` 永続メモリリーク修正および `forceChunk` の状態変化時限定化、`TileEntityMovingMachine` の 1,677 万ブロック走査・`IntStream`・`sendToAll` を最適化。
 - **結果**:
-  碍子や電柱を何千個設置しても、それらによるサーバーの Tick 負荷（MSPT）が完全にゼロ（0ms）化されます。
+  大規模な鉄道施設・建築物を配置しても、サーバーの Tick 負荷（MSPT）とメモリ消費が大幅に削減されます。
 
 ### 4.4 架線TileEntityのTick/描画更新スロットリング
 - **対象ファイル**: `TileEntityEWThrottleMixin.java`, `TileEntityEWUpdateOptimizationMixin.java`, `TileEntityEWConnectionMixin.java`
@@ -154,14 +166,11 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 
 ## 5. MCTE・レールマップ・データのキャッシュ化およびシリアライズ最適化
 
-### 5.1 MCTE 大規模ブロック置換時（WorldSetBlock）の Diff 判定・フリーズ対策
-- **対象ファイル**: `McteWorldSetBlockDiffMixin.java`
-- **問題の背景**: 
-  MCTEの範囲編集機能（コピペや一括塗りつぶし）を使用して広範囲のブロックを一度に置換する際、サーバーが数秒から数十秒にわたって完全にフリーズ（応答なし）する問題がありました。変更前と変更後のブロックが全く同一の場合でも無条件に `setBlock` 更新命令が発行され、不要なチャンク再描画や TileEntity 再生成、周辺ブロックアップデートが大量発生していたことが原因でした。
-- **修正内容**: 
-  MCTEが `setBlock` を呼ぶ直前に介入し、変更前と変更後のブロックIDおよびメタデータが完全に一致している場合は Minecraft の更新処理を即座にスキップ（早期リターン）させる Diff 判定ロジックを実装しました。
-- **結果**: 
-  MCTEによる大規模置換やコピー処理時のサーバーフリーズ時間が劇的に短縮されます。
+### 5.1 MCTE 大規模ブロック置換時（WorldSetBlock）の Diff 判定およびミニチュア描画最適化
+- **対象ファイル**: `McteWorldSetBlockDiffMixin.java`, `RenderMiniatureOptimizationMixin.java`, `TileEntityMiniatureOptimizationMixin.java`, `NGTRendererOptimizationMixin.java`
+- **最適化内容**:
+  - **大規模置換 Diff 判定**: MCTE が `setBlock` を呼ぶ直前に変更前後のブロック ID・メタデータ一致を判定し、同一なら更新処理を即座にスキップしてフリーズ時間を劇的に短縮。
+  - **ミニチュア描画最適化**: 空 pass・空 TE/Entity 描画のスキップ、pass 別 dirty 管理、全 offset / rotation / attachSide 対応の有限 AABB キャッシュを導入。
 
 ### 5.2 レールマップ計算のキャッシュ化
 - **対象ファイル**: `RailMapCustomCacheMixin.java`
@@ -173,26 +182,23 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**: 
   多数の列車が走行している時のCPU負荷（特にメインスレッド）が劇的に削減され、移動時のカクつき（マイクロスタッター）が解消されます。
 
-### 5.3 DataMap / DataEntry シリアライズ高速化
-- **対象ファイル**: `DataMapMixin.java`, `DataEntryMixin.java`
-- **問題の背景**: 
-  RTMの内部データ保持機構である `DataMap` および `DataEntry` は、車両や各種機器のカスタムパラメータの同期や NBT 入出力で使用されます。このキー・値参照において冗長な型変換やオブジェクト生成が行われ、メモリ確保やマップ検索の負荷となっていました。
-- **最適化内容**: 
-  `DataMap` および `DataEntry` のルックアップ・シリアライズパスに介入し、直前参照データのキャッシュ化および不要な中間オブジェクト生成を排除しました。
-- **結果**: 
-  車両のステート変更時やネットワーク同期時におけるメモリアロケーションと検索時間が削減されます。
+### 5.3 DataMap / DataEntry シリアライズ高速化および同期パケット間引き
+- **対象ファイル**: `DataMapMixin.java`, `PacketDataMapMixin.java`, `DataMapSyncContext.java`, `DataEntryMixin.java`
+- **最適化内容**:
+  - `DataMap` / `DataEntry` のルックアップ・シリアライズ時の不要な中間オブジェクト生成を排除。
+  - 「最後にネットワーク送受信された値」を別管理することで、`flag=0`（ローカル書き込み）直後の `flag=1`（同期要求）でパケットが誤キャンセルされる同期ズレを防止しつつ、同一値の冗長な同期パケット送信を安全に間引き。
 
 ---
 
 ## 6. JavaScript実行環境およびGUIの最適化
 
-### 6.1 JavaScript実行エンジン（ScriptUtil）の超高速キャッシュ
-- **対象ファイル**: `ScriptUtilInvocableCacheMixin.java`, `AngelicaScriptTransformCacheMixin.java`, `ModelPackManagerScriptRedirectMixin.java`
+### 6.1 JavaScript実行エンジン（ScriptUtil）の超高速キャッシュと Proxy 廃止
+- **対象ファイル**: `ScriptUtilInvocableCacheMixin.java`, `CrossTieScriptEngineWrapper.java`, `AngelicaScriptTransformCacheMixin.java`, `ModelPackManagerScriptRedirectMixin.java`
 - **問題の背景**: 
   RTMのカスタムモデル等の多くは JavaScript（Nashorn）による動的制御が記述されています。しかし、NGTLibの `ScriptUtil` は呼び出しごとに重い `ScriptEngineManager.getEngineByName("JavaScript")` によるサービスローダー走査や、`Invocable` へのキャスト、スクリプト解析を行っており、これがモデル描画時の重大なCPUボトルネックとなっていました。
 - **最適化内容**: 
   - `ScriptEngineFactory`（`NashornScriptEngineFactory`）のインスタンス生成結果および `-doe --language=es6` オプション指定のエンジンを静的キャッシュ。
-  - スクリプトから生成される `Invocable` インスタンスおよび `ScriptContext` をキャッシュ（LRUマップ）に保持し、毎フレームの再評価・キャストコストを排除。
+  - 動的 `java.lang.reflect.Proxy` を廃止した具象ラッパー（`CrossTieScriptEngineWrapper`）へ移行し、JIT インライン化と未定義関数名の負キャッシュ（`eval`/`put`/`setBindings` 時に自動無効化）を実現。
   - `AngelicaScriptTransformCacheMixin` & `ModelPackManagerScriptRedirectMixin` と連携し、Angelica環境での生 OpenGL 命令の `GLStateManager` への書き換え結果を LRU キャッシュで高速返却。
 - **結果**: 
   JavaScript制御のカスタム車両やギミック付きモデルが多数設置されているエリアでの描画処理速度が飛躍的に向上します。

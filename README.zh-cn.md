@@ -11,7 +11,7 @@
 ---
 
 ### 📝 项目简介
-CrossTie 将跨越多个模组（如 RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo、IntelliInput、GTNHLib、Hodgepodge、LiteLoader / Macro / Keybind Mod、ProjectRed、CustomNPC+、JourneyMap、WebCTC、RecipePlusMod、lwjgl3ify 等）的**渲染负载降低、更新频率抑制与兼容性修复**功能集成在一个 JAR 文件中提供。
+CrossTie 将跨越多个模组（如 RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹 Mod）、Ha10gen's BuildingMaterialMod (H10BM)、IntelliInput、GTNHLib、Hodgepodge、LiteLoader / Macro / Keybind Mod、ProjectRed、CustomNPC+、JourneyMap、WebCTC、RecipePlusMod、lwjgl3ify / White-Chat 等）的**渲染负载降低、更新频率抑制与兼容性修复**功能集成在一个 JAR 文件中提供。
 
 > 💡 **自动检测功能**: 启动时会自动检测目标模组，仅在模组存在时启用对应的补丁。
 
@@ -27,17 +27,17 @@ CrossTie 将跨越多个模组（如 RTM / NGTLib / MCTE (KaizPatchX)、Angelica
 | **Minecraft** | `1.7.10` |
 | **Forge** | `10.13.4.1614` |
 | **Java** | `25(mod:8)` |
-| **Gradle** | `9.9.2` |
+| **Gradle** | `9.9.3` |
 | **前置模组** | `UniMixins 0.3.1+` |
 | **构建系统** | RetroFuturaGradle 2.0.4 |
-| **最后确认** | `2026-11-25` |
+| **最后确认** | `2026-12-06` |
 
 ### 🔍 内部结构索引
 * **Mixin 控制**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
 * **延迟 Mixin 控制**: [`CrossTieLateMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/late/CrossTieLateMixinPlugin.java)
 * **ASM CoreMod**: [`CrossTieCorePlugin.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieCorePlugin.java)
 * **ASM Transformer**: [`CrossTieClassTransformer.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieClassTransformer.java)
-* **可检测模组**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `Bamboo`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `lwjgl3ify`
+* **可检测模组**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `Bamboo`, `h10bm (Ha10gen's BuildingMaterialMod)`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `lwjgl3ify`, `White-Chat`
 
 ---
 
@@ -63,24 +63,24 @@ CrossTie 将跨越多个模组（如 RTM / NGTLib / MCTE (KaizPatchX)、Angelica
 CrossTie 汇总解决了 RTM 相关模组（KaizPatchX）与性能优化模组之间发生的以下 **4 项核心内容**。
 
 1. **🏃 FPS 优化**
-   * LargeRail 渲染优化、机械类整体的三阶段距离渲染控制（远距离降频渲染）、架空线/电线渲染优化、KaizPatch / NGTLib 的 Nashorn 脚本执行引擎超高速缓存、站牌 GUI 虚拟滚动化、显示列表（Display List）优化等。
+   * LargeRail 与道岔铁轨 DisplayList 渲染优化、机械类整体的距离渲染控制及 256m 以外的 1-VBO 超轻量简化渲染、架空线/桁梁桥的 1-VBO DisplayList 缓存、信号机 DisplayList 化、贴图/彩绘（Paint）2D Greedy Meshing、MCTE 微缩方块渲染优化、GLHelper 泄漏根治、Angelica pass 1 FBO 抖动根治、Arvo 算法有限 AABB 缓存、NGTTessellator 缓冲区重分配错误修复、废除 Proxy 的 Nashorn 脚本加速、站牌 GUI 虚拟滚动化等。
    * 详情: [`doc/KaizPatchX関連_パフォーマンス最適化.md`](./doc/KaizPatchX関連_パフォーマンス最適化.md)
 
 2. **⏳ TPS / 服务器负载优化**
-   * 完全跳过绝缘子与电线杆不必要的 Tick 更新（`updateEntity`）、列车实体更新频率优化、网络/音效数据包发送听觉距离高速判定、MCTE 大规模方块替换 Diff 判定、GTNHLib 对象池线程安全化、分支铁轨的红石输入状态缓存化等。
+   * 彻底取消绝缘子、电线杆、占位铁轨、装饰物、彩绘等不必要的 Tick 更新、车辆 UUID 的 O(1) 索引化、静止车辆部件/列车 Tick/MovingMachine 优化、列车占用检测器/装饰架空线/道岔红石与 WebCTC 联动优化、`PacketNBT` 广播范围限制与 `DataMap` 同步优化、音效数据包听觉距离高速判定、MCTE 大规模方块替换 Diff 判定、GTNHLib 对象池线程安全化等。
    * 详情: [`doc/KaizPatchX関連_パフォーマンス最適化.md`](./doc/KaizPatchX関連_パフォーマンス最適化.md)
 
 3. **🤝 兼容性与渲染错误修复**
-   * 修复在 Angelica 或 OptiFine 环境下的 RTM/MCTE 渲染与光照问题（动态光源、架空线光照、1.12.2 Manifest 标记现代化）、连挂列车行驶时的穿模防止（实验性）与编组（`Formation`）同步修复、转向架错误日志 NPE 崩溃修复、RecipePlusMod 透明方块的相邻面剔除/玻璃板连接/透明玻璃楼梯透视（X-Ray）修复/同形状 CTM 支持/Ex 草方块渲染与 GUI 图标及光照修复以及 Angelica CTM 错误修复、LWJGL3ify / SDL3 环境的 IME 输入兼容与内联候选覆盖层、IntelliInput 启动卡死规避、JourneyMap × GTNHLib (DFU) 兼容性修复、竹 Mod 温泉水应用光影水面效果、以及其他周边模组的冲突。
+   * 修复在 Angelica / OptiFine 环境下的 RTM/MCTE 渲染与光照问题（动态光源、被遮挡/嵌入方块内对象的光照改善、架空线光照、1.12.2 Manifest 标记现代化）、MCTE 选区编辑器瞄准空气时画面变白与深度遮挡修复、连挂列车行驶时的穿模防止（实验性）与编组（`Formation`）同步修复、转向架错误日志 NPE 崩溃修复、专用服务器崩溃修复、RecipePlusMod / 竹 Mod / H10BM 的透明玻璃/玻璃板/无缝玻璃楼梯/草方块渲染及 Angelica CTM 修复、LWJGL3ify 环境的 White-Chat Japanese IME 兼容、IntelliInput 启动卡死规避、JourneyMap × GTNHLib (DFU) 兼容性修复、竹 Mod 温泉水应用光影水面效果、以及其他周边模组的冲突。
    * 详情:
      * [`doc/Angelica・GTNHLib関連互換性修正.md`](./doc/Angelica・GTNHLib関連互換性修正.md)
      * [`doc/OptiFine・FastCraft関連互換性修正.md`](./doc/OptiFine・FastCraft関連互換性修正.md)
      * [`doc/KaizPatchX関連_バグ修正.md`](./doc/KaizPatchX関連_バグ修正.md)
      * [`doc/その他周辺Mod互換性修正.md`](./doc/その他周辺Mod互換性修正.md)
 
-4. **✨ 新功能添加**
+4. **✨ 新功能添加与更新日志**
    * 免重启重新加载模型包功能、两点间电线删除功能、车厢内广播用音效 API、玻璃 CTM 开关配置等。
-   * 详情: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/)
+   * 详情: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
 
 ---
 

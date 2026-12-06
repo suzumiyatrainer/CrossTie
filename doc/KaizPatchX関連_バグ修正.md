@@ -85,6 +85,15 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**:
   乗車中の列車があるレールを誤って破壊しても、サーバーがクラッシュしなくなります。
 
+### 2.8 専用サーバー（Dedicated Server）でのクライアント専用クラス参照クラッシュ修正
+- **対象ファイル**: `TileEntityLargeRailCoreSwitchDisplayListMixin.java`, `TileEntityOrnamentAabbMixin.java`, `TileEntityPaintDisplayListMixin.java`, `BlockExSlabGlassMixin.java`, `BlockExStairsGlassMixin.java`, `CrossTieMixinPlugin.java`
+- **問題の背景**:
+  DisplayList や `getRenderBoundingBox()` 等のクライアント専用要素を共通 TileEntity Mixin 内に混在させていた場合、専用サーバー環境で `@SideOnly(Side.CLIENT)` クラス／メソッドを参照して起動・実行時クラッシュが発生する恐れがありました。
+- **修正内容**:
+  クライアント専用の DisplayList・AABB キャッシュ Mixin をそれぞれ専用クラスへ分離し、`CrossTieMixinPlugin` で `isClient` 条件を厳格化するとともに、`BlockExSlabGlassMixin` / `BlockExStairsGlassMixin` にも `@SideOnly(Side.CLIENT)` を明示しました。
+- **結果**:
+  専用サーバー（マルチプレイサーバー）でも安全に起動・安定動作します。
+
 ---
 
 ## 3. 描画・レンダリング関連のバグ修正
@@ -175,12 +184,23 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**:
   MCTEミニチュアブロックおよびアイテム状態のミニチュアが、OptiFine や Angelica の動的光源・シェーダー環境下でも正しく自然な明るさで美しくレンダリングされます。
 
-### 3.7 架線・ワイヤーのライティング（明るさ）修正
-- **対象ファイル**: `WirePartsRendererLightingMixin.java`
+### 3.7 架線・ワイヤーおよび RTM 埋没・遮蔽オブジェクトのライティング（明るさ）改善
+- **対象ファイル**: `RtmLightingHelper.java`, `TileEntityRendererRtmLightingMixin.java`, `WirePartsRendererLightingMixin.java`
 - **問題の背景**:
-  架線やワイヤー（`WirePartsRenderer`）を描画する際、周囲の明るさ（ライトマップ）が適切に反映されず、暗い場所でも不自然に明るく見えたり、逆に周囲と馴染まない暗さになることがありました。
+  RTM の架線柱・腕金・碍子・ストラクチャー・信号機・機械類や架線・ワイヤー（`WirePartsRenderer`）は、原点が周辺ブロックに埋まっていたり塞がっていたりすると光源値が極端に暗くなる（真っ黒に潰れる）問題がありました。また、架線パーツに周囲のライトマップが適切に反映されないケースもありました。
 - **修正内容**:
-  ワイヤーの各パーツ描画時にワールド座標から正しい明るさ情報を取得し、ライトマップを適用した上で描画するように修正しました。
+  - `RtmLightingHelper` および `TileEntityRendererRtmLightingMixin` を追加（設定 `fixRtmOccludedLighting`、デフォルト `true`）。KaizPatchX（RTM / NGTLib / MCTE）由来の TileEntity 描画時に、空気ブロックだけでなくガラス・葉・柵・ハーフブロック等の透過ブロックも考慮して上方向へ光源スキャンを行い、自然な基準光源値を算出します（GC ゼロの固定長座標キャッシュ付き）。
+  - ワイヤーの各パーツ描画時にもワールド座標から正しい明るさ情報を取得してライトマップへ適用します。
 - **結果**:
-  昼夜やトンネル内などの環境光に合わせて、架線やワイヤーが自然な明るさで表示されるようになります。
+  ブロックに埋め込んだ架線柱・信号機・機械類や架線・ワイヤーが、昼夜やトンネル内などの環境光に合わせて自然な明るさで表示されるようになります。
+
+### 3.8 MCTE 選択範囲エディタ空中照準時の画面白化・デプス遮蔽修正
+- **対象ファイル**: `RenderEditorGlStateFixMixin.java`
+- **問題の背景**:
+  MCTE の範囲選択エディタ（`RenderEditor`）で終点が未確定のまま空中を向くと、`glPushMatrix()`・`glEnable(GL_RESCALE_NORMAL)`・`glDisable(GL_TEXTURE_2D)` を呼んだ直後にそのまま return してしまい、行列スタックのリークとテクスチャ無効化が残留して RTM オブジェクトやプレイヤーの手が真っ白になる不具合がありました。また、半透明の選択ボックス描画時に `glDepthMask(true)` でデプス書き込みを行っていたため、選択範囲内の RTM オブジェクトがデプステストで遮蔽されて消える問題もありました。
+- **修正内容**:
+  - ターゲット未取得時は GL ステートを変更する前に `renderEditor` を早期キャンセルし、終了時に `GL_RESCALE_NORMAL` を確実に無効化しました。
+  - `renderBox` での半透明ボックス描画時に `glDepthMask(false)` を適用し、終了後にブレンド関数を通常のアルファブレンドへ復元しました。
+- **結果**:
+  MCTE の選択ツール使用時に空中を向いても画面やオブジェクトが真っ白にならず、選択範囲内の RTM オブジェクトも消えずに正しく表示されます。
 
