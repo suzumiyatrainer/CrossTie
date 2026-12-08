@@ -27,15 +27,25 @@ public final class CrossTieBlendStateHelper {
         Object blendMode = null;
         Method isEnabledMethod = null;
         try {
-            Class<?> glsmClass = Class.forName("com.gtnewhorizons.angelica.glsm.GLStateManager");
-            Method getBlendMode = glsmClass.getMethod("getBlendMode");
+            Method getBlendMode = null;
+            // Angelica 2.2.51+ では GLSMBlend.getBlendMode() に移動
+            try {
+                Class<?> glsmBlendClass = Class.forName("com.gtnewhorizons.angelica.glsm.GLSMBlend");
+                getBlendMode = glsmBlendClass.getMethod("getBlendMode");
+            } catch (Throwable ignored) {
+                // 旧バージョンへフォールバック
+            }
+            if (getBlendMode == null) {
+                Class<?> glsmClass = Class.forName("com.gtnewhorizons.angelica.glsm.GLStateManager");
+                getBlendMode = glsmClass.getMethod("getBlendMode");
+            }
             blendMode = getBlendMode.invoke(null);
             if (blendMode != null) {
                 isEnabledMethod = blendMode.getClass().getMethod("isEnabled");
                 available = true;
             }
         } catch (Throwable ignored) {
-            // Angelica 非導入環境または旧バージョン
+            // Angelica 非導入環境または未対応バージョン
         }
         ANGELICA_GLSM_AVAILABLE = available;
         ANGELICA_BLEND_MODE = blendMode;

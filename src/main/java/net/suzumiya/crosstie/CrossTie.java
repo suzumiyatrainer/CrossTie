@@ -45,6 +45,10 @@ public class CrossTie {
         // サーバー側メモリ最適化マネージャー初期化
         net.suzumiya.crosstie.server.ServerMemoryManager.INSTANCE.init();
 
+        // MCTE スレッドセーフ・Tick分割ブロック適用キュー登録
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE);
+
         LOGGER.info("CrossTie preInit completed. Config file: {}",
                 event.getSuggestedConfigurationFile().getAbsolutePath());
     }
@@ -75,6 +79,11 @@ public class CrossTie {
         }
     }
 
+    @Mod.EventHandler
+    public void serverAboutToStart(cpw.mods.fml.common.event.FMLServerAboutToStartEvent event) {
+        net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE.bindServerThread(Thread.currentThread());
+    }
+
     /**
      * Server Starting イベントハンドラ。
      *
@@ -97,6 +106,10 @@ public class CrossTie {
     public void serverStopping(cpw.mods.fml.common.event.FMLServerStoppingEvent event) {
         net.suzumiya.crosstie.world.TrainChunkLoaderManager.INSTANCE.clearAll();
         net.suzumiya.crosstie.server.ServerMemoryManager.INSTANCE.onServerStopping();
+        net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE.clear();
+        if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
+            net.suzumiya.crosstie.server.McteLastUndoManager.clear();
+        }
         net.suzumiya.crosstie.discord.DiscordManager.onServerStopping(event);
     }
 

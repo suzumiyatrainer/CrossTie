@@ -4,16 +4,22 @@ import jp.ngt.ngtlib.io.ScriptUtil;
 import jp.ngt.ngtlib.renderer.DisplayList;
 import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.util.NGTUtilClient;
+import jp.ngt.rtm.modelpack.modelset.ModelSetRailClient;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
 import jp.ngt.rtm.rail.TileEntityLargeRailSwitchCore;
 import jp.ngt.rtm.rail.util.Point;
 import jp.ngt.rtm.rail.util.RailDir;
+import jp.ngt.rtm.rail.util.RailProperty;
 import jp.ngt.rtm.rail.util.SwitchType;
 import jp.ngt.rtm.render.PartsRenderer;
 import jp.ngt.rtm.render.RailPartsRenderer;
+import jp.ngt.rtm.render.TileEntityPartsRenderer;
 import net.minecraft.util.ResourceLocation;
+import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.accessors.rtm.ISwitchDynamicDisplayListHolder;
 import net.suzumiya.crosstie.client.CrossTieRailCompileTextureHook;
+import net.suzumiya.crosstie.client.CrossTieRailLodContext;
+import net.suzumiya.crosstie.utils.CrossTieDiagnostics;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -39,7 +45,7 @@ import javax.script.ScriptEngine;
  * </ul>
  */
 @Mixin(value = RailPartsRenderer.class, remap = false)
-public abstract class RailPartsRendererScriptGuardMixin {
+public abstract class RailPartsRendererScriptGuardMixin extends TileEntityPartsRenderer<ModelSetRailClient> {
 
     @Unique
     private static final int CROSSTIE$BRIGHTNESS_PENDING_KEY = Integer.MIN_VALUE;
@@ -63,6 +69,27 @@ public abstract class RailPartsRendererScriptGuardMixin {
     @Unique
     private boolean crosstie$switchDynamicMultiTexture = false;
 
+    @Unique
+    private boolean crosstie$compilingLodDynamic = false;
+
+    @Unique
+    private ResourceLocation crosstie$lodDynamicTexture = null;
+
+    @Unique
+    private boolean crosstie$lodDynamicMultiTexture = false;
+
+    @Unique
+    private boolean crosstie$lodScriptAutoExcluded = false;
+
+    @Unique
+    private String[] crosstie$lastBlacklistRef = null;
+
+    @Unique
+    private boolean crosstie$cachedBlacklisted = false;
+
+    @Unique
+    private static final int CROSSTIE$LOD_WARMUP_FRAMES = 2;
+
     @Inject(method = "renderStaticPartsGeometry", at = @At("HEAD"), require = 0, remap = false)
     private void crosstie$markStaticGeometryUsed(TileEntityLargeRailCore tileEntity, CallbackInfoReturnable<Boolean> cir) {
         if (!this.crosstie$usedStaticGeometry) {
@@ -72,6 +99,67 @@ public abstract class RailPartsRendererScriptGuardMixin {
                 this.crosstie$dynamicScriptMode = 0;
             }
         }
+    }
+
+    /**
+     * 案C: {@code compileStaticRailParts} 発生時にモデル名・理由別の診断カウンタを記録する。
+     */
+    @Inject(method = "compileStaticRailParts", at = @At("HEAD"), require = 0, remap = false)
+    private void crosstie$recordStaticCompileDiagnostics(
+            TileEntityLargeRailCore tileEntity, double x, double y, double z, float par8, CallbackInfo ci) {
+        if (!CrossTieDiagnostics.isRailCompileDiagEnabled() || tileEntity == null) {
+            return;
+        }
+        int reason;
+        if (tileEntity.getStaticRenderKey(this.currentRailIndex) == CROSSTIE$BRIGHTNESS_PENDING_KEY) {
+            reason = CrossTieDiagnostics.RAIL_COMPILE_REASON_BRIGHTNESS_PENDING;
+        } else if (!tileEntity.shouldRerenderRail) {
+            reason = CrossTieDiagnostics.RAIL_COMPILE_REASON_NO_LIST;
+        } else if (tileEntity instanceof ISwitchDynamicDisplayListHolder) {
+            reason = ((ISwitchDynamicDisplayListHolder) tileEntity).crosstie$getLastRerenderReason();
+        } else {
+            reason = CrossTieDiagnostics.RAIL_COMPILE_REASON_OTHER;
+        }
+        String modelName = crosstie$getModelNameSafe();
+        CrossTieDiagnostics.recordRailStaticCompile(modelName, reason);
+    }
+
+    @Unique
+    private String crosstie$getModelNameSafe() {
+        try {
+            ModelSetRailClient ms = this.modelSet;
+            if (ms != null && ms.getConfig() != null) {
+                return ms.getConfig().getName();
+            }
+        } catch (Throwable ignored) {
+        }
+        return "(unknown)";
+    }
+
+    @Unique
+    private boolean crosstie$isBlacklistedForLod() {
+        if (this.crosstie$lodScriptAutoExcluded || this.crosstie$lodDynamicMultiTexture) {
+            return true;
+        }
+        String[] blacklist = CrossTieConfig.railLodScriptBlacklist;
+        if (blacklist == null || blacklist.length == 0) {
+            return false;
+        }
+        if (this.crosstie$lastBlacklistRef == blacklist) {
+            return this.crosstie$cachedBlacklisted;
+        }
+        String modelName = crosstie$getModelNameSafe();
+        boolean matched = false;
+        for (int i = 0; i < blacklist.length; i++) {
+            String pattern = blacklist[i];
+            if (pattern != null && !pattern.isEmpty() && modelName.contains(pattern)) {
+                matched = true;
+                break;
+            }
+        }
+        this.crosstie$lastBlacklistRef = blacklist;
+        this.crosstie$cachedBlacklisted = matched;
+        return matched;
     }
 
     /**
@@ -101,6 +189,10 @@ public abstract class RailPartsRendererScriptGuardMixin {
             if (crosstie$isAlwaysEmptyBody(src)) {
                 this.crosstie$dynamicScriptMode = 3;
                 return 3;
+            }
+            // 時間依存・フレーム依存が疑われるカスタムスクリプトは案Aの自動キャッシュ対象から除外
+            if (crosstie$hasTimeDependentCalls(src)) {
+                this.crosstie$lodScriptAutoExcluded = true;
             }
             // renderRailStatic で標準ジオメトリを描画していないレンダラ（hi03 等）はスキップ・ラップしない
             if (!this.crosstie$usedStaticGeometry) {
@@ -187,10 +279,37 @@ public abstract class RailPartsRendererScriptGuardMixin {
         return -1;
     }
 
+    @Unique
+    private static boolean crosstie$hasTimeDependentCalls(String fnSource) {
+        if (fnSource == null || fnSource.isEmpty()) {
+            return false;
+        }
+        return fnSource.contains("getTotalWorldTime")
+                || fnSource.contains("currentTimeMillis")
+                || fnSource.contains("nanoTime")
+                || fnSource.contains("getWorldTime");
+    }
+
+    @Unique
+    private static int crosstie$computeSubRailsSignature(TileEntityLargeRailCore tileEntity) {
+        java.util.List<RailProperty> subs = tileEntity.subRails;
+        if (subs == null || subs.isEmpty()) {
+            return 0;
+        }
+        int h = subs.size();
+        for (int i = 0; i < subs.size(); i++) {
+            RailProperty p = subs.get(i);
+            if (p != null && p.railModel != null) {
+                h = 31 * h + p.railModel.hashCode();
+            }
+        }
+        return h;
+    }
+
     @Inject(method = "renderRailDynamic", at = @At("HEAD"), cancellable = true, remap = false)
     private void crosstie$guardAndCacheRenderRailDynamic(TileEntityLargeRailCore tileEntity, double x, double y, double z,
             float par8, CallbackInfo ci) {
-        if (this.crosstie$compilingSwitchDynamic) {
+        if (this.crosstie$compilingSwitchDynamic || this.crosstie$compilingLodDynamic) {
             return;
         }
 
@@ -204,6 +323,21 @@ public abstract class RailPartsRendererScriptGuardMixin {
         if (mode == 3) {
             // 完全空または return; のみ → 通常・分岐問わず常時スキップ
             ci.cancel();
+            return;
+        }
+        if (mode == 2) {
+            // 案A: 遠距離帯（既定10チャンク〜）限定でカスタムスクリプトの動的出力を DisplayList へリプレイキャッシュ
+            if (!CrossTieConfig.railLodEnabled
+                    || !CrossTieRailLodContext.isFarLodActive()
+                    || GLHelper.isCompiling()
+                    || this.crosstie$isBlacklistedForLod()
+                    || !(tileEntity instanceof ISwitchDynamicDisplayListHolder)) {
+                if (tileEntity instanceof ISwitchDynamicDisplayListHolder) {
+                    ((ISwitchDynamicDisplayListHolder) tileEntity).crosstie$incrementDynamicWarmupFrames();
+                }
+                return;
+            }
+            this.crosstie$handleFarLodCustomDynamic(script, tileEntity, x, y, z, par8, ci);
             return;
         }
         if (mode != 1) {
@@ -289,6 +423,123 @@ public abstract class RailPartsRendererScriptGuardMixin {
             GL11.glTranslatef((float) x, (float) y, (float) z);
             GLHelper.callList(dl);
             GL11.glPopMatrix();
+            ci.cancel();
+        }
+    }
+
+    /**
+     * 案A: 遠距離帯（既定10チャンク〜）のカスタムスクリプト（hi03 等）の {@code renderRailDynamic} 出力を
+     * DisplayList へキャプチャし、状態キーが変わるまでリプレイする。
+     *
+     * <p>キャプチャ中にスクリプトが入れ子で {@code GLHelper.startCompile()} を呼んだ場合は
+     * {@link CrossTieRailLodContext#NESTED_COMPILE_ABORT} で即中止し、当フレームをライブ実行へフォールバックする。</p>
+     */
+    @Unique
+    @SuppressWarnings("unchecked")
+    private void crosstie$handleFarLodCustomDynamic(ScriptEngine script, TileEntityLargeRailCore tileEntity,
+            double x, double y, double z, float par8, CallbackInfo ci) {
+        ISwitchDynamicDisplayListHolder holder = (ISwitchDynamicDisplayListHolder) tileEntity;
+
+        // 1. 分岐レールの場合は全 Point 静止中のみキャッシュ（動作中はライブ実行）
+        int pointStateMask = 0;
+        if (tileEntity instanceof TileEntityLargeRailSwitchCore) {
+            SwitchType st = ((TileEntityLargeRailSwitchCore) tileEntity).getSwitch();
+            if (st == null || st.getPoints() == null) {
+                return;
+            }
+            Point[] points = st.getPoints();
+            for (int i = 0; i < points.length; i++) {
+                Point p = points[i];
+                if (p == null || p.branchDir == RailDir.NONE) {
+                    continue;
+                }
+                float mov = p.getMovement();
+                if (mov > 0.0F && mov < 1.0F) {
+                    return;
+                }
+                if (mov >= 1.0F) {
+                    pointStateMask |= (1 << i);
+                }
+            }
+        }
+
+        // 2. 静穏判定（初回ウォームアップ: スクリプト内部の初回 compileStaticRender をライブで完了させる）
+        if (holder.crosstie$getDynamicWarmupFrames() < CROSSTIE$LOD_WARMUP_FRAMES) {
+            holder.crosstie$incrementDynamicWarmupFrames();
+            return;
+        }
+
+        int railIdx = this.currentRailIndex;
+        int skySub = (tileEntity.getWorldObj() != null) ? tileEntity.getWorldObj().skylightSubtracted : 0;
+        int rebuildGen = holder.crosstie$getRebuildGeneration();
+        int customColor = ((PartsRenderer<TileEntityLargeRailCore, ?>) (Object) this).getColor(tileEntity);
+        int subSig = crosstie$computeSubRailsSignature(tileEntity);
+
+        int stateKey = 17;
+        stateKey = 31 * stateKey + pointStateMask;
+        stateKey = 31 * stateKey + skySub;
+        stateKey = 31 * stateKey + rebuildGen;
+        stateKey = 31 * stateKey + customColor;
+        stateKey = 31 * stateKey + subSig;
+        stateKey = 31 * stateKey + railIdx;
+
+        DisplayList dl = holder.crosstie$getLodDynamicGLList(railIdx);
+        boolean needsCompile = !GLHelper.isValid(dl)
+                || holder.crosstie$getLodDynamicStateKey(railIdx) != stateKey;
+
+        if (needsCompile) {
+            dl = GLHelper.generateGLList(dl);
+            holder.crosstie$setLodDynamicGLList(railIdx, dl);
+            this.crosstie$compilingLodDynamic = true;
+            boolean nestedAborted = false;
+            CrossTieRailCompileTextureHook.beginCapture();
+            GLHelper.startCompile(dl);
+            CrossTieRailLodContext.setDynamicCaptureActive(true);
+            try {
+                ScriptUtil.doScriptFunction(script, "renderRailDynamic", tileEntity, 0.0D, 0.0D, 0.0D, par8, 0);
+            } catch (CrossTieRailLodContext.NestedCompileAbortException abort) {
+                nestedAborted = true;
+            } finally {
+                CrossTieRailLodContext.setDynamicCaptureActive(false);
+                GLHelper.endCompile();
+                ResourceLocation captured = CrossTieRailCompileTextureHook.endCaptureGetTexture();
+                if (nestedAborted) {
+                    GLHelper.deleteGLList(dl);
+                    holder.crosstie$setLodDynamicGLList(railIdx, null);
+                    holder.crosstie$setLodDynamicStateKey(railIdx, Integer.MIN_VALUE);
+                    this.crosstie$compilingLodDynamic = false;
+                    return;
+                }
+                if (CrossTieRailCompileTextureHook.hadMultipleTextures()) {
+                    this.crosstie$lodDynamicMultiTexture = true;
+                    GLHelper.deleteGLList(dl);
+                    holder.crosstie$setLodDynamicGLList(railIdx, null);
+                    holder.crosstie$setLodDynamicStateKey(railIdx, Integer.MIN_VALUE);
+                    this.crosstie$compilingLodDynamic = false;
+                    return;
+                }
+                if (captured != null) {
+                    this.crosstie$lodDynamicTexture = captured;
+                }
+                this.crosstie$compilingLodDynamic = false;
+            }
+            holder.crosstie$setLodDynamicStateKey(railIdx, stateKey);
+            if (CrossTieDiagnostics.isRailCompileDiagEnabled()) {
+                CrossTieDiagnostics.railLodReplayCompiles.incrementAndGet();
+            }
+        }
+
+        if (GLHelper.isValid(dl)) {
+            if (this.crosstie$lodDynamicTexture != null) {
+                NGTUtilClient.bindTexture(this.crosstie$lodDynamicTexture);
+            }
+            GL11.glPushMatrix();
+            GL11.glTranslatef((float) x, (float) y, (float) z);
+            GLHelper.callList(dl);
+            GL11.glPopMatrix();
+            if (CrossTieDiagnostics.isRailCompileDiagEnabled()) {
+                CrossTieDiagnostics.railLodReplayHits.incrementAndGet();
+            }
             ci.cancel();
         }
     }

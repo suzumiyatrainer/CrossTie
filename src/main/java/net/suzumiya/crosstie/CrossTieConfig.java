@@ -56,7 +56,9 @@ public final class CrossTieConfig {
                         // Performance
                         "trainDistantCullingEnabled", "trainSpeedSyncEnabled", "railTesrThrottleEnabled",
                         "connectionCacheEnabled", "signboardGuiPagingEnabled", "installedObjectCullingEnabled",
-                        "machineTesrCullingEnabled", "decorativeWireOptimizationEnabled", "detectorThrottlingEnabled",
+                        "machineTesrCullingEnabled", "machineSimplifiedLodChunks",
+                        "railLodEnabled", "railLodDistanceChunks", "railLodHysteresisBlocks", "railLodScriptBlacklist",
+                        "decorativeWireOptimizationEnabled", "detectorThrottlingEnabled",
                         "detectorThrottleInterval",
                         // Fixes
                         "fixAngelicaCloudRendering", "fixAngelicaRebuildSync", "fixAngelicaWaterRenderDistance",
@@ -149,8 +151,23 @@ public final class CrossTieConfig {
         /** 設置物エンティティ（車止め）のカリング有効化 */
         public static boolean installedObjectCullingEnabled;
 
-        /** RenderMachine（機械類全般）の距離描画制御（総チャンクの半分まで通常描画、半分以遠は頻度半減、最大距離外は描画スキップ）の有効化 */
+        /** RenderMachine（機械類全般）の距離描画制御の有効化 */
         public static boolean machineTesrCullingEnabled;
+
+        /** RenderMachine の遠距離簡略描画（DistantMachineSimpleRenderer）切替距離（チャンク単位）。デフォルト10。 */
+        public static int machineSimplifiedLodChunks = 10;
+
+        /** 遠距離帯（既定10チャンク以遠）のカスタムレール renderRailDynamic 動的出力リプレイキャッシュを有効にするかどうか。 */
+        public static boolean railLodEnabled = true;
+
+        /** レール動的リプレイキャッシュ（LOD）の切替境界距離（チャンク単位）。デフォルト10。 */
+        public static int railLodDistanceChunks = 10;
+
+        /** レール LOD 境界のヒステリシス片幅（ブロック単位）。デフォルト4（例: 160m基準で164mでFAR化、156mでNEAR復帰）。 */
+        public static int railLodHysteresisBlocks = 4;
+
+        /** レール動的リプレイキャッシュから除外するモデル名/スクリプト名の部分一致ブラックリスト。 */
+        public static String[] railLodScriptBlacklist = new String[0];
 
         /** お飾り架線（電力供給に関与しない架線）の信号伝播除外 */
         public static boolean decorativeWireOptimizationEnabled;
@@ -266,6 +283,9 @@ public final class CrossTieConfig {
 
                 // ---- Discord 設定 (config/CrossTie/discord.cfg) ---- //
                 net.suzumiya.crosstie.discord.DiscordConfig.init(configDir, config);
+
+                // ---- MCTE 設置ブラックリスト (config/CrossTieMCTEPlaceBlackList.json) ---- //
+                net.suzumiya.crosstie.server.MctePlaceBlacklistManager.init(event.getModConfigurationDirectory());
         }
 
         /**
@@ -305,6 +325,9 @@ public final class CrossTieConfig {
 
                 // Discord 設定も同時にリロード
                 net.suzumiya.crosstie.discord.DiscordConfig.reload();
+
+                // MCTE 設置ブラックリストも同時にリロード
+                net.suzumiya.crosstie.server.MctePlaceBlacklistManager.reload();
 
                 LOGGER.info("Configuration reloaded. requiresRestart={}", requiresRestart);
         }
@@ -354,32 +377,40 @@ public final class CrossTieConfig {
                                 "Rキー＋右クリックでのワイヤー物理削除機能を有効にします。");
 
                 standingRoomEnabled = config.getBoolean("standingRoomEnabled", CAT_FEATURES, false,
-                                "列車の屋根上（TRAIN_HEIGHT 以上の位置）に立つプレイヤーを列車の移動に追従させる立ち乗り機能を有効にします。" + " サーバー側のみで動作します。");
+                                "列車の屋根上（TRAIN_HEIGHT 以上の位置）に立つプレイヤーを列車の移動に追従させる立ち乗り機能を有効にします。\n"
+                                                + "サーバー側のみで動作します。");
 
                 enableCustomTitleScreen = config.getBoolean("enableCustomTitleScreen", CAT_FEATURES, true,
                                 "タイトル画面のパノラマ背景をCrossTieオリジナルのランダムな画像に置き換えます。");
 
                 preventRainInVehicle = config.getBoolean("preventRainInVehicle", CAT_FEATURES, true,
-                                "車両（Train/Vehicle）のモデル面が存在する箇所への雨・雪・パーティクルの侵入を防止します。");
+                                "車両（Train/Vehicle）のモデル面がある箇所への\n"
+                                                + "雨・雪・パーティクルの侵入を防止します。");
 
                 enableVehicleRollFollow = config.getBoolean("enableVehicleRollFollow", CAT_FEATURES, true,
-                                "車両（列車・車など）のロール（カント・傾き）にプレイヤーの視点を追従させるかどうかを設定します。");
+                                "車両（列車・車など）のロール（カント・傾き）に\n"
+                                                + "プレイヤーの視点を追従させます。");
 
                 enableTrainMinimalChunkLoader = config.getBoolean("enableTrainMinimalChunkLoader", CAT_FEATURES, true,
-                                "RTM列車の極軽量・最小限チャンクローダー（車両周囲+3ブロックのみロードし、8両以上での台車消失やドア/チャイムの遅延・ズレを防止）を有効にします。");
+                                "RTM列車の極軽量・最小限チャンクローダーを有効にします。\n"
+                                                + "車両周囲+3ブロックのみロードし、8両以上での台車消失や\n"
+                                                + "ドア・チャイムの遅延やズレを防止します。");
 
                 enableSoundPreload = config.getBoolean("enableSoundPreload", CAT_FEATURES, true,
-                                "列車のドア開閉音・チャイム等の初回再生遅延（未ロードラグ）を解消する事前キャッシュ（プリロード）機能を有効にします。");
+                                "列車のドア開閉音・チャイム等の初回再生遅延を解消します。\n"
+                                                + "音声を事前キャッシュ（プリロード）します。");
 
                 Property propGlassCtm = config.get(CAT_FEATURES, "enableGlassConnectedTextures", true);
-                propGlassCtm.comment = "ガラス系ブロック（通常ガラス・板ガラス・色付きガラス・色付き板ガラス・遮光ガラス）の隣接結合テクスチャ (Connected Textures / CTM) を有効にします。"
-                                + " 無効(false)時は隣接結合を行わず単体テクスチャ(26.3等)で固定表示されます。変更の反映にはリソース再読み込み(F3+T)または再起動が必要です。";
+                propGlassCtm.comment = "ガラス系ブロック（通常・板・色付き・遮光ガラス）の\n"
+                                + "隣接結合テクスチャ (Connected Textures / CTM) を有効にします。\n"
+                                + "無効(false)時は隣接結合せず、単体テクスチャで表示します。\n"
+                                + "変更の反映にはリソース再読み込み(F3+T)または再起動が必要です。";
                 propGlassCtm.setLanguageKey("crosstie.config.enableGlassConnectedTextures");
                 enableGlassConnectedTextures = propGlassCtm.getBoolean(true);
 
                 // ---- 2. Performance カテゴリ ---- //
                 trainDistantCullingEnabled = config.getBoolean("trainDistantCullingEnabled", CAT_PERFORMANCE, true,
-                                "256m以上離れたTrain Entityのクライアント側更新頻度を低減します。");
+                                "256m以上離れたTrain Entityの\nクライアント側更新頻度を低減します。");
 
                 trainSpeedSyncEnabled = config.getBoolean("trainSpeedSyncEnabled", CAT_PERFORMANCE, false,
                                 "Train速度の DataWatcher 同期を最適化し、ネットワーク負荷を低減します。");
@@ -391,16 +422,34 @@ public final class CrossTieConfig {
                                 "配線/支柱の接続判定結果をキャッシュし、パフォーマンスを向上します。");
 
                 signboardGuiPagingEnabled = config.getBoolean("signboardGuiPagingEnabled", CAT_PERFORMANCE, true,
-                                "サインボード選択 GUI を仮想スクロール方式にし、テクスチャ数が多い環境での" + " GUI 開き遅延を改善します。");
+                                "サインボード選択 GUI を仮想スクロール方式にします。\n"
+                                                + "テクスチャ数が多い環境での GUI 開き遅延を改善します。");
 
                 installedObjectCullingEnabled = config.getBoolean("installedObjectCullingEnabled", CAT_PERFORMANCE,
                                 true, "車止め（EntityBumpingPost）の描画距離カリングとフラストラムカリングを有効にします。"
                                                 + " 描画距離はバニラの Render Distance 設定を使用します。");
 
                 machineTesrCullingEnabled = config.getBoolean("machineTesrCullingEnabled", CAT_PERFORMANCE, true,
-                                "RTM の machine（RenderMachine）の距離描画制御を有効にします。"
-                                                + " クライアント描画距離の半分までは通常描画、半分以遠〜最大距離までは描画頻度を半減、"
-                                                + " 最大距離以降は描画のみスキップします。内部変数処理には影響しません。");
+                                "RTM の machine（RenderMachine）の距離描画制御を有効にします。\n"
+                                                + "近距離は通常描画、簡略描画距離以遠は共有 1-VBO 簡略描画、\n"
+                                                + "最大距離以降は描画のみスキップします。\n"
+                                                + "内部変数処理には影響しません。");
+
+                machineSimplifiedLodChunks = config.getInt("machineSimplifiedLodChunks", CAT_PERFORMANCE, 10, 2, 64,
+                                "RenderMachine の遠距離簡略描画（DistantMachineSimpleRenderer）へ切り替える距離（チャンク単位）。デフォルト: 10。");
+
+                railLodEnabled = config.getBoolean("railLodEnabled", CAT_PERFORMANCE, true,
+                                "遠距離帯（railLodDistanceChunks 以遠）のカスタムレール renderRailDynamic の描画出力を\n"
+                                                + "DisplayList へキャプチャ・リプレイして Nashorn 実行コストを削減します。");
+
+                railLodDistanceChunks = config.getInt("railLodDistanceChunks", CAT_PERFORMANCE, 10, 0, 64,
+                                "レール動的リプレイキャッシュ（LOD）を開始する距離（チャンク単位）。デフォルト: 10（160m）。0で全距離対象。");
+
+                railLodHysteresisBlocks = config.getInt("railLodHysteresisBlocks", CAT_PERFORMANCE, 4, 0, 32,
+                                "レール LOD 境界のヒステリシス片幅（ブロック単位）。デフォルト: 4。");
+
+                railLodScriptBlacklist = config.getStringList("railLodScriptBlacklist", CAT_PERFORMANCE, new String[0],
+                                "レール動的リプレイキャッシュから除外するモデル名またはスクリプト名の部分一致ブラックリスト。");
 
                 decorativeWireOptimizationEnabled = config.getBoolean("decorativeWireOptimizationEnabled",
                                 CAT_PERFORMANCE, true, "電力供給に関与しないお飾り架線のネットワークを信号伝播処理から除外し、MSPT を低減します。");
@@ -472,6 +521,11 @@ public final class CrossTieConfig {
                 signboardGuiPagingEnabled = true;
                 installedObjectCullingEnabled = true;
                 machineTesrCullingEnabled = true;
+                machineSimplifiedLodChunks = 10;
+                railLodEnabled = true;
+                railLodDistanceChunks = 10;
+                railLodHysteresisBlocks = 4;
+                railLodScriptBlacklist = new String[0];
                 decorativeWireOptimizationEnabled = true;
                 detectorThrottlingEnabled = true;
                 detectorThrottleInterval = 4;

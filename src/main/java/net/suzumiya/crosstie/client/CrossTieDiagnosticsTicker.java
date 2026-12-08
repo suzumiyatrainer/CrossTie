@@ -16,7 +16,7 @@ public final class CrossTieDiagnosticsTicker {
             return;
         }
 
-        if (!CrossTieDiagnostics.isEnabled()) {
+        if (!CrossTieDiagnostics.isEnabled() && !CrossTieDiagnostics.isRailCompileDiagEnabled()) {
             lastReportNanos = 0L;
             return;
         }

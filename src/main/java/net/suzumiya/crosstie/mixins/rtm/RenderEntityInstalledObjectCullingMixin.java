@@ -3,6 +3,7 @@ package net.suzumiya.crosstie.mixins.rtm;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.DistantHorizonsCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -49,10 +50,8 @@ public abstract class RenderEntityInstalledObjectCullingMixin {
         }
 
         // === 1. 描画距離カリング ===
-        // バニラの renderDistanceChunks を使用して描画距離の二乗を計算する
-        int renderChunks = mc.gameSettings.renderDistanceChunks;
-        double renderDist = renderChunks * 16.0D;
-        double renderDistSq = renderDist * renderDist;
+        // DH 有効時は DH 最大描画距離まで表示、通常時はバニラの renderDistanceChunks を使用
+        double renderDistSq = DistantHorizonsCompat.getEffectiveRenderDistanceSq(0);
 
         double dx = entity.posX - renderView.posX;
         double dy = entity.posY - renderView.posY;

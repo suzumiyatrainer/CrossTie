@@ -231,9 +231,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasNgtLib = isModPresent("NGTLib");
             if (mixinClassName.endsWith(".TextureSetMixin")
                     || mixinClassName.endsWith(".GLHelperCleanupMixin")
+                    || mixinClassName.endsWith(".GLHelperNestedCompileGuardMixin")
                     || mixinClassName.endsWith(".NGTTessellatorDrawVertexArrayFixMixin")
                     || mixinClassName.endsWith(".NGTRendererOptimizationMixin")
-                    || mixinClassName.endsWith(".TileEntityPlaceableAabbMixin")) {
+                    || mixinClassName.endsWith(".TileEntityPlaceableAabbMixin")
+                    || mixinClassName.endsWith(".NGTClientProxyDistanceMixin")) {
                 shouldApply = isClient && hasNgtLib;
                 debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib;
             } else {
@@ -244,7 +246,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasMcte = isModPresent("MCTE");
             if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")
                     || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")
-                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")) {
+                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")
+                    || mixinClassName.endsWith(".MCTEKeyHandlerClientUndoMixin")) {
                 shouldApply = isClient && hasMcte;
                 debugReason = "isClient=" + isClient + ", MCTE=" + hasMcte;
             } else {
@@ -511,6 +514,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
 
         if (isModPresent("MCTE")) {
             mixins.add("kaizpatch.McteWorldSetBlockDiffMixin");
+            mixins.add("mcte.EditorSafeQueueMixin");
+            mixins.add("mcte.PacketFilterSafeThreadMixin");
+            mixins.add("mcte.PacketEditorSafeThreadMixin");
+            mixins.add("mcte.PacketMCTEKeySafeThreadMixin");
+            mixins.add("mcte.PacketGeneratorSafeThreadMixin");
+            mixins.add("mcte.ItemPainterSafeQueueMixin");
+            mixins.add("mcte.MCTEKeyHandlerServerUndoMixin");
         }
 
         // Client-side mixins
@@ -635,6 +645,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 if (isModPresent("NGTLib")) {
                     mixins.add("ngtlib.TextureSetMixin");
                     mixins.add("ngtlib.GLHelperCleanupMixin");
+                    mixins.add("ngtlib.GLHelperNestedCompileGuardMixin");
                     mixins.add("ngtlib.NGTTessellatorDrawVertexArrayFixMixin");
                     mixins.add("ngtlib.NGTRendererOptimizationMixin");
                 }
@@ -677,6 +688,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             // NGTLib client (MCTE 単体環境でも動作するよう RTM ブロック外で登録)
             if (isModPresent("NGTLib")) {
                 mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
+                mixins.add("ngtlib.NGTClientProxyDistanceMixin");
             }
 
             // MCTE client
@@ -684,6 +696,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("mcte.TileEntityMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderEditorGlStateFixMixin");
+                mixins.add("mcte.MCTEKeyHandlerClientUndoMixin");
             }
         }
 

@@ -4,6 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.accessors.rtm.ISwitchDynamicDisplayListHolder;
+import net.suzumiya.crosstie.client.CrossTieRailLodContext;
+import net.suzumiya.crosstie.client.DistantHorizonsCompat;
 import net.suzumiya.crosstie.utils.ActionPartsMathPicker;
 import net.suzumiya.crosstie.utils.CrossTieDiagnostics;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>毎フレームクリアされるバッファへの時間間引きは遠距離点滅およびシャドウパスとの分離を引き起こすため廃止し、
  * 距離カリング＋シャドウパス距離カリング分離のみを行う。
+ * Distant Horizons 有効時はメインパス上限を DH の最大描画距離まで拡張する。</p>
  */
 @Mixin(targets = "jp.ngt.rtm.rail.RenderLargeRail", remap = false)
 public abstract class RenderLargeRailOptimizationMixin {
@@ -25,19 +29,9 @@ public abstract class RenderLargeRailOptimizationMixin {
     private static final double SHADOW_MAX_DIST_SQ = 128.0D * 128.0D;
 
     @Unique
-    private static int crosstie$lastRenderDist = -1;
-    @Unique
-    private static double crosstie$cachedMaxDistSq = 256.0D * 256.0D;
-
-    @Unique
     private static double crosstie$getMaxRenderDistanceSq() {
-        int currentDist = (Minecraft.getMinecraft().gameSettings.renderDistanceChunks + 1) * 16;
-        if (currentDist != crosstie$lastRenderDist) {
-            crosstie$lastRenderDist = currentDist;
-            double distSq = (double) currentDist * (double) currentDist;
-            crosstie$cachedMaxDistSq = Math.max(distSq, 256.0D * 256.0D);
-        }
-        return crosstie$cachedMaxDistSq;
+        double distSq = DistantHorizonsCompat.getEffectiveRenderDistanceSq(1);
+        return Math.max(distSq, 256.0D * 256.0D);
     }
 
     @Inject(method = "renderTileEntityAt", at = @At("HEAD"), cancellable = true, remap = true)
@@ -76,8 +70,41 @@ public abstract class RenderLargeRailOptimizationMixin {
 
         // メインパス距離カリング（描画距離上限、最低 256m 保証）
         if (distSq > maxDistSq) {
+            CrossTieRailLodContext.setFarLodActive(false);
             ci.cancel();
+            return;
         }
+
+        // 案A: 遠距離帯（既定10チャンク〜、0で全距離）ヒステリシス付き Tier 判定
+        boolean inFarLod = false;
+        if (CrossTieConfig.railLodEnabled && tileEntity instanceof ISwitchDynamicDisplayListHolder) {
+            ISwitchDynamicDisplayListHolder holder = (ISwitchDynamicDisplayListHolder) tileEntity;
+            int lodChunks = Math.max(CrossTieConfig.railLodDistanceChunks, 0);
+            if (lodChunks == 0) {
+                inFarLod = true;
+            } else {
+                double baseDist = (double) lodChunks * 16.0D;
+                double hyst = (double) Math.max(CrossTieConfig.railLodHysteresisBlocks, 0);
+                boolean prevFar = holder.crosstie$isInFarLodTier();
+                if (prevFar) {
+                    double nearThreshold = Math.max(0.0D, baseDist - hyst);
+                    inFarLod = distSq >= (nearThreshold * nearThreshold);
+                } else {
+                    double farThreshold = baseDist + hyst;
+                    inFarLod = distSq > (farThreshold * farThreshold);
+                }
+            }
+            if (inFarLod != holder.crosstie$isInFarLodTier()) {
+                holder.crosstie$setInFarLodTier(inFarLod);
+            }
+        }
+        CrossTieRailLodContext.setFarLodActive(inFarLod);
+    }
+
+    @Inject(method = "renderTileEntityAt", at = @At("RETURN"), remap = true)
+    private void crosstie$resetRailLodContext(TileEntity tileEntity, double d0, double d1, double d2, float f,
+            CallbackInfo ci) {
+        CrossTieRailLodContext.setFarLodActive(false);
     }
 
     /**

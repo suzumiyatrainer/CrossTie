@@ -82,6 +82,9 @@ public class ModDetector {
 
         // lwjgl3ify (LWJGL 2 to LWJGL 3 / SDL compatibility layer)
         MOD_PATTERNS.put("lwjgl3ify", new String[] { "lwjgl3ify" });
+
+        // Distant Horizons
+        MOD_PATTERNS.put("DistantHorizons", new String[] { "distanthorizons", "distant-horizons" });
     }
 
     private final File mcDataDir;

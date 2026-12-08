@@ -2,10 +2,10 @@ package net.suzumiya.crosstie.mixins.rtm;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import net.minecraft.client.Minecraft;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.DistantHorizonsCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,22 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class TileEntitySignalNoCullingMixin {
 
     /**
-     * クライアント描画距離の2倍（チャンク数×32）を上限とする。
-     * 設定変更時の再計算を避けるためキャッシュ。
+     * クライアント描画距離 + 1 チャンク（DH 有効時は DH 最大描画距離）を上限とする。
      */
     @Unique
-    private static int crosstie$lastRenderDist = -1;
-    @Unique
-    private static double crosstie$cachedMaxDistSq = Double.MAX_VALUE;
-
-    @Unique
     private static double crosstie$getMaxRenderDistanceSq() {
-        int currentDist = (Minecraft.getMinecraft().gameSettings.renderDistanceChunks + 1) * 16;
-        if (currentDist != crosstie$lastRenderDist) {
-            crosstie$lastRenderDist = currentDist;
-            crosstie$cachedMaxDistSq = (double) currentDist * (double) currentDist;
-        }
-        return crosstie$cachedMaxDistSq;
+        return DistantHorizonsCompat.getEffectiveRenderDistanceSq(1);
     }
 
     /**

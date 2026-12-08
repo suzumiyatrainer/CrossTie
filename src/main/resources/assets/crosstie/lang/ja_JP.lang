@@ -23,4 +23,4 @@ crosstie.config.category.fixes=互換性修正
 crosstie.config.category.fixes.tooltip=Angelica / OptiFine / RTM の不具合修正設定
 
 crosstie.config.enableGlassConnectedTextures.name=ガラスの隣接結合 (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロック（通常ガラス・板ガラス・色付きガラス・色付き板ガラス・遮光ガラス）の隣接結合テクスチャ (CTM) を有効化します。無効(false)時は隣接結合を行わず単体テクスチャで固定表示されます。変更の反映にはリソース再読み込み(F3+T)または再起動が必要です。
+crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロック（通常・板・色付き・遮光ガラス）の\n隣接結合テクスチャ (CTM) を有効化します。\n無効(false)時は隣接結合せず、単体テクスチャで表示します。\n変更の反映にはリソース再読み込み(F3+T)または再起動が必要です。
