@@ -3,6 +3,8 @@ package net.suzumiya.crosstie.mixins.angelica;
 import com.gtnewhorizons.angelica.render.WeatherColumns;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.suzumiya.crosstie.client.weather.VehicleWeatherManager;
 import org.spongepowered.asm.mixin.Mixin;
@@ -50,6 +52,16 @@ public abstract class WeatherRendererRainOcclusionMixin {
     private static void crosstie$onWeatherClear(CallbackInfo ci) {
         crosstie$lastVehicleStateHash = 0;
         VehicleWeatherManager.clearRuntimeCache();
+    }
+
+    @Inject(method = "spawnRainParticles", at = @At("RETURN"), require = 0)
+    private static void crosstie$onSpawnRainParticlesReturn(CallbackInfoReturnable<Boolean> cir) {
+        if (cir != null && Boolean.TRUE.equals(cir.getReturnValue())) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null && mc.theWorld != null) {
+                VehicleWeatherManager.spawnVehicleRoofRainParticles(mc.theWorld);
+            }
+        }
     }
 
     /**
@@ -161,5 +173,47 @@ public abstract class WeatherRendererRainOcclusionMixin {
     private static int crosstie$redirectParticleHeightWorldSrg(World world, int x, int z) {
         int defaultHeight = world.getPrecipitationHeight(x, z);
         return VehicleWeatherManager.getOccludedPrecipitationHeight(world, x, z, defaultHeight);
+    }
+
+    /**
+     * 雨の音だけは車両で遮蔽しない（地形上の屋根が無い場所では通常音量・ピッチで再生する）。
+     */
+    @Redirect(
+            method = "spawnRainParticles",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/WorldClient;playSound(DDDLjava/lang/String;FFZ)V"
+            ),
+            require = 0
+    )
+    private static void crosstie$unoccludeRainSound(
+            WorldClient world, double x, double y, double z, String sound, float volume, float pitch, boolean distanceDelay) {
+        if ("ambient.weather.rain".equals(sound) && volume < 0.15F) {
+            Minecraft mc = Minecraft.getMinecraft();
+            EntityLivingBase view = mc != null ? mc.renderViewEntity : null;
+            if (view != null) {
+                int ox = MathHelper.floor_double(view.posX);
+                int oy = MathHelper.floor_double(view.posY);
+                int oz = MathHelper.floor_double(view.posZ);
+                if (world.getPrecipitationHeight(ox, oz) <= oy) {
+                    volume = 0.2F;
+                    pitch = 1.0F;
+                }
+            }
+        }
+        world.playSound(x, y, z, sound, volume, pitch, distanceDelay);
+    }
+
+    @Redirect(
+            method = "spawnRainParticles",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/WorldClient;func_72980_b(DDDLjava/lang/String;FFZ)V"
+            ),
+            require = 0
+    )
+    private static void crosstie$unoccludeRainSoundSrg(
+            WorldClient world, double x, double y, double z, String sound, float volume, float pitch, boolean distanceDelay) {
+        crosstie$unoccludeRainSound(world, x, y, z, sound, volume, pitch, distanceDelay);
     }
 }

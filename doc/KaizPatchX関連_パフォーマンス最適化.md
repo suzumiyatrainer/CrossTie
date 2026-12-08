@@ -120,7 +120,7 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
   - **信号機**: DisplayList 未使用イミディエイト描画および毎フレームの Stream 生成を廃止し、`init()` 時に DisplayList 登録。
   - **ペイント**: 2D Greedy Meshing（矩形結合）＋DisplayList キャッシュにより、最大 1,536 ピクセルを数十頂点の 1 draw call へ圧縮。
   - **各種 Stream 排除・リーク修正**: 旗・車両パーツ・方向幕・アイテムモデルの Stream / 正規表現分割を排除し、`PartsRenderer.hittedParts` を `WeakHashMap` 化して強参照リークを修正。
-  - **車両降水遮蔽の超軽量化**: 1 tick に 1 回の近傍走査＋再利用キャッシュで GC ゼロ化し、停車中は Angelica Instanced Weather VBO 再構築をゼロに抑制。
+  - **車両降水遮蔽の超軽量化**: 1 tick に 1 回の近傍走査＋再利用キャッシュで GC ゼロ化し、停車中は Angelica Instanced Weather VBO 再構築をゼロに抑制。電車（`EntityTrainBase`）の判定範囲を中心から幅 `±1.5m`・前後 `±(trainDistance + 0.25m)`・台車最下部から高さ `4.0m` に絞り込み、Angelica / バニラ（SRGフォールバック）双方の雨・雪および雨粒パーティクルを遮蔽（雨音は遮蔽せず通常通り再生）。
 
 ---
 

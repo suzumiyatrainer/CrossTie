@@ -79,7 +79,8 @@ CrossTie collectively solves and provides the following **4 core features** rega
      * [`doc/その他周辺Mod互換性修正.md`](./doc/その他周辺Mod互換性修正.md)
 
 4. **✨ New Features & Changelog**
-   * Hot-reload of model packs without restart, 2-point wire removal feature, sound API for in-car announcements, glass CTM toggle configuration, etc.
+   * Vehicle occlusion of rain, snow, and rain splash particles inside cabins (preserving rain sound), hot-reload of model packs without restart, 2-point wire removal feature, sound API for in-car announcements, glass CTM toggle configuration, etc.
+   * *Note (`standingRoomEnabled` / Roof Standing Follow)*: `standingRoomEnabled` in the config (default: `false`) is currently **WIP (not implemented)** and has no effect even when enabled.
    * Details: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
 
 ---

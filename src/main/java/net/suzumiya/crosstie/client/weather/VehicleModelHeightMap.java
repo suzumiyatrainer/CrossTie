@@ -44,6 +44,7 @@ public final class VehicleModelHeightMap {
     public final float minZ;
     public final float maxZ;
     public final float roofY;
+    public final float trainHalfLength;
     public final float offsetX;
     public final float offsetY;
     public final float offsetZ;
@@ -52,6 +53,7 @@ public final class VehicleModelHeightMap {
 
     private VehicleModelHeightMap(
             float minX, float maxX, float minZ, float maxZ, float roofY,
+            float trainHalfLength,
             float offsetX, float offsetY, float offsetZ,
             boolean resolvedFromModel) {
         this.minX = minX;
@@ -59,6 +61,7 @@ public final class VehicleModelHeightMap {
         this.minZ = minZ;
         this.maxZ = maxZ;
         this.roofY = roofY;
+        this.trainHalfLength = trainHalfLength;
         this.offsetX = offsetX;
         this.offsetY = offsetY;
         this.offsetZ = offsetZ;
@@ -198,16 +201,18 @@ public final class VehicleModelHeightMap {
         }
 
         // TrainConfig に車体半長が定義されている場合、モデルが分割パーツ等で短く見積もられないよう下限を保証
+        float trainHalfLength = 10.125f;
         if (cfg instanceof TrainConfig) {
             TrainConfig tcfg = (TrainConfig) cfg;
             if (tcfg.trainDistance > 0.0f) {
+                trainHalfLength = tcfg.trainDistance;
                 if (minZ > -tcfg.trainDistance) minZ = -tcfg.trainDistance;
                 if (maxZ < tcfg.trainDistance) maxZ = tcfg.trainDistance;
             }
         }
 
         float roofY = clampRoofY(maxY);
-        return new VehicleModelHeightMap(minX, maxX, minZ, maxZ, roofY, offX, offY, offZ, true);
+        return new VehicleModelHeightMap(minX, maxX, minZ, maxZ, roofY, trainHalfLength, offX, offY, offZ, true);
     }
 
     private static VehicleModelHeightMap createDefaultFallback(EntityVehicleBase<?> vehicle, VehicleBaseConfig cfg) {
@@ -215,8 +220,9 @@ public final class VehicleModelHeightMap {
         float offY = 0.0f;
         float offZ = 0.0f;
         float halfW = 1.5f;
-        float halfL = 10.25f;
-        float roofY = 4.1f;
+        float halfL = 10.125f;
+        float trainHalfLength = 10.125f;
+        float roofY = 4.0f;
 
         if (cfg != null) {
             if (cfg.offset != null && cfg.offset.length >= 3) {
@@ -231,6 +237,7 @@ public final class VehicleModelHeightMap {
             if (cfg instanceof TrainConfig) {
                 TrainConfig tcfg = (TrainConfig) cfg;
                 if (tcfg.trainDistance > 0.0f) {
+                    trainHalfLength = tcfg.trainDistance;
                     halfL = Math.max(halfL, tcfg.trainDistance);
                 }
                 float[][] bpos = tcfg.getBogiePos();
@@ -249,7 +256,7 @@ public final class VehicleModelHeightMap {
             roofY = 3.2f;
         }
 
-        return new VehicleModelHeightMap(-halfW, halfW, -halfL, halfL, roofY, offX, offY, offZ, false);
+        return new VehicleModelHeightMap(-halfW, halfW, -halfL, halfL, roofY, trainHalfLength, offX, offY, offZ, false);
     }
 
     private static float clampRoofY(float y) {
