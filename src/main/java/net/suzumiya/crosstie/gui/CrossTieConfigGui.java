@@ -34,14 +34,14 @@ public class CrossTieConfigGui extends GuiConfig {
         // Custom category for RTM
         List<IConfigElement> rtmElements = new ArrayList<>();
         rtmElements.add(new DummyConfigElement.DummyCategoryElement(
-                "reloadPacks", 
-                "crosstie.config.rtm.reloadPacks.name", 
+                "reloadPacks",
+                "crosstie.config.rtm.reloadPacks",
                 ActionReloadEntry.class
         ));
-        
+
         elements.add(new DummyConfigElement.DummyCategoryElement(
-                "rtm", 
-                "crosstie.config.rtm.name", 
+                "rtm",
+                "crosstie.config.rtm",
                 rtmElements
         ));
 

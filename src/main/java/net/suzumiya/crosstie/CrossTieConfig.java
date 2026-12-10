@@ -427,6 +427,7 @@ public final class CrossTieConfig {
          */
         @SuppressWarnings("unused")
         private static void loadValues() {
+                config.getCategory(Configuration.CATEGORY_GENERAL).setLanguageKey("crosstie.config.category.general");
                 config.getCategory(CAT_FEATURES).setLanguageKey("crosstie.config.category.features");
                 config.getCategory(SUB_FEAT_VEHICLE).setLanguageKey("crosstie.config.category.features.vehicle");
                 config.getCategory(SUB_FEAT_BUILDING).setLanguageKey("crosstie.config.category.features.building_ui");
@@ -464,8 +465,8 @@ public final class CrossTieConfig {
                 standingRoomEnabled = getBool(SUB_FEAT_VEHICLE, "standingRoomEnabled", false,
                                 "[WIP・未実装] 列車屋根上への立ち乗り追従機能（現在は未実装のため有効化しても機能しません）。");
 
-                enableCustomTitleScreen = getBool(SUB_FEAT_BUILDING, "enableCustomTitleScreen", true,
-                                "タイトル画面の背景を CrossTie オリジナルのランダムパノラマに変更します。");
+                enableCustomTitleScreen = getBool(SUB_FEAT_BUILDING, "enableCustomTitleScreen", false,
+                                "[WIP] タイトル画面のカスタム背景機能（現状機能しません）。");
 
                 preventRainInVehicle = getBool(SUB_FEAT_VEHICLE, "preventRainInVehicle", true,
                                 "車両のモデル面がある箇所への雨・雪・パーティクルの侵入を防止します。");
@@ -585,7 +586,7 @@ public final class CrossTieConfig {
                 enableSoundDebug = false;
                 enableWireFastRemove = true;
                 standingRoomEnabled = false;
-                enableCustomTitleScreen = true;
+                enableCustomTitleScreen = false;
                 preventRainInVehicle = true;
                 enableVehicleRollFollow = true;
                 enableTrainMinimalChunkLoader = true;
