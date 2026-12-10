@@ -10,6 +10,7 @@ import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.client.DistantHorizonsCompat;
 import net.suzumiya.crosstie.client.DistantMachineSimpleRenderer;
+import net.suzumiya.crosstie.utils.AabbCacheHelper;
 import net.suzumiya.crosstie.utils.ActionPartsMathPicker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -58,10 +59,8 @@ public abstract class RenderMachineCullingMixin {
         double clientMaxDistSq = DistantHorizonsCompat.getClientRenderDistanceSq(0);
         double effectiveMaxDistSq = dhActive ? DistantHorizonsCompat.getEffectiveRenderDistanceSq(0) : clientMaxDistSq;
 
-        double dx = tileEntity.xCoord + 0.5D - viewer.posX;
-        double dy = tileEntity.yCoord + 0.5D - viewer.posY;
-        double dz = tileEntity.zCoord + 0.5D - viewer.posZ;
-        double distSq = dx * dx + dy * dy + dz * dz;
+        double distSq = AabbCacheHelper.distanceSqToRenderBounds(
+                tileEntity, viewer.posX, viewer.posY, viewer.posZ);
 
         // シャドウパス時は遠方の小型機械の影描画を早めにカリング
         if (ActionPartsMathPicker.isShadowPassActive()) {

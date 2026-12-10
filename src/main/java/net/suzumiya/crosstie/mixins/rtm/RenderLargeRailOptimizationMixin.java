@@ -7,6 +7,7 @@ import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.accessors.rtm.ISwitchDynamicDisplayListHolder;
 import net.suzumiya.crosstie.client.CrossTieRailLodContext;
 import net.suzumiya.crosstie.client.DistantHorizonsCompat;
+import net.suzumiya.crosstie.utils.AabbCacheHelper;
 import net.suzumiya.crosstie.utils.ActionPartsMathPicker;
 import net.suzumiya.crosstie.utils.CrossTieDiagnostics;
 import org.spongepowered.asm.mixin.Mixin;
@@ -52,10 +53,8 @@ public abstract class RenderLargeRailOptimizationMixin {
             return;
         }
 
-        double dx = tileEntity.xCoord + 0.5D - renderView.posX;
-        double dy = tileEntity.yCoord + 0.5D - renderView.posY;
-        double dz = tileEntity.zCoord + 0.5D - renderView.posZ;
-        double distSq = dx * dx + dy * dy + dz * dz;
+        double distSq = AabbCacheHelper.distanceSqToRenderBounds(
+                tileEntity, renderView.posX, renderView.posY, renderView.posZ);
 
         double maxDistSq = crosstie$getMaxRenderDistanceSq();
 

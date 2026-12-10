@@ -154,6 +154,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = isClient && hasLwjgl3ify && hasWhiteChatIme;
                 debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify
                         + ", White-Chat Japanese IME=" + hasWhiteChatIme;
+            } else if (mixinClassName.endsWith(".WhiteChatWheelCompatMixin")) {
+                boolean hasWhiteChat = isWhiteChatPresent();
+                shouldApply = isClient && hasLwjgl3ify && hasWhiteChat;
+                debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify
+                        + ", White-Chat=" + hasWhiteChat;
             } else {
                 shouldApply = isClient && hasLwjgl3ify;
                 debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify;
@@ -339,6 +344,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = isClient && hasRtm;
                 debugReason = "isClient=" + isClient + ", RTM=" + hasRtm;
+            } else if (mixinClassName.endsWith(".TileEntityRendererDispatcherDistanceMixin")) {
+                boolean hasNgtLib = isModPresent("NGTLib");
+                shouldApply = isClient && hasNgtLib;
+                debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib;
             } else {
                 boolean hasGtnhLib = isModPresent("GTNHLib");
                 shouldApply = isClient && hasGtnhLib;
@@ -532,6 +541,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 if (isWhiteChatImePresent()) {
                     mixins.add("lwjgl3ify.WhiteChatWindowHandleMixin");
                 }
+                if (isWhiteChatPresent()) {
+                    mixins.add("lwjgl3ify.WhiteChatWheelCompatMixin");
+                }
                 // GuiSelectModel モデルプレビューを GLStateManager 経由に切り替え
                 // lwjgl3ify + Angelica 環境での投影行列 desync / ライティング破壊を修正
                 if (isModPresent("RTM") && isModPresent("AngelicaGlsm")) {
@@ -689,6 +701,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             if (isModPresent("NGTLib")) {
                 mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
                 mixins.add("ngtlib.NGTClientProxyDistanceMixin");
+                mixins.add("minecraft.TileEntityRendererDispatcherDistanceMixin");
             }
 
             // MCTE client
@@ -800,6 +813,15 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             return loader != null && loader.getResource("dev/whitejpn/chatime/WindowIme.class") != null;
         } catch (Throwable ignored) {
             // White-Chat is optional; failed detection must leave its compatibility mixin disabled.
+            return false;
+        }
+    }
+
+    private boolean isWhiteChatPresent() {
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            return loader != null && loader.getResource("dev/whitejpn/wechat/ChatBridge.class") != null;
+        } catch (Throwable ignored) {
             return false;
         }
     }

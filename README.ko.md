@@ -47,7 +47,7 @@ CrossTie는 RTM / NGTLib / MCTE (KaizPatchX), Angelica, Bamboo(대나무 모드)
 
 | 모드명 | 권장 버전 | 구분 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Alpha18` | **코어** |
+| **CrossTie** | `1.0.0-Beta1` | **코어** |
 | **UniMixins** | `0.3.1+` | **필수** |
 | **KaizPatchX** | `1.10.4` | 권장 |
 | **Angelica** | `2.2.30+` | 권장 |
@@ -81,7 +81,7 @@ CrossTie는 RTM 관련 모드군(KaizPatchX)과 성능 최적화 모드군 사�
 4. **✨ 새로운 기능 추가 및 변경 내역**
    * 차량의 비·눈·빗방울 파티클 차내 유입 방지(빗소리 유지), 재시작 없는 모델 팩 재로드 기능, 2점간 와이어 삭제 기능, 차내 방송용 사운드 API, 유리 CTM 활성화/비활성화 설정 등.
    * *참고 (`standingRoomEnabled` / 열차 지붕 탑승 추종)*: Config의 `standingRoomEnabled`(기본값: `false`)는 현재 **WIP(미구현)** 상태이며, 활성화해도 작동하지 않습니다.
-   * 자세히: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
+   * 자세히: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
 
 ---
 

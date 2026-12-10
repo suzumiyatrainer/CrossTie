@@ -45,6 +45,9 @@ public class CrossTieEarlyMixinPlugin implements IMixinConfigPlugin {
     @Override
     public List<String> getMixins() {
         List<String> mixins = new ArrayList<>();
+        if (isModPresent("DistantHorizons")) {
+            mixins.add("vanilla.ChunkModifiedDhSyncMixin");
+        }
         return mixins;
     }
 

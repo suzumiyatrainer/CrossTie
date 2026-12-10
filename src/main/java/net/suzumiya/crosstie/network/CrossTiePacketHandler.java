@@ -17,5 +17,7 @@ public class CrossTiePacketHandler {
         INSTANCE.registerMessage(MessagePlayTrainSoundHandler.class, MessagePlayTrainSound.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessagePlayStationSoundHandler.class, MessagePlayStationSound.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageStopSoundHandler.class, MessageStopSound.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageMcteLightSyncHandler.class, MessageMcteLightSync.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageFarTeSyncHandler.class, MessageFarTeSync.class, packetId++, Side.CLIENT);
     }
 }

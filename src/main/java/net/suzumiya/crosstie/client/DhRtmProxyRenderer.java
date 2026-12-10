@@ -1,0 +1,1111 @@
+package net.suzumiya.crosstie.client;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import jp.ngt.ngtlib.renderer.DisplayList;
+import jp.ngt.ngtlib.renderer.GLHelper;
+import jp.ngt.ngtlib.renderer.NGTRenderHelper;
+import jp.ngt.ngtlib.renderer.model.GroupObject;
+import jp.ngt.ngtlib.renderer.model.IModelNGT;
+import jp.ngt.rtm.render.ModelObject;
+import jp.ngt.ngtlib.renderer.model.TextureSet;
+import jp.ngt.ngtlib.util.NGTUtilClient;
+import jp.ngt.rtm.block.tileentity.TileEntityMachineBase;
+import jp.ngt.rtm.block.tileentity.TileEntityOrnament;
+import jp.ngt.rtm.electric.TileEntityConnectorBase;
+import jp.ngt.rtm.electric.TileEntitySignal;
+import jp.ngt.rtm.modelpack.ModelPackManager;
+import jp.ngt.rtm.modelpack.cfg.MachineConfig;
+import jp.ngt.rtm.modelpack.modelset.ModelSetConnectorClient;
+import jp.ngt.rtm.modelpack.modelset.ModelSetMachineClient;
+import jp.ngt.rtm.modelpack.modelset.ModelSetOrnamentClient;
+import jp.ngt.rtm.modelpack.modelset.ModelSetRailClient;
+import jp.ngt.rtm.modelpack.modelset.ModelSetSignalClient;
+import jp.ngt.rtm.rail.TileEntityLargeRailCore;
+import jp.ngt.rtm.render.RailPartsRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.world.WorldEvent;
+import net.suzumiya.crosstie.CrossTie;
+import net.suzumiya.crosstie.network.MessageFarTeSync;
+import net.suzumiya.crosstie.network.MessageFarTeSync.FarTeDescriptor;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import java.nio.FloatBuffer;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+/**
+ * Distant Horizons (DH) チャンク（バニラチャンクがアンロードされて DH の LOD のみが描画されている遠景領域）に、 RTM /
+ * NGTLib の TileEntity（大型レール、機械類／踏切／ホームドア、装飾／ホーム／架線柱、信号機、碍子・コネクタ等）を
+ * 確実なモデルとテクスチャで超軽量描画するプロキシレンダラー。
+ *
+ * <ul>
+ * <li>DH 非導入・描画無効時は一切動作しない（オーバーヘッドゼロ）。</li>
+ * <li>バニラチャンクが現在ロードされている領域は通常の RTM レンダラーに任せてスキップし、二重描画を防止する。</li>
+ * <li>バニラチャンクがアンロードされた DH 遠景領域のみ、モデルセット単位で共有される静的 1-VBO DisplayList を 1 draw
+ * call で描画する（JS スクリプト・アニメーション・TileEntity ロジックには一切非介入）。</li>
+ * <li>バニラ FarClipPlane の外側まで確実に描画されるよう、描画時のみ {@code GL_PROJECTION} の遠クリップ面を DH
+ * 最大描画距離まで一時拡張し、描画後に完全復元する。</li>
+ * </ul>
+ */
+@SideOnly(Side.CLIENT)
+public final class DhRtmProxyRenderer {
+
+    public static final DhRtmProxyRenderer INSTANCE = new DhRtmProxyRenderer();
+
+    private static final int MAX_CACHED_CHUNKS = 2048;
+
+    /** 高速移動時に実 TE 準備完了後、Angelica/DH フェード完了までプロキシを重ねて隙間を消すオーバーラップ時間 (1000ms) */
+    private static final long HANDOFF_OVERLAP_NANOS = 1_000_000_000L;
+
+    /** 現在の GL_PROJECTION_MATRIX を読み取り遠クリップ面のみ書き換えるための再利用バッファ（Angelica ズーム完全互換） */
+    private static final FloatBuffer PROJ_MATRIX_BUF = BufferUtils.createFloatBuffer(16);
+
+    private static final class MaterialPart {
+        DisplayList glList;
+        ResourceLocation texture;
+    }
+
+    private static final class SharedModelEntry {
+        List<MaterialPart> parts;
+        boolean compiled;
+    }
+
+    private enum ProxyKind {
+        MACHINE, ORNAMENT, SIGNAL, CONNECTOR, RAIL
+    }
+
+    private static final class TileProxy {
+        final ProxyKind kind;
+        final int x;
+        final int y;
+        final int z;
+        final int meta;
+        final int packedLight;
+        final float offsetX;
+        final float offsetY;
+        final float offsetZ;
+        final float yaw;
+        final float pitch;
+        final float roll;
+        final float scale;
+        final boolean rotateByMeta;
+        final boolean doCulling;
+        final Object modelSetRef;
+        final TileEntityLargeRailCore railRef;
+        boolean railFailed;
+        long liveReadySinceNs;
+
+        TileProxy(ProxyKind kind, int x, int y, int z, int meta, int packedLight, float offsetX, float offsetY,
+                float offsetZ, float yaw, float pitch, float roll, float scale, boolean rotateByMeta, boolean doCulling,
+                Object modelSetRef, TileEntityLargeRailCore railRef) {
+            this.kind = kind;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.meta = meta;
+            this.packedLight = packedLight;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+            this.offsetZ = offsetZ;
+            this.yaw = yaw;
+            this.pitch = pitch;
+            this.roll = roll;
+            this.scale = scale;
+            this.rotateByMeta = rotateByMeta;
+            this.doCulling = doCulling;
+            this.modelSetRef = modelSetRef;
+            this.railRef = railRef;
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private static final class PendingChunkData {
+        final int dimId;
+        final int chunkX;
+        final int chunkZ;
+        final List<FarTeDescriptor> entries;
+
+        PendingChunkData(int dimId, int chunkX, int chunkZ, List<FarTeDescriptor> entries) {
+            this.dimId = dimId;
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+            this.entries = entries;
+        }
+    }
+
+    private final Map<Long, List<TileProxy>> chunkCache = new HashMap<Long, List<TileProxy>>();
+    private final Map<Long, PendingChunkData> pendingServerChunks = new HashMap<Long, PendingChunkData>();
+    private final Set<Long> scannedEmptyLoadedChunks = new HashSet<Long>();
+    /** 一部の TE（ホームドア等）がまだ未同期/未解決だったロード済みチャンク（次フレーム以降で再スキャン） */
+    private final Set<Long> incompleteLoadedChunks = new HashSet<Long>();
+    private final WeakHashMap<Object, SharedModelEntry> sharedModelCache = new WeakHashMap<Object, SharedModelEntry>();
+    private int currentDimId = Integer.MIN_VALUE;
+    private long lastDebugLogNs = 0L;
+    private int frameDrawnModels = 0;
+    private int frameDrawnRails = 0;
+    private int frameWaitingModel = 0;
+    private int frameSkippedNull = 0;
+    private int frameRailFailed = 0;
+
+    private DhRtmProxyRenderer() {
+    }
+
+    private static long packChunkPos(int cx, int cz) {
+        return (((long) cx) << 32) | (cz & 0xFFFFFFFFL);
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world != null && event.world.isRemote) {
+            clearAll();
+            pendingServerChunks.clear();
+        }
+    }
+
+    @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (event.world == null || !event.world.isRemote) {
+            return;
+        }
+        checkDimension(event.world);
+        Chunk chunk = event.getChunk();
+        if (chunk != null) {
+            long key = packChunkPos(chunk.xPosition, chunk.zPosition);
+            scannedEmptyLoadedChunks.remove(key);
+            incompleteLoadedChunks.add(key);
+        }
+    }
+
+    /**
+     * サーバー側 {@code FarTeIndex} から同期されたチャンク単位の記述子を受信し、 未訪問エリアの DH 遠景キャッシュへ即座に反映する。
+     * クライアント側のワールド・モデルパックが未準備の場合は破棄せず保留キューへ保持して後続フレームで再解決する。
+     */
+    public void applyServerChunkDescriptors(int dimId, int chunkX, int chunkZ, List<FarTeDescriptor> entries) {
+        long key = packChunkPos(chunkX, chunkZ);
+        if (entries == null || entries.isEmpty()) {
+            pendingServerChunks.remove(key);
+            chunkCache.remove(key);
+            return;
+        }
+
+        Minecraft mc = Minecraft.getMinecraft();
+        World world = (mc != null) ? mc.theWorld : null;
+        if (world == null || world.provider == null || world.provider.dimensionId != dimId) {
+            pendingServerChunks.put(key, new PendingChunkData(dimId, chunkX, chunkZ, entries));
+            return;
+        }
+        checkDimension(world);
+        if (!tryApplyDescriptors(world, key, entries)) {
+            pendingServerChunks.put(key, new PendingChunkData(dimId, chunkX, chunkZ, entries));
+        } else {
+            pendingServerChunks.remove(key);
+        }
+    }
+
+    private boolean tryApplyDescriptors(World world, long key, List<FarTeDescriptor> entries) {
+        List<TileProxy> proxies = new ArrayList<TileProxy>(entries.size());
+        boolean hasUnreadyModel = false;
+        for (int i = 0; i < entries.size(); i++) {
+            FarTeDescriptor d = entries.get(i);
+            TileProxy proxy = createProxyFromDescriptor(world, d);
+            if (proxy != null) {
+                proxies.add(proxy);
+            } else if (isModelNotReadyYet(d)) {
+                hasUnreadyModel = true;
+            }
+        }
+
+        if (hasUnreadyModel && proxies.isEmpty()) {
+            return false;
+        }
+
+        if (!proxies.isEmpty()) {
+            if (chunkCache.size() >= MAX_CACHED_CHUNKS && !chunkCache.containsKey(key)) {
+                evictFarthestChunk();
+            }
+            chunkCache.put(key, proxies);
+            scannedEmptyLoadedChunks.remove(key);
+        } else {
+            chunkCache.remove(key);
+        }
+        return !hasUnreadyModel;
+    }
+
+    private static boolean isModelNotReadyYet(FarTeDescriptor d) {
+        if (d == null || d.modelName == null || d.modelName.isEmpty()) {
+            return false;
+        }
+        try {
+            if (d.kind == MessageFarTeSync.KIND_MACHINE) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelMachine", d.modelName);
+                return (rawSet instanceof ModelSetMachineClient) && ((ModelSetMachineClient) rawSet).isDummy();
+            }
+            if (d.kind == MessageFarTeSync.KIND_ORNAMENT) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelOrnament", d.modelName);
+                return (rawSet instanceof ModelSetOrnamentClient) && ((ModelSetOrnamentClient) rawSet).isDummy();
+            }
+            if (d.kind == MessageFarTeSync.KIND_SIGNAL) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelSignal", d.modelName);
+                return (rawSet instanceof ModelSetSignalClient) && ((ModelSetSignalClient) rawSet).isDummy();
+            }
+            if (d.kind == MessageFarTeSync.KIND_CONNECTOR) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelConnector", d.modelName);
+                return (rawSet instanceof ModelSetConnectorClient) && ((ModelSetConnectorClient) rawSet).isDummy();
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
+    }
+
+    private static TileProxy createProxyFromDescriptor(World world, FarTeDescriptor d) {
+        if (d == null) {
+            return null;
+        }
+        try {
+            // 遠景未ロードチャンクのため既定の屋外昼間明るさ (sky=15, block=0)
+            int defaultLight = 0x00F00000;
+
+            if (d.kind == MessageFarTeSync.KIND_RAIL) {
+                if (d.railNbt == null) {
+                    return null;
+                }
+                TileEntity te = TileEntity.createAndLoadEntity(d.railNbt);
+                if (!(te instanceof TileEntityLargeRailCore)) {
+                    return null;
+                }
+                TileEntityLargeRailCore rail = (TileEntityLargeRailCore) te;
+                rail.setWorldObj(world);
+                if (rail.getProperty() == null) {
+                    return null;
+                }
+                Object rawSet = rail.getProperty().getModelSet();
+                if (!(rawSet instanceof ModelSetRailClient)) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.RAIL, d.x, d.y, d.z, d.meta, defaultLight, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F,
+                        0.0F, 1.0F, false, true, rawSet, rail);
+            }
+
+            if (d.kind == MessageFarTeSync.KIND_MACHINE) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelMachine", d.modelName);
+                if (!(rawSet instanceof ModelSetMachineClient)) {
+                    return null;
+                }
+                ModelSetMachineClient set = (ModelSetMachineClient) rawSet;
+                if (set.isDummy() || set.modelObj == null || set.modelObj.model == null) {
+                    return null;
+                }
+                MachineConfig cfg = set.getConfig();
+                return new TileProxy(ProxyKind.MACHINE, d.x, d.y, d.z, d.meta, defaultLight, d.offsetX, d.offsetY,
+                        d.offsetZ, d.yaw, d.pitch, d.roll, d.scale, cfg != null && cfg.rotateByMetadata,
+                        cfg == null || cfg.doCulling, set, null);
+            }
+
+            if (d.kind == MessageFarTeSync.KIND_ORNAMENT) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelOrnament", d.modelName);
+                if (!(rawSet instanceof ModelSetOrnamentClient)) {
+                    return null;
+                }
+                ModelSetOrnamentClient set = (ModelSetOrnamentClient) rawSet;
+                if (set.isDummy() || set.model == null || set.model.model == null) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.ORNAMENT, d.x, d.y, d.z, d.meta, defaultLight, d.offsetX, d.offsetY,
+                        d.offsetZ, d.yaw, d.pitch, d.roll, d.scale, false, true, set, null);
+            }
+
+            if (d.kind == MessageFarTeSync.KIND_SIGNAL) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelSignal", d.modelName);
+                if (!(rawSet instanceof ModelSetSignalClient)) {
+                    return null;
+                }
+                ModelSetSignalClient set = (ModelSetSignalClient) rawSet;
+                if (set.isDummy() || set.model == null || set.model.model == null) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.SIGNAL, d.x, d.y, d.z, d.meta, defaultLight, d.offsetX, d.offsetY,
+                        d.offsetZ, d.yaw, d.pitch, d.roll, d.scale, false, true, set, null);
+            }
+
+            if (d.kind == MessageFarTeSync.KIND_CONNECTOR) {
+                Object rawSet = ModelPackManager.INSTANCE.getModelSet("ModelConnector", d.modelName);
+                if (!(rawSet instanceof ModelSetConnectorClient)) {
+                    return null;
+                }
+                ModelSetConnectorClient set = (ModelSetConnectorClient) rawSet;
+                if (set.isDummy() || set.modelObj == null || set.modelObj.model == null) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.CONNECTOR, d.x, d.y, d.z, d.meta, defaultLight, d.offsetX, d.offsetY,
+                        d.offsetZ, d.yaw, d.pitch, d.roll, d.scale, true, true, set, null);
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    @SubscribeEvent
+    public void onChunkUnload(ChunkEvent.Unload event) {
+        if (event.world == null || !event.world.isRemote) {
+            return;
+        }
+        if (!DistantHorizonsCompat.isDhRenderingActive()) {
+            return;
+        }
+        checkDimension(event.world);
+        Chunk chunk = event.getChunk();
+        if (chunk == null || chunk.chunkTileEntityMap == null || chunk.chunkTileEntityMap.isEmpty()) {
+            return;
+        }
+
+        List<TileProxy> proxies = null;
+        @SuppressWarnings("unchecked")
+        Collection<TileEntity> tiles = chunk.chunkTileEntityMap.values();
+        for (TileEntity te : tiles) {
+            TileProxy proxy = createProxy(te);
+            if (proxy != null) {
+                if (proxies == null) {
+                    proxies = new ArrayList<TileProxy>();
+                }
+                proxies.add(proxy);
+            }
+        }
+
+        long key = packChunkPos(chunk.xPosition, chunk.zPosition);
+        scannedEmptyLoadedChunks.remove(key);
+        incompleteLoadedChunks.remove(key);
+        if (proxies != null && !proxies.isEmpty()) {
+            if (chunkCache.size() >= MAX_CACHED_CHUNKS) {
+                evictFarthestChunk();
+            }
+            chunkCache.put(key, proxies);
+        } else {
+            chunkCache.remove(key);
+        }
+    }
+
+    private void checkDimension(World world) {
+        int dimId = world.provider != null ? world.provider.dimensionId : 0;
+        if (dimId != currentDimId) {
+            clearAll();
+            currentDimId = dimId;
+        }
+    }
+
+    private void clearAll() {
+        chunkCache.clear();
+        scannedEmptyLoadedChunks.clear();
+        incompleteLoadedChunks.clear();
+        sharedModelCache.clear();
+    }
+
+    private void evictFarthestChunk() {
+        Minecraft mc = Minecraft.getMinecraft();
+        EntityLivingBase view = (mc != null) ? mc.renderViewEntity : null;
+        if (view == null) {
+            chunkCache.clear();
+            return;
+        }
+        int pcx = ((int) Math.floor(view.posX)) >> 4;
+        int pcz = ((int) Math.floor(view.posZ)) >> 4;
+        long farthestKey = 0L;
+        long maxDistSq = -1L;
+        for (Long key : chunkCache.keySet()) {
+            int cx = (int) (key >> 32);
+            int cz = (int) (long) key;
+            long dx = cx - pcx;
+            long dz = cz - pcz;
+            long d2 = dx * dx + dz * dz;
+            if (d2 > maxDistSq) {
+                maxDistSq = d2;
+                farthestKey = key;
+            }
+        }
+        if (maxDistSq >= 0L) {
+            chunkCache.remove(farthestKey);
+        }
+    }
+
+    private static TileProxy createProxy(TileEntity te) {
+        if (te == null) {
+            return null;
+        }
+        try {
+            World world = te.getWorldObj();
+            int packedLight = (world != null) ? world.getLightBrightnessForSkyBlocks(te.xCoord, te.yCoord, te.zCoord, 0)
+                    : 0x00F000F0;
+
+            if (te instanceof TileEntityLargeRailCore) {
+                TileEntityLargeRailCore rail = (TileEntityLargeRailCore) te;
+                if (!rail.isLoaded() || rail.getProperty() == null) {
+                    return null;
+                }
+                Object rawSet = rail.getProperty().getModelSet();
+                if (!(rawSet instanceof ModelSetRailClient)) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.RAIL, te.xCoord, te.yCoord, te.zCoord, 0, packedLight, 0.0F, 0.0F, 0.0F,
+                        0.0F, 0.0F, 0.0F, 1.0F, false, true, rawSet, rail);
+            }
+
+            if (te instanceof TileEntityMachineBase) {
+                TileEntityMachineBase machine = (TileEntityMachineBase) te;
+                Object rawSet = machine.getModelSet();
+                if (!(rawSet instanceof ModelSetMachineClient)) {
+                    return null;
+                }
+                ModelSetMachineClient set = (ModelSetMachineClient) rawSet;
+                if (set.isDummy() || set.modelObj == null || set.modelObj.model == null) {
+                    return null;
+                }
+                MachineConfig cfg = set.getConfig();
+                int meta = (world != null) ? te.getBlockMetadata() : 1;
+                return new TileProxy(ProxyKind.MACHINE, te.xCoord, te.yCoord, te.zCoord, meta, packedLight,
+                        machine.getOffsetX(), machine.getOffsetY(), machine.getOffsetZ(), machine.getRotationYaw(),
+                        machine.getRotationPitch(), machine.getRotationRoll(), machine.getScale(),
+                        cfg != null && cfg.rotateByMetadata, cfg == null || cfg.doCulling, set, null);
+            }
+
+            if (te instanceof TileEntityOrnament) {
+                TileEntityOrnament orn = (TileEntityOrnament) te;
+                Object rawSet = orn.getModelSet();
+                if (!(rawSet instanceof ModelSetOrnamentClient)) {
+                    return null;
+                }
+                ModelSetOrnamentClient set = (ModelSetOrnamentClient) rawSet;
+                if (set.isDummy() || set.model == null || set.model.model == null) {
+                    return null;
+                }
+                int meta = (world != null) ? te.getBlockMetadata() : 0;
+                float scale = orn.getScale() * orn.getRandomScale();
+                return new TileProxy(ProxyKind.ORNAMENT, te.xCoord, te.yCoord, te.zCoord, meta, packedLight,
+                        orn.getOffsetX(), orn.getOffsetY(), orn.getOffsetZ(), orn.getRotationYaw(),
+                        orn.getRotationPitch(), orn.getRotationRoll(), scale, false, true, set, null);
+            }
+
+            if (te instanceof TileEntitySignal) {
+                TileEntitySignal sig = (TileEntitySignal) te;
+                Object rawSet = sig.getModelSet();
+                if (!(rawSet instanceof ModelSetSignalClient)) {
+                    return null;
+                }
+                ModelSetSignalClient set = (ModelSetSignalClient) rawSet;
+                if (set.isDummy() || set.model == null || set.model.model == null) {
+                    return null;
+                }
+                return new TileProxy(ProxyKind.SIGNAL, te.xCoord, te.yCoord, te.zCoord, 0, packedLight,
+                        sig.getOffsetX(), sig.getOffsetY(), sig.getOffsetZ(),
+                        sig.getBlockDirection(), sig.getRotationPitch(), sig.getRotationRoll(),
+                        sig.getScale(), false, true, set, null);
+            }
+
+            if (te instanceof TileEntityConnectorBase) {
+                TileEntityConnectorBase conn = (TileEntityConnectorBase) te;
+                Object rawSet = conn.getModelSet();
+                if (!(rawSet instanceof ModelSetConnectorClient)) {
+                    return null;
+                }
+                ModelSetConnectorClient set = (ModelSetConnectorClient) rawSet;
+                if (set.isDummy() || set.modelObj == null || set.modelObj.model == null) {
+                    return null;
+                }
+                int meta = (world != null) ? te.getBlockMetadata() : 1;
+                return new TileProxy(ProxyKind.CONNECTOR, te.xCoord, te.yCoord, te.zCoord, meta, packedLight,
+                        conn.getOffsetX(), conn.getOffsetY(), conn.getOffsetZ(), conn.getRotationYaw(),
+                        conn.getRotationPitch(), conn.getRotationRoll(), conn.getScale(), true, true, set, null);
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private SharedModelEntry getOrCompileSharedModel(Object modelSetRef, ModelObject modelObj) {
+        if (modelObj == null || modelObj.model == null) {
+            frameSkippedNull++;
+            return null;
+        }
+        SharedModelEntry entry = sharedModelCache.get(modelSetRef);
+        if (entry == null) {
+            entry = new SharedModelEntry();
+            sharedModelCache.put(modelSetRef, entry);
+        }
+
+        // 既存 DisplayList がすべて有効ならそのまま返す
+        if (entry.compiled && entry.parts != null && !entry.parts.isEmpty()) {
+            boolean allValid = true;
+            for (int i = 0; i < entry.parts.size(); i++) {
+                if (!GLHelper.isValid(entry.parts.get(i).glList)) {
+                    allValid = false;
+                    break;
+                }
+            }
+            if (allValid) {
+                return entry;
+            }
+            entry.compiled = false;
+        }
+
+        if (GLHelper.isCompiling()) {
+            frameWaitingModel++;
+            return null;
+        }
+
+        IModelNGT model = modelObj.model;
+        // KaizPatchX 1.10.4 の AsyncCachedModel は ModelObject 初期化直後に compact() で UNLOADED 状態になり、
+        // 初回の getGroupObjects() で非同期ロードをキューに積んで空リストを返す。
+        // ここで empty=true をキャッシュすると永久に描画不能になるため、空の間は毎フレーム待機・再試行する。
+        List<GroupObject> groups = model.getGroupObjects();
+        if (groups == null || groups.isEmpty()) {
+            frameWaitingModel++;
+            return null;
+        }
+
+        TextureSet[] textures = modelObj.textures;
+        List<TextureSet> validTextures = new ArrayList<TextureSet>();
+        if (textures != null) {
+            for (int i = 0; i < textures.length; i++) {
+                if (textures[i] != null && textures[i].material != null) {
+                    validTextures.add(textures[i]);
+                }
+            }
+        }
+
+        List<MaterialPart> newParts = new ArrayList<MaterialPart>();
+        if (validTextures.size() <= 1) {
+            MaterialPart part = new MaterialPart();
+            part.texture = (validTextures.size() == 1) ? validTextures.get(0).material.texture : null;
+            DisplayList dl = GLHelper.generateGLList();
+            GLHelper.startCompile(dl);
+            try {
+                model.renderAll(false);
+            } finally {
+                GLHelper.endCompile();
+            }
+            part.glList = dl;
+            newParts.add(part);
+        } else {
+            for (int i = 0; i < validTextures.size(); i++) {
+                TextureSet ts = validTextures.get(i);
+                MaterialPart part = new MaterialPart();
+                part.texture = ts.material.texture;
+                DisplayList dl = GLHelper.generateGLList();
+                GLHelper.startCompile(dl);
+                try {
+                    NGTRenderHelper.renderCustomModelEveryParts(model, ts.material.id, true, false);
+                } finally {
+                    GLHelper.endCompile();
+                }
+                part.glList = dl;
+                newParts.add(part);
+            }
+        }
+
+        entry.parts = newParts;
+        entry.compiled = !newParts.isEmpty();
+        return entry.compiled ? entry : null;
+    }
+
+    private void flushPendingAndMissingLoadedChunks(World world, EntityLivingBase view) {
+        int dimId = (world.provider != null) ? world.provider.dimensionId : 0;
+
+        if (!pendingServerChunks.isEmpty()) {
+            int budget = 8;
+            Iterator<Map.Entry<Long, PendingChunkData>> it = pendingServerChunks.entrySet().iterator();
+            while (it.hasNext() && budget > 0) {
+                Map.Entry<Long, PendingChunkData> entry = it.next();
+                PendingChunkData data = entry.getValue();
+                if (data.dimId == dimId) {
+                    if (tryApplyDescriptors(world, entry.getKey(), data.entries)) {
+                        it.remove();
+                    }
+                    budget--;
+                }
+            }
+        }
+
+        // クライアントに現在ロードされているチャンク（特に描画距離境界 128m〜160m 付近）のうち
+        // chunkCache に未登録のものを 1 フレーム最大 2 チャンクずつ補完する
+        int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
+        int pcx = ((int) Math.floor(view.posX)) >> 4;
+        int pcz = ((int) Math.floor(view.posZ)) >> 4;
+        int scanBudget = 2;
+        for (int dx = -clientChunks; dx <= clientChunks && scanBudget > 0; dx++) {
+            for (int dz = -clientChunks; dz <= clientChunks && scanBudget > 0; dz++) {
+                int cx = pcx + dx;
+                int cz = pcz + dz;
+                long key = packChunkPos(cx, cz);
+                boolean needsRetry = incompleteLoadedChunks.contains(key);
+                if (!needsRetry && (chunkCache.containsKey(key) || scannedEmptyLoadedChunks.contains(key))) {
+                    continue;
+                }
+                if (!world.getChunkProvider().chunkExists(cx, cz)) {
+                    continue;
+                }
+                Chunk loaded = world.getChunkFromChunkCoords(cx, cz);
+                if (loaded == null || loaded.isEmpty()) {
+                    continue;
+                }
+                scanBudget--;
+                if (loaded.chunkTileEntityMap == null || loaded.chunkTileEntityMap.isEmpty()) {
+                    incompleteLoadedChunks.remove(key);
+                    if (!chunkCache.containsKey(key)) {
+                        scannedEmptyLoadedChunks.add(key);
+                    }
+                    continue;
+                }
+                List<TileProxy> proxies = null;
+                boolean anyUnready = false;
+                @SuppressWarnings("unchecked")
+                Collection<TileEntity> tiles = loaded.chunkTileEntityMap.values();
+                for (TileEntity te : tiles) {
+                    TileProxy proxy = createProxy(te);
+                    if (proxy != null) {
+                        if (proxies == null) {
+                            proxies = new ArrayList<TileProxy>();
+                        }
+                        proxies.add(proxy);
+                    } else if (isLiveTeUnready(te)) {
+                        anyUnready = true;
+                    }
+                }
+                if (proxies != null && !proxies.isEmpty()) {
+                    if (chunkCache.size() >= MAX_CACHED_CHUNKS && !chunkCache.containsKey(key)) {
+                        evictFarthestChunk();
+                    }
+                    chunkCache.put(key, proxies);
+                }
+                if (anyUnready) {
+                    incompleteLoadedChunks.add(key);
+                } else {
+                    incompleteLoadedChunks.remove(key);
+                    if (proxies == null || proxies.isEmpty()) {
+                        scannedEmptyLoadedChunks.add(key);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isLiveTeUnready(TileEntity te) {
+        if (te == null) {
+            return false;
+        }
+        try {
+            if (te instanceof TileEntityLargeRailCore) {
+                return !((TileEntityLargeRailCore) te).isLoaded();
+            }
+            if (te instanceof TileEntityMachineBase) {
+                Object set = ((TileEntityMachineBase) te).getModelSet();
+                return !(set instanceof ModelSetMachineClient) || ((ModelSetMachineClient) set).isDummy();
+            }
+            if (te instanceof TileEntityOrnament) {
+                Object set = ((TileEntityOrnament) te).getModelSet();
+                return !(set instanceof ModelSetOrnamentClient) || ((ModelSetOrnamentClient) set).isDummy();
+            }
+            if (te instanceof TileEntitySignal) {
+                Object set = ((TileEntitySignal) te).getModelSet();
+                return !(set instanceof ModelSetSignalClient) || ((ModelSetSignalClient) set).isDummy();
+            }
+            if (te instanceof TileEntityConnectorBase) {
+                Object set = ((TileEntityConnectorBase) te).getModelSet();
+                return !(set instanceof ModelSetConnectorClient) || ((ModelSetConnectorClient) set).isDummy();
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        return false;
+    }
+
+    @SubscribeEvent
+    public void onRenderWorldLast(RenderWorldLastEvent event) {
+        int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
+        if (rangeChunks <= 0) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        World world = mc.theWorld;
+        EntityLivingBase view = mc.renderViewEntity;
+        if (world == null || view == null) {
+            return;
+        }
+        checkDimension(world);
+        flushPendingAndMissingLoadedChunks(world, view);
+        if (chunkCache.isEmpty()) {
+            return;
+        }
+
+        double proxyDist = (double) rangeChunks * 16.0D;
+        double proxyDistSq = proxyDist * proxyDist;
+        int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
+        // 高速移動時（/rtm flyspeed や高速列車）は DH のフェード境界が手前（~100m）へ縮むため、
+        // カメラ移動速度に応じてプロキシ開始距離を最大 48m 手前へ先読みしてフェードアウト→再出現を防止
+        double moveDx = view.posX - view.lastTickPosX;
+        double moveDz = view.posZ - view.lastTickPosZ;
+        double speedBlocksPerTick = Math.sqrt(moveDx * moveDx + moveDz * moveDz);
+        double speedLeadBlocks = Math.min(speedBlocksPerTick * 24.0D, 48.0D);
+
+        int vanillaInnerChunks = Math.max(clientChunks - 2, 1);
+        double vanillaInnerDist = Math.max((double) vanillaInnerChunks * 16.0D - speedLeadBlocks, 48.0D);
+        double vanillaInnerDistSq = vanillaInnerDist * vanillaInnerDist;
+        // 描画距離 - 1 チャンク（10c なら 144m）以遠は chunkLoaded のままでも必ずパス 2（farPlane 拡張）で描画
+        int farPassStartChunks = Math.max(clientChunks - 1, 2);
+        double farPassStartDist = (double) farPassStartChunks * 16.0D;
+        double farPassStartDistSq = farPassStartDist * farPassStartDist;
+        long nowNs = System.nanoTime();
+
+        float pt = event.partialTicks;
+        double camX = view.lastTickPosX + (view.posX - view.lastTickPosX) * pt;
+        double camY = view.lastTickPosY + (view.posY - view.lastTickPosY) * pt;
+        double camZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * pt;
+
+        // 現在の GL_PROJECTION_MATRIX から FOV / アスペクト比を維持したまま遠クリップ面だけを拡張
+        // （Angelica ズーム・RTM カメラ・ダッシュ FOV と 100% 互換）
+        float farPlane = (float) Math.max(proxyDist * 1.5D, 512.0D);
+
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        PROJ_MATRIX_BUF.clear();
+        GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJ_MATRIX_BUF);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        mc.entityRenderer.enableLightmap(pt);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GL11.glDisable(GL11.GL_FOG);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderHelper.enableStandardItemLighting();
+
+        frameDrawnModels = 0;
+        frameDrawnRails = 0;
+        frameWaitingModel = 0;
+        frameSkippedNull = 0;
+        frameRailFailed = 0;
+
+        try {
+            List<TileProxy> loadedPassList = null;
+            List<TileProxy> farPassList = null;
+
+            for (Map.Entry<Long, List<TileProxy>> mapEntry : chunkCache.entrySet()) {
+                long key = mapEntry.getKey();
+                int cx = (int) (key >> 32);
+                int cz = (int) key;
+
+                double chunkCenterX = (cx << 4) + 8.0D - camX;
+                double chunkCenterZ = (cz << 4) + 8.0D - camZ;
+                double chunkDistSq = chunkCenterX * chunkCenterX + chunkCenterZ * chunkCenterZ;
+                if (chunkDistSq > proxyDistSq) {
+                    continue;
+                }
+
+                // チャンク自体がロード中かどうかを確認（境界付近は TE 個別座標で判定してデッドゾーンを排除）
+                boolean chunkLoaded = false;
+                if (world.getChunkProvider().chunkExists(cx, cz)) {
+                    Chunk loaded = world.getChunkFromChunkCoords(cx, cz);
+                    chunkLoaded = (loaded != null && !loaded.isEmpty());
+                }
+
+                List<TileProxy> list = mapEntry.getValue();
+                for (int i = 0; i < list.size(); i++) {
+                    TileProxy proxy = list.get(i);
+                    double px = proxy.x + 0.5D - camX;
+                    double pz = proxy.z + 0.5D - camZ;
+                    double pDistSq = px * px + pz * pz;
+
+                    if (chunkLoaded && pDistSq <= farPassStartDistSq) {
+                        if (pDistSq <= vanillaInnerDistSq && isLiveTileReady(world, proxy)) {
+                            if (proxy.liveReadySinceNs == 0L) {
+                                proxy.liveReadySinceNs = nowNs;
+                            }
+                            if (nowNs - proxy.liveReadySinceNs >= HANDOFF_OVERLAP_NANOS) {
+                                continue;
+                            }
+                        } else {
+                            proxy.liveReadySinceNs = 0L;
+                        }
+                        if (loadedPassList == null) {
+                            loadedPassList = new ArrayList<TileProxy>();
+                        }
+                        loadedPassList.add(proxy);
+                    } else {
+                        proxy.liveReadySinceNs = 0L;
+                        if (farPassList == null) {
+                            farPassList = new ArrayList<TileProxy>();
+                        }
+                        farPassList.add(proxy);
+                    }
+                }
+            }
+
+            // パス 1: バニラチャンク内（境界オーバーラップ）はバニラ／Angelica の元の射影行列のまま描画
+            // （深度バッファと完全一致し、手前壁での X-Ray や 160m 境界の不具合を完全防止）
+            if (loadedPassList != null && !loadedPassList.isEmpty()) {
+                for (int i = 0; i < loadedPassList.size(); i++) {
+                    renderProxy(loadedPassList.get(i), camX, camY, camZ, pt);
+                }
+            }
+
+            // パス 2: バニラチャンク外（DH 遠景 160m〜）は nearPlane=2.0F で深度精度を確保して描画
+            if (farPassList != null && !farPassList.isEmpty()) {
+                applyProjectionNearFar(2.0F, farPlane);
+                for (int i = 0; i < farPassList.size(); i++) {
+                    renderProxy(farPassList.get(i), camX, camY, camZ, pt);
+                }
+            }
+
+            if (net.suzumiya.crosstie.CrossTieConfig.farProxyDebugLogging && nowNs - lastDebugLogNs >= 5_000_000_000L) {
+                lastDebugLogNs = nowNs;
+                int cacheM = 0;
+                int cacheR = 0;
+                for (List<TileProxy> cl : chunkCache.values()) {
+                    for (int i = 0; i < cl.size(); i++) {
+                        if (cl.get(i).kind == ProxyKind.RAIL) {
+                            cacheR++;
+                        } else {
+                            cacheM++;
+                        }
+                    }
+                }
+                CrossTie.LOGGER.info(
+                        "[CrossTie-DH-Proxy] rangeChunks={} clientChunks={} cacheChunks={} cacheM={} cacheR={} pendingSrv={} loadedPass={} farPass={} drawnM={} drawnR={} waitModel={} skipNull={} railFail={} m0={} m5={} m10={} m14={}",
+                        rangeChunks,
+                        clientChunks,
+                        chunkCache.size(),
+                        cacheM,
+                        cacheR,
+                        pendingServerChunks.size(),
+                        loadedPassList != null ? loadedPassList.size() : 0,
+                        farPassList != null ? farPassList.size() : 0,
+                        frameDrawnModels,
+                        frameDrawnRails,
+                        frameWaitingModel,
+                        frameSkippedNull,
+                        frameRailFailed,
+                        PROJ_MATRIX_BUF.get(0),
+                        PROJ_MATRIX_BUF.get(5),
+                        PROJ_MATRIX_BUF.get(10),
+                        PROJ_MATRIX_BUF.get(14));
+            }
+        } finally {
+            RenderHelper.disableStandardItemLighting();
+            mc.entityRenderer.disableLightmap(pt);
+            GL11.glPopAttrib();
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        }
+    }
+
+    private static void applyProjectionNearFar(float nearPlane, float farPlane) {
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        PROJ_MATRIX_BUF.put(10, -(farPlane + nearPlane) / (farPlane - nearPlane));
+        PROJ_MATRIX_BUF.put(14, -(2.0F * farPlane * nearPlane) / (farPlane - nearPlane));
+        PROJ_MATRIX_BUF.rewind();
+        GL11.glLoadMatrix(PROJ_MATRIX_BUF);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+    }
+
+    /**
+     * 高速移動中にチャンクだけ先にロードされ、実 TE の NBT 同期／モデル解決が未完了の間は プロキシ描画を維持し、通常レンダラーが描画可能になった瞬間に
+     * 0 遅延で切り替える。
+     */
+    private static boolean isLiveTileReady(World world, TileProxy proxy) {
+        TileEntity te = world.getTileEntity(proxy.x, proxy.y, proxy.z);
+        if (te == null) {
+            return false;
+        }
+        try {
+            switch (proxy.kind) {
+            case RAIL:
+                return (te instanceof TileEntityLargeRailCore) && ((TileEntityLargeRailCore) te).isLoaded();
+            case MACHINE:
+                if (te instanceof TileEntityMachineBase) {
+                    Object set = ((TileEntityMachineBase) te).getModelSet();
+                    return (set instanceof ModelSetMachineClient) && !((ModelSetMachineClient) set).isDummy();
+                }
+                return false;
+            case ORNAMENT:
+                if (te instanceof TileEntityOrnament) {
+                    Object set = ((TileEntityOrnament) te).getModelSet();
+                    return (set instanceof ModelSetOrnamentClient) && !((ModelSetOrnamentClient) set).isDummy();
+                }
+                return false;
+            case SIGNAL:
+                if (te instanceof TileEntitySignal) {
+                    Object set = ((TileEntitySignal) te).getModelSet();
+                    return (set instanceof ModelSetSignalClient) && !((ModelSetSignalClient) set).isDummy();
+                }
+                return false;
+            case CONNECTOR:
+                if (te instanceof TileEntityConnectorBase) {
+                    Object set = ((TileEntityConnectorBase) te).getModelSet();
+                    return (set instanceof ModelSetConnectorClient) && !((ModelSetConnectorClient) set).isDummy();
+                }
+                return false;
+            default:
+                return true;
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void renderProxy(TileProxy proxy, double camX, double camY, double camZ, float partialTicks) {
+        double rx = proxy.x - camX;
+        double ry = proxy.y - camY;
+        double rz = proxy.z - camZ;
+
+        if (proxy.kind == ProxyKind.RAIL) {
+            if (net.suzumiya.crosstie.CrossTieConfig.farProxyRenderRails) {
+                renderRailProxy(proxy, rx, ry, rz, partialTicks);
+            }
+            return;
+        }
+
+        // キャッシュしたブロック・空の明るさをライトマップへ反映
+        int blockLight = proxy.packedLight & 0xFFFF;
+        int skyLight = (proxy.packedLight >>> 16) & 0xFFFF;
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float) blockLight, (float) skyLight);
+
+        ModelObject modelObj = null;
+        if (proxy.modelSetRef instanceof ModelSetMachineClient) {
+            modelObj = ((ModelSetMachineClient) proxy.modelSetRef).modelObj;
+        } else if (proxy.modelSetRef instanceof ModelSetOrnamentClient) {
+            modelObj = ((ModelSetOrnamentClient) proxy.modelSetRef).model;
+        } else if (proxy.modelSetRef instanceof ModelSetSignalClient) {
+            modelObj = ((ModelSetSignalClient) proxy.modelSetRef).model;
+        } else if (proxy.modelSetRef instanceof ModelSetConnectorClient) {
+            modelObj = ((ModelSetConnectorClient) proxy.modelSetRef).modelObj;
+        }
+
+        SharedModelEntry entry = getOrCompileSharedModel(proxy.modelSetRef, modelObj);
+        if (entry == null) {
+            return;
+        }
+        frameDrawnModels++;
+
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) rx + 0.5F, (float) ry + 0.5F, (float) rz + 0.5F);
+
+        if (proxy.rotateByMeta) {
+            switch (proxy.meta) {
+            case 0:
+                GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
+                break;
+            case 2:
+                GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+                break;
+            case 3:
+                GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
+                break;
+            case 4:
+                GL11.glRotatef(90.0F, 0.0F, 0.0F, 1.0F);
+                break;
+            case 5:
+                GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
+                break;
+            default:
+                break;
+            }
+        }
+
+        GL11.glTranslatef(0.0F, -0.5F, 0.0F);
+        GL11.glTranslatef(proxy.offsetX, proxy.offsetY, proxy.offsetZ);
+
+        if (proxy.scale != 1.0F && proxy.scale > 0.0F) {
+            GL11.glScalef(proxy.scale, proxy.scale, proxy.scale);
+        }
+        if (proxy.roll != 0.0F) {
+            GL11.glRotatef(proxy.roll, 0.0F, 0.0F, 1.0F);
+        }
+        if (proxy.pitch != 0.0F) {
+            GL11.glRotatef(proxy.pitch, 1.0F, 0.0F, 0.0F);
+        }
+        float yaw = proxy.yaw;
+        if (proxy.rotateByMeta && proxy.meta == 0) {
+            yaw = -yaw;
+        }
+        if (yaw != 0.0F) {
+            GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
+        }
+
+        if (!proxy.doCulling) {
+            GL11.glDisable(GL11.GL_CULL_FACE);
+        }
+
+        for (int i = 0; i < entry.parts.size(); i++) {
+            MaterialPart part = entry.parts.get(i);
+            if (part.texture != null) {
+                NGTUtilClient.bindTexture(part.texture);
+            }
+            GLHelper.callList(part.glList);
+        }
+
+        if (!proxy.doCulling) {
+            GL11.glEnable(GL11.GL_CULL_FACE);
+        }
+        GL11.glPopMatrix();
+    }
+
+    private void renderRailProxy(TileProxy proxy, double rx, double ry, double rz, float partialTicks) {
+        if (proxy.railFailed || proxy.railRef == null || !(proxy.modelSetRef instanceof ModelSetRailClient)) {
+            if (proxy.railFailed) {
+                frameRailFailed++;
+            }
+            return;
+        }
+        try {
+            ModelSetRailClient modelSet = (ModelSetRailClient) proxy.modelSetRef;
+            if (modelSet.model == null || !(modelSet.model.renderer instanceof RailPartsRenderer)) {
+                frameSkippedNull++;
+                return;
+            }
+            int blockLight = proxy.packedLight & 0xFFFF;
+            int skyLight = (proxy.packedLight >>> 16) & 0xFFFF;
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float) blockLight, (float) skyLight);
+            GL11.glPushMatrix();
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            RailPartsRenderer renderer = (RailPartsRenderer) modelSet.model.renderer;
+            renderer.renderRail(proxy.railRef, 0, rx, ry, rz, partialTicks);
+            GL11.glPopMatrix();
+            frameDrawnRails++;
+        } catch (Throwable ignored) {
+            // アンロード済みレールの例外で毎フレーム再試行・負荷増しないよう停止
+            proxy.railFailed = true;
+            frameRailFailed++;
+        }
+    }
+}

@@ -53,7 +53,7 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**:
   MCTEなどの外部ツールでレールや電線を含む領域を一括消去・編集しても、クラッシュすることなく安全に処理が完了するようになります。
 
-### 2.5 連結車両走行時のめり込み防止（実験的）
+### 2.5 連結車両走行時のめり込み防止
 - **対象ファイル**: `VehicleTrackerSyncPhaseMixin.java`, `PacketVehicleMovementSyncMixin.java`, `ConnectedTrainSyncHandler.java`, `EntityVehicleBaseSyncInterpMixin.java`
 - **問題の背景**:
   複数両をつないだ連結列車が高速で走行すると、前後の車両同士が一瞬めり込んだり車間が詰まったりすることがありました。これは、①サーバー側で車両ごとに位置パケットを送るタイミングがバラバラであること、②クライアント側で通信スレッドから直接座標を書き換えるため同一フレーム内で一部車両だけ位置が更新されてしまうこと、③通信の揺らぎでパケットが1〜2tick遅れるとその車両だけ一瞬止まってしまうこと、の3点が原因でした。

@@ -3,6 +3,7 @@ package net.suzumiya.crosstie.utils;
 import jp.ngt.ngtlib.math.NGTMath;
 import jp.ngt.ngtlib.renderer.model.IModelNGT;
 import jp.ngt.ngtlib.renderer.model.PolygonModel;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 
 /**
@@ -160,5 +161,34 @@ public final class AabbCacheHelper {
             return reuse;
         }
         return AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
+    }
+
+    /**
+     * 点 {@code (px, py, pz)} から {@link TileEntity#getRenderBoundingBox()} までの最短距離の二乗を返す。
+     * オフセットや大型モデルにより TE の原点座標と実際の表示位置が異なる場合でも、
+     * 実際に描画されている領域を基準に正しい距離を算出する。
+     */
+    public static double distanceSqToRenderBounds(TileEntity tile, double px, double py, double pz) {
+        if (tile == null) {
+            return 0.0D;
+        }
+        AxisAlignedBB aabb = tile.getRenderBoundingBox();
+        if (aabb == null || aabb == TileEntity.INFINITE_EXTENT_AABB
+                || Double.isInfinite(aabb.minX) || Double.isInfinite(aabb.maxX)
+                || Double.isInfinite(aabb.minY) || Double.isInfinite(aabb.maxY)
+                || Double.isInfinite(aabb.minZ) || Double.isInfinite(aabb.maxZ)
+                || Double.isNaN(aabb.minX) || Double.isNaN(aabb.maxX)) {
+            if (aabb == TileEntity.INFINITE_EXTENT_AABB) {
+                return 0.0D;
+            }
+            double dx = tile.xCoord + 0.5D - px;
+            double dy = tile.yCoord + 0.5D - py;
+            double dz = tile.zCoord + 0.5D - pz;
+            return dx * dx + dy * dy + dz * dz;
+        }
+        double dx = (px < aabb.minX) ? (aabb.minX - px) : (px > aabb.maxX ? (px - aabb.maxX) : 0.0D);
+        double dy = (py < aabb.minY) ? (aabb.minY - py) : (py > aabb.maxY ? (py - aabb.maxY) : 0.0D);
+        double dz = (pz < aabb.minZ) ? (aabb.minZ - pz) : (pz > aabb.maxZ ? (pz - aabb.maxZ) : 0.0D);
+        return dx * dx + dy * dy + dz * dz;
     }
 }

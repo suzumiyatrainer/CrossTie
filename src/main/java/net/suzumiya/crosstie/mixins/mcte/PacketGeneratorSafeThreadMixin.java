@@ -63,4 +63,14 @@ public abstract class PacketGeneratorSafeThreadMixin {
             World world, int x, int y, int z, Block block, int meta, int flags) {
         return SafeMcteQueue.INSTANCE.submit(world, x, y, z, block, meta, null, true);
     }
+
+    @Redirect(
+            method = "onMessage(Ljp/ngt/mcte/network/PacketGenerator;Lcpw/mods/fml/common/network/simpleimpl/MessageContext;)Lcpw/mods/fml/common/network/simpleimpl/IMessage;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_147465_d(IIILnet/minecraft/block/Block;II)Z", remap = false),
+            remap = false,
+            require = 0)
+    private boolean crosstie$submitGeneratorBlockToSafeQueueSrg(
+            World world, int x, int y, int z, Block block, int meta, int flags) {
+        return SafeMcteQueue.INSTANCE.submit(world, x, y, z, block, meta, null, true);
+    }
 }

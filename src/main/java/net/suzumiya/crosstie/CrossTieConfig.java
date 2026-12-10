@@ -44,7 +44,7 @@ public final class CrossTieConfig {
          * Config ファイルフォーマットのバージョン。 Mod のアップデートにより設定項目が追加/削除された場合にインクリメントする。 この値が config
          * ファイル内の値と異なる場合、不要になった設定項目が自動削除される。
          */
-        private static final int CONFIG_VERSION = 1;
+        private static final int CONFIG_VERSION = 3;
 
         /**
          * コード上で定義された全設定キーの一覧。 この Set に含まれないキーが config ファイル上に存在する場合、 バージョン不一致時に自動削除される。
@@ -56,10 +56,9 @@ public final class CrossTieConfig {
                         // Performance
                         "trainDistantCullingEnabled", "trainSpeedSyncEnabled", "railTesrThrottleEnabled",
                         "connectionCacheEnabled", "signboardGuiPagingEnabled", "installedObjectCullingEnabled",
-                        "machineTesrCullingEnabled", "machineSimplifiedLodChunks",
-                        "railLodEnabled", "railLodDistanceChunks", "railLodHysteresisBlocks", "railLodScriptBlacklist",
-                        "decorativeWireOptimizationEnabled", "detectorThrottlingEnabled",
-                        "detectorThrottleInterval",
+                        "machineTesrCullingEnabled", "machineSimplifiedLodChunks", "railLodEnabled",
+                        "railLodDistanceChunks", "railLodHysteresisBlocks", "railLodScriptBlacklist",
+                        "decorativeWireOptimizationEnabled", "detectorThrottlingEnabled", "detectorThrottleInterval",
                         // Fixes
                         "fixAngelicaCloudRendering", "fixAngelicaRebuildSync", "fixAngelicaWaterRenderDistance",
                         "disableSignalCulling", "fixOptiFineRailBrightness", "fixOptiFineWireNormalize",
@@ -69,7 +68,9 @@ public final class CrossTieConfig {
                         "preventRainInVehicle", "enableVehicleRollFollow", "enableTrainMinimalChunkLoader",
                         "enableSoundPreload", "enableGlassConnectedTextures",
                         // Server Memory Optimization
-                        "enableServerMemoryOptimizer", "dormantChunkCacheLimit"));
+                        "enableServerMemoryOptimizer", "dormantChunkCacheLimit",
+                        // Distant Horizons Far Proxy
+                        "farProxyEnabled", "farProxyRangeChunks", "farProxyDebugLogging", "farProxyRenderRails"));
 
         /** config_version プロパティの名前 */
         private static final String PROP_CONFIG_VERSION = "config_version";
@@ -83,12 +84,22 @@ public final class CrossTieConfig {
 
         /** パフォーマンス最適化カテゴリ */
         private static final String CAT_PERFORMANCE = "performance";
+        private static final String SUB_PERF_DH = CAT_PERFORMANCE + ".distant_horizons";
+        private static final String SUB_PERF_RAIL = CAT_PERFORMANCE + ".rail";
+        private static final String SUB_PERF_MACHINE = CAT_PERFORMANCE + ".machine_object";
+        private static final String SUB_PERF_TRAIN = CAT_PERFORMANCE + ".train_signal";
+        private static final String SUB_PERF_MEMORY = CAT_PERFORMANCE + ".server_memory";
 
         /** 互換性修正カテゴリ */
         private static final String CAT_FIXES = "fixes";
+        private static final String SUB_FIX_ANGELICA = CAT_FIXES + ".angelica";
+        private static final String SUB_FIX_OPTIFINE = CAT_FIXES + ".optifine";
+        private static final String SUB_FIX_RTM = CAT_FIXES + ".rtm";
 
         /** 追加機能カテゴリ */
         private static final String CAT_FEATURES = "features";
+        private static final String SUB_FEAT_VEHICLE = CAT_FEATURES + ".vehicle";
+        private static final String SUB_FEAT_BUILDING = CAT_FEATURES + ".building_ui";
 
         // ---- 再起動必須設定項目 ---- //
 
@@ -131,7 +142,10 @@ public final class CrossTieConfig {
         /** 列車のドア開閉音・チャイム等の初回再生遅延（未ロードラグ）を解消する事前キャッシュ（プリロード）機能を有効にするかどうか。 */
         public static boolean enableSoundPreload;
 
-        /** ガラス系ブロック（通常ガラス・板ガラス・色付きガラス・色付き板ガラス・遮光ガラス）の隣接結合テクスチャ (Connected Textures / CTM) を有効にするかどうか。 */
+        /**
+         * ガラス系ブロック（通常ガラス・板ガラス・色付きガラス・色付き板ガラス・遮光ガラス）の隣接結合テクスチャ (Connected Textures /
+         * CTM) を有効にするかどうか。
+         */
         public static boolean enableGlassConnectedTextures = true;
 
         // ---- 設定項目 (Performance) ---- //
@@ -190,6 +204,23 @@ public final class CrossTieConfig {
         /** Forge休眠チャンクキャッシュ(dormantChunkCache)の最大保持上限数。デフォルト32。0で完全無効化。 */
         public static int dormantChunkCacheLimit;
 
+        /** Distant Horizons 有効時の遠景 RTM TE/車両プロキシ描画を有効にするかどうか。 */
+        public static boolean farProxyEnabled = true;
+
+        /**
+         * Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定 64）。DH の LOD
+         * 距離未満に自動クランプされます。
+         */
+        public static int farProxyRangeChunks = 64;
+
+        /**
+         * Distant Horizons 遠景プロキシ描画の診断ログ ([CrossTie-DH-Proxy]) を出力するかどうか（既定: false）。
+         */
+        public static boolean farProxyDebugLogging = false;
+
+        /** DH 遠景プロキシで大型レールも描画するかどうか（原因切り分け用、既定: false）。 */
+        public static boolean farProxyRenderRails = false;
+
         // ---- 設定項目 (Fixes) ---- //
 
         /** Angelicaの雲描画問題修正 */
@@ -224,10 +255,10 @@ public final class CrossTieConfig {
         public static boolean fixOptiFineWireShadowPass;
 
         /**
-         * [実験的] KaizPatchX/RTM 環境で連結車両の前後車両同士がめり込む、または離れてしまう不具合を修正する。
+         * KaizPatchX/RTM 環境で連結車両の前後車両同士がめり込む、または離れてしまう不具合を修正する。
          * 編成内の位置同期パケット送信位相の統一、クライアント側での編成単位バリア同期・車間距離補正、およびパケット遅延時の外挿ガードを有効化する。
          */
-        public static boolean fixConnectedTrainClipping;
+        public static boolean fixConnectedTrainClipping = true;
 
         /**
          * RTM の架線柱・腕金・碍子・ストラクチャー・信号機・機械類が周辺ブロックに埋まっている／塞がっている場合に
@@ -257,11 +288,25 @@ public final class CrossTieConfig {
                 try {
                         config.load();
 
+                        // ---- 旧フラットカテゴリからサブカテゴリへ値を確実に引き継ぐ ---- //
+                        migrateFlatCategoriesToSubcategories();
+
                         // ---- 不要項目の自動削除（KNOWN_KEYSに含まれないキーを掃除） ---- //
                         removeUnknownKeys();
 
                         // ---- Config バージョンチェック ---- //
                         int storedVersion = config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, 0).getInt();
+                        if (storedVersion < 3) {
+                                // v3: fixConnectedTrainClipping の本機能化に伴い、旧環境の false を一度だけ true へ自動移行
+                                net.minecraftforge.common.config.ConfigCategory rtmFixCat = config.getCategory(SUB_FIX_RTM);
+                                if (rtmFixCat.containsKey("fixConnectedTrainClipping")) {
+                                        Property clipProp = rtmFixCat.get("fixConnectedTrainClipping");
+                                        if (clipProp != null && !clipProp.getBoolean(true)) {
+                                                clipProp.set(true);
+                                                LOGGER.info("Migrated fixConnectedTrainClipping: false -> true (v3)");
+                                        }
+                                }
+                        }
                         if (storedVersion != CONFIG_VERSION) {
                                 config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, CONFIG_VERSION)
                                                 .set(CONFIG_VERSION);
@@ -306,6 +351,9 @@ public final class CrossTieConfig {
 
                 config.load();
 
+                // 旧フラットカテゴリからの移行
+                migrateFlatCategoriesToSubcategories();
+
                 // 未知キーの削除
                 removeUnknownKeys();
 
@@ -333,9 +381,8 @@ public final class CrossTieConfig {
         }
 
         /**
-         * GUI 等で変更されたメモリ上の設定をディスクに確実に保存し、
-         * 各 static フィールドに即座に同期する。
-         * ※ config.load() を呼ばないため、メモリ上の変更がディスクの古い値で巻き戻るのを防止する。
+         * GUI 等で変更されたメモリ上の設定をディスクに確実に保存し、 各 static フィールドに即座に同期する。 ※ config.load()
+         * を呼ばないため、メモリ上の変更がディスクの古い値で巻き戻るのを防止する。
          */
         public static void saveAndSync() {
                 if (config == null) {
@@ -381,8 +428,20 @@ public final class CrossTieConfig {
         @SuppressWarnings("unused")
         private static void loadValues() {
                 config.getCategory(CAT_FEATURES).setLanguageKey("crosstie.config.category.features");
+                config.getCategory(SUB_FEAT_VEHICLE).setLanguageKey("crosstie.config.category.features.vehicle");
+                config.getCategory(SUB_FEAT_BUILDING).setLanguageKey("crosstie.config.category.features.building_ui");
                 config.getCategory(CAT_PERFORMANCE).setLanguageKey("crosstie.config.category.performance");
+                config.getCategory(SUB_PERF_DH).setLanguageKey("crosstie.config.category.performance.distant_horizons");
+                config.getCategory(SUB_PERF_RAIL).setLanguageKey("crosstie.config.category.performance.rail");
+                config.getCategory(SUB_PERF_MACHINE)
+                                .setLanguageKey("crosstie.config.category.performance.machine_object");
+                config.getCategory(SUB_PERF_TRAIN).setLanguageKey("crosstie.config.category.performance.train_signal");
+                config.getCategory(SUB_PERF_MEMORY)
+                                .setLanguageKey("crosstie.config.category.performance.server_memory");
                 config.getCategory(CAT_FIXES).setLanguageKey("crosstie.config.category.fixes");
+                config.getCategory(SUB_FIX_ANGELICA).setLanguageKey("crosstie.config.category.fixes.angelica");
+                config.getCategory(SUB_FIX_OPTIFINE).setLanguageKey("crosstie.config.category.fixes.optifine");
+                config.getCategory(SUB_FIX_RTM).setLanguageKey("crosstie.config.category.fixes.rtm");
 
                 // ---- 1. General カテゴリ ---- //
                 Property prop = config.get(Configuration.CATEGORY_GENERAL, "enableNativeRenderGlobalDisplayLists",
@@ -398,111 +457,122 @@ public final class CrossTieConfig {
                 enableSoundDebug = DIAGNOSTIC_LOGGING_ENABLED && getBool(Configuration.CATEGORY_GENERAL,
                                 "enableSoundDebug", false, "サウンド系API（車内放送等）のデバッグログ出力を有効にします。");
 
-                // ---- 1.5. Features カテゴリ ---- //
-                enableWireFastRemove = getBool(CAT_FEATURES, "enableWireFastRemove", true,
+                // ---- 1.5. Features カテゴリ（サブカテゴリ分割） ---- //
+                enableWireFastRemove = getBool(SUB_FEAT_BUILDING, "enableWireFastRemove", true,
                                 "Rキー＋右クリックでのワイヤー物理削除機能を有効にします。");
 
-                standingRoomEnabled = getBool(CAT_FEATURES, "standingRoomEnabled", false,
+                standingRoomEnabled = getBool(SUB_FEAT_VEHICLE, "standingRoomEnabled", false,
                                 "[WIP・未実装] 列車屋根上への立ち乗り追従機能（現在は未実装のため有効化しても機能しません）。");
 
-                enableCustomTitleScreen = getBool(CAT_FEATURES, "enableCustomTitleScreen", true,
+                enableCustomTitleScreen = getBool(SUB_FEAT_BUILDING, "enableCustomTitleScreen", true,
                                 "タイトル画面の背景を CrossTie オリジナルのランダムパノラマに変更します。");
 
-                preventRainInVehicle = getBool(CAT_FEATURES, "preventRainInVehicle", true,
+                preventRainInVehicle = getBool(SUB_FEAT_VEHICLE, "preventRainInVehicle", true,
                                 "車両のモデル面がある箇所への雨・雪・パーティクルの侵入を防止します。");
 
-                enableVehicleRollFollow = getBool(CAT_FEATURES, "enableVehicleRollFollow", true,
+                enableVehicleRollFollow = getBool(SUB_FEAT_VEHICLE, "enableVehicleRollFollow", true,
                                 "車両のロール（カント・傾き）にプレイヤーの視点を追従させます。");
 
-                enableTrainMinimalChunkLoader = getBool(CAT_FEATURES, "enableTrainMinimalChunkLoader", true,
+                enableTrainMinimalChunkLoader = getBool(SUB_FEAT_VEHICLE, "enableTrainMinimalChunkLoader", true,
                                 "車両周囲+3ブロックのみをロードする軽量チャンクローダーを有効にします。8両以上での台車消失やドア・チャイム遅延を防止します。");
 
-                enableSoundPreload = getBool(CAT_FEATURES, "enableSoundPreload", true,
+                enableSoundPreload = getBool(SUB_FEAT_VEHICLE, "enableSoundPreload", true,
                                 "列車のドア音やチャイム等の音声を事前キャッシュし、初回再生遅延を解消します。");
 
-                Property propGlassCtm = config.get(CAT_FEATURES, "enableGlassConnectedTextures", true);
+                Property propGlassCtm = config.get(SUB_FEAT_BUILDING, "enableGlassConnectedTextures", true);
                 propGlassCtm.comment = "ガラス系ブロックの隣接結合テクスチャ (CTM) を有効にします。反映には F3+T または再起動が必要です。";
                 propGlassCtm.setLanguageKey("crosstie.config.enableGlassConnectedTextures");
                 enableGlassConnectedTextures = propGlassCtm.getBoolean(true);
 
-                // ---- 2. Performance カテゴリ ---- //
-                trainDistantCullingEnabled = getBool(CAT_PERFORMANCE, "trainDistantCullingEnabled", true,
+                // ---- 2. Performance カテゴリ（サブカテゴリ分割） ---- //
+                trainDistantCullingEnabled = getBool(SUB_PERF_TRAIN, "trainDistantCullingEnabled", true,
                                 "256m以上離れた列車のクライアント側更新頻度を低減します。");
 
-                trainSpeedSyncEnabled = getBool(CAT_PERFORMANCE, "trainSpeedSyncEnabled", false,
+                trainSpeedSyncEnabled = getBool(SUB_PERF_TRAIN, "trainSpeedSyncEnabled", false,
                                 "列車速度の DataWatcher 同期を最適化し、ネットワーク負荷を低減します。");
 
-                railTesrThrottleEnabled = getBool(CAT_PERFORMANCE, "railTesrThrottleEnabled", true,
+                railTesrThrottleEnabled = getBool(SUB_PERF_RAIL, "railTesrThrottleEnabled", true,
                                 "LargeRail TESR の距離に応じた描画頻度スロットルを有効にします。");
 
-                connectionCacheEnabled = getBool(CAT_PERFORMANCE, "connectionCacheEnabled", true,
+                connectionCacheEnabled = getBool(SUB_PERF_MACHINE, "connectionCacheEnabled", true,
                                 "配線/支柱の接続判定結果をキャッシュし、処理を軽量化します。");
 
-                signboardGuiPagingEnabled = getBool(CAT_PERFORMANCE, "signboardGuiPagingEnabled", true,
+                signboardGuiPagingEnabled = getBool(SUB_PERF_MACHINE, "signboardGuiPagingEnabled", true,
                                 "サインボード選択 GUI を仮想スクロール化し、大量テクスチャ時の開き遅延を改善します。");
 
-                installedObjectCullingEnabled = getBool(CAT_PERFORMANCE, "installedObjectCullingEnabled",
-                                true, "車止めの描画距離カリングとフラストラムカリングを有効にします。描画距離はバニラ設定に従います。");
+                installedObjectCullingEnabled = getBool(SUB_PERF_MACHINE, "installedObjectCullingEnabled", true,
+                                "車止めの描画距離カリングとフラストラムカリングを有効にします。描画距離はバニラ設定に従います。");
 
-                machineTesrCullingEnabled = getBool(CAT_PERFORMANCE, "machineTesrCullingEnabled", true,
+                machineTesrCullingEnabled = getBool(SUB_PERF_MACHINE, "machineTesrCullingEnabled", true,
                                 "RTM の machine の距離別描画制御（簡略描画・カリング）を有効にします。内部処理には影響しません。");
 
-                machineSimplifiedLodChunks = getInt(CAT_PERFORMANCE, "machineSimplifiedLodChunks", 10, 2, 64,
+                machineSimplifiedLodChunks = getInt(SUB_PERF_MACHINE, "machineSimplifiedLodChunks", 10, 2, 64,
                                 "RenderMachine を遠距離簡略描画へ切り替える距離（チャンク単位、デフォルト: 10）。");
 
-                railLodEnabled = getBool(CAT_PERFORMANCE, "railLodEnabled", true,
+                railLodEnabled = getBool(SUB_PERF_RAIL, "railLodEnabled", true,
                                 "遠距離のカスタムレール動的描画を DisplayList へキャッシュし、スクリプト負荷を削減します。");
 
-                railLodDistanceChunks = getInt(CAT_PERFORMANCE, "railLodDistanceChunks", 10, 0, 64,
+                railLodDistanceChunks = getInt(SUB_PERF_RAIL, "railLodDistanceChunks", 10, 0, 64,
                                 "レール LOD キャッシュを開始する距離（チャンク単位、デフォルト: 10、0で全距離）。");
 
-                railLodHysteresisBlocks = getInt(CAT_PERFORMANCE, "railLodHysteresisBlocks", 4, 0, 32,
+                railLodHysteresisBlocks = getInt(SUB_PERF_RAIL, "railLodHysteresisBlocks", 4, 0, 32,
                                 "レール LOD 境界のヒステリシス片幅（ブロック単位、デフォルト: 4）。");
 
-                railLodScriptBlacklist = getStrList(CAT_PERFORMANCE, "railLodScriptBlacklist", new String[0],
+                railLodScriptBlacklist = getStrList(SUB_PERF_RAIL, "railLodScriptBlacklist", new String[0],
                                 "レール LOD キャッシュから除外するモデル名・スクリプト名の部分一致リスト。");
 
-                decorativeWireOptimizationEnabled = getBool(CAT_PERFORMANCE, "decorativeWireOptimizationEnabled",
-                                true, "電力供給に関与しないお飾り架線を信号伝播処理から除外し、MSPT を低減します。");
+                decorativeWireOptimizationEnabled = getBool(SUB_PERF_TRAIN, "decorativeWireOptimizationEnabled", true,
+                                "電力供給に関与しないお飾り架線を信号伝播処理から除外し、MSPT を低減します。");
 
-                detectorThrottlingEnabled = getBool(CAT_PERFORMANCE, "detectorThrottlingEnabled", true,
+                detectorThrottlingEnabled = getBool(SUB_PERF_TRAIN, "detectorThrottlingEnabled", true,
                                 "EntityTrainDetector の在線確認処理をスロットリングし、MSPT を低減します（ATC・信号連動は対象外）。");
 
-                detectorThrottleInterval = getInt(CAT_PERFORMANCE, "detectorThrottleInterval", 4, 1, 20,
+                detectorThrottleInterval = getInt(SUB_PERF_TRAIN, "detectorThrottleInterval", 4, 1, 20,
                                 "EntityTrainDetector のスロットリング間隔（tick単位、デフォルト: 4）。");
 
-                enableServerMemoryOptimizer = getBool(CAT_PERFORMANCE, "enableServerMemoryOptimizer", true,
+                enableServerMemoryOptimizer = getBool(SUB_PERF_MEMORY, "enableServerMemoryOptimizer", true,
                                 "サーバー側の休眠チャンクキャッシュや不要キャッシュを定期整理し、メモリ枯渇を防止します。");
 
-                dormantChunkCacheLimit = getInt(CAT_PERFORMANCE, "dormantChunkCacheLimit", 32, 0, 500,
+                dormantChunkCacheLimit = getInt(SUB_PERF_MEMORY, "dormantChunkCacheLimit", 32, 0, 500,
                                 "Forge 休眠チャンクキャッシュの最大保持数（デフォルト: 32、0で無効化）。");
 
-                // ---- 3. Fixes カテゴリ ---- //
-                fixAngelicaCloudRendering = getBool(CAT_FIXES, "fixAngelicaCloudRendering", true,
+                farProxyEnabled = getBool(SUB_PERF_DH, "farProxyEnabled", true,
+                                "Distant Horizons 有効時に遠景の RTM TileEntity を軽量プロキシ描画するかどうか（既定: true）。");
+
+                farProxyRangeChunks = getInt(SUB_PERF_DH, "farProxyRangeChunks", 64, 1, 256,
+                                "Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定: 64）。DH 距離がこれ未満なら DH 距離まで。");
+
+                farProxyRenderRails = getBool(SUB_PERF_DH, "farProxyRenderRails", false,
+                                "DH 遠景プロキシで大型レールを描画するかどうか（原因切り分け用、既定: false）。");
+                farProxyDebugLogging = getBool(SUB_PERF_DH, "farProxyDebugLogging", false,
+                                "Distant Horizons 遠景プロキシ描画の診断ログ ([CrossTie-DH-Proxy]) を5秒ごとに出力します（既定: false、再起動不要）。");
+
+                // ---- 3. Fixes カテゴリ（サブカテゴリ分割） ---- //
+                fixAngelicaCloudRendering = getBool(SUB_FIX_ANGELICA, "fixAngelicaCloudRendering", true,
                                 "Angelica シェーダー有効時のバニラ雲の二重描画を修正します。");
 
-                fixAngelicaRebuildSync = getBool(CAT_FIXES, "fixAngelicaRebuildSync", true,
+                fixAngelicaRebuildSync = getBool(SUB_FIX_ANGELICA, "fixAngelicaRebuildSync", true,
                                 "Angelica/Celeritas のリビルド時に RTM レールのライティングが更新されない問題を修正します。");
 
-                fixAngelicaWaterRenderDistance = getBool(CAT_FIXES, "fixAngelicaWaterRenderDistance", true,
+                fixAngelicaWaterRenderDistance = getBool(SUB_FIX_ANGELICA, "fixAngelicaWaterRenderDistance", true,
                                 "Angelica シェーダー有効時に水の描画距離が不正になる問題を修正します。");
 
-                disableSignalCulling = getBool(CAT_FIXES, "disableSignalCulling", true,
+                disableSignalCulling = getBool(SUB_FIX_RTM, "disableSignalCulling", true,
                                 "信号機・踏切のカリングを無効化し、遠距離でも描画されるようにします。");
 
-                fixOptiFineRailBrightness = getBool(CAT_FIXES, "fixOptiFineRailBrightness", true,
+                fixOptiFineRailBrightness = getBool(SUB_FIX_OPTIFINE, "fixOptiFineRailBrightness", true,
                                 "OptiFine/FastCraft 環境での LargeRail の UV 破壊（緑の縦線）を修正します（Angelica時は自動無効）。");
 
-                fixOptiFineWireNormalize = getBool(CAT_FIXES, "fixOptiFineWireNormalize", true,
+                fixOptiFineWireNormalize = getBool(SUB_FIX_OPTIFINE, "fixOptiFineWireNormalize", true,
                                 "シェーダー環境で RTM ワイヤーが透明になる問題を修正します（Angelica時は自動無効）。");
 
-                fixOptiFineWireShadowPass = getBool(CAT_FIXES, "fixOptiFineWireShadowPass", true,
+                fixOptiFineWireShadowPass = getBool(SUB_FIX_OPTIFINE, "fixOptiFineWireShadowPass", true,
                                 "OptiFine + シェーダー環境で影パス中にワイヤーが消える問題を修正します（Angelica時は自動無効）。");
 
-                fixConnectedTrainClipping = getBool(CAT_FIXES, "fixConnectedTrainClipping", false,
-                                "[実験的] 連結車両のめり込み・離間を防ぐため、位置同期と編成単位の同期補正を行います。");
+                fixConnectedTrainClipping = getBool(SUB_FIX_RTM, "fixConnectedTrainClipping", true,
+                                "連結車両のめり込み・離間を防ぐため、位置同期と編成単位の同期補正を行います。");
 
-                fixRtmOccludedLighting = getBool(CAT_FIXES, "fixRtmOccludedLighting", true,
+                fixRtmOccludedLighting = getBool(SUB_FIX_RTM, "fixRtmOccludedLighting", true,
                                 "周辺ブロックに埋まった RTM 設備の光源値が暗くなる問題を改善します。");
         }
 
@@ -538,13 +608,17 @@ public final class CrossTieConfig {
                 detectorThrottleInterval = 4;
                 enableServerMemoryOptimizer = true;
                 dormantChunkCacheLimit = 32;
+                farProxyEnabled = true;
+                farProxyRangeChunks = 64;
+                farProxyDebugLogging = false;
+                farProxyRenderRails = false;
                 fixAngelicaCloudRendering = true;
                 fixAngelicaRebuildSync = true;
                 fixAngelicaWaterRenderDistance = true;
                 fixOptiFineRailBrightness = true;
                 fixOptiFineWireNormalize = true;
                 fixOptiFineWireShadowPass = true;
-                fixConnectedTrainClipping = false;
+                fixConnectedTrainClipping = true;
                 fixRtmOccludedLighting = true;
         }
 
@@ -577,6 +651,78 @@ public final class CrossTieConfig {
                 if (propDiag != null) {
                         enableDiagnostics = DIAGNOSTIC_LOGGING_ENABLED && Boolean.parseBoolean(propDiag);
                         LOGGER.info("System property override: crosstie.diagnostics={}", enableDiagnostics);
+                }
+        }
+
+        /**
+         * 旧フラットカテゴリ (features / performance / fixes) に保存されている既存の値を
+         * 新しいサブカテゴリへ確実に引き継ぎ、旧キーを削除する。
+         */
+        private static void migrateFlatCategoriesToSubcategories() {
+                // Features
+                migrateKey(CAT_FEATURES, SUB_FEAT_BUILDING, "enableWireFastRemove");
+                migrateKey(CAT_FEATURES, SUB_FEAT_BUILDING, "enableCustomTitleScreen");
+                migrateKey(CAT_FEATURES, SUB_FEAT_BUILDING, "enableGlassConnectedTextures");
+                migrateKey(CAT_FEATURES, SUB_FEAT_VEHICLE, "standingRoomEnabled");
+                migrateKey(CAT_FEATURES, SUB_FEAT_VEHICLE, "preventRainInVehicle");
+                migrateKey(CAT_FEATURES, SUB_FEAT_VEHICLE, "enableVehicleRollFollow");
+                migrateKey(CAT_FEATURES, SUB_FEAT_VEHICLE, "enableTrainMinimalChunkLoader");
+                migrateKey(CAT_FEATURES, SUB_FEAT_VEHICLE, "enableSoundPreload");
+
+                // Performance
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyRangeChunks");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyDebugLogging");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyRenderRails");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railTesrThrottleEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railLodEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railLodDistanceChunks");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railLodHysteresisBlocks");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railLodScriptBlacklist");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "connectionCacheEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "signboardGuiPagingEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "installedObjectCullingEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "machineTesrCullingEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "machineSimplifiedLodChunks");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "trainDistantCullingEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "trainSpeedSyncEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "decorativeWireOptimizationEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "detectorThrottlingEnabled");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "detectorThrottleInterval");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MEMORY, "enableServerMemoryOptimizer");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_MEMORY, "dormantChunkCacheLimit");
+
+                // Fixes
+                migrateKey(CAT_FIXES, SUB_FIX_ANGELICA, "fixAngelicaCloudRendering");
+                migrateKey(CAT_FIXES, SUB_FIX_ANGELICA, "fixAngelicaRebuildSync");
+                migrateKey(CAT_FIXES, SUB_FIX_ANGELICA, "fixAngelicaWaterRenderDistance");
+                migrateKey(CAT_FIXES, SUB_FIX_OPTIFINE, "fixOptiFineRailBrightness");
+                migrateKey(CAT_FIXES, SUB_FIX_OPTIFINE, "fixOptiFineWireNormalize");
+                migrateKey(CAT_FIXES, SUB_FIX_OPTIFINE, "fixOptiFineWireShadowPass");
+                migrateKey(CAT_FIXES, SUB_FIX_RTM, "disableSignalCulling");
+                migrateKey(CAT_FIXES, SUB_FIX_RTM, "fixConnectedTrainClipping");
+                migrateKey(CAT_FIXES, SUB_FIX_RTM, "fixRtmOccludedLighting");
+        }
+
+        private static void migrateKey(String oldCategory, String newCategory, String key) {
+                if (!config.hasCategory(oldCategory)) {
+                        return;
+                }
+                net.minecraftforge.common.config.ConfigCategory oldCat = config.getCategory(oldCategory);
+                if (!oldCat.containsKey(key)) {
+                        return;
+                }
+                Property oldProp = oldCat.get(key);
+                if (oldProp != null) {
+                        net.minecraftforge.common.config.ConfigCategory newCat = config.getCategory(newCategory);
+                        if (!newCat.containsKey(key)) {
+                                if (oldProp.isList()) {
+                                        config.get(newCategory, key, oldProp.getStringList());
+                                } else {
+                                        config.get(newCategory, key, oldProp.getString(), null, oldProp.getType());
+                                }
+                        }
+                        oldCat.remove(key);
                 }
         }
 

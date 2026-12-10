@@ -49,6 +49,18 @@ public class CrossTie {
         cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                 .register(net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE);
 
+        // Distant Horizons チャンク変更同期マネージャ登録（DH 導入時のみ動作）
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                .register(net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE);
+
+        // Distant Horizons 遠景 RTM TE インデックス・差分送信マネージャ登録
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.server.FarTeIndex.INSTANCE);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                .register(net.suzumiya.crosstie.server.FarTeIndex.INSTANCE);
+
         LOGGER.info("CrossTie preInit completed. Config file: {}",
                 event.getSuggestedConfigurationFile().getAbsolutePath());
     }
@@ -76,6 +88,17 @@ public class CrossTie {
             net.suzumiya.crosstie.compat.AngelicaDynamicBoundsCompat.registerDynamicTileEntities();
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(new net.suzumiya.crosstie.client.ConnectedTrainSyncHandler());
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                    .register(net.suzumiya.crosstie.client.DhRtmProxyRenderer.INSTANCE);
+            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                    .register(net.suzumiya.crosstie.network.MessageMcteLightSyncHandler.ClientSyncTicker.INSTANCE);
+        }
+    }
+
+    @Mod.EventHandler
+    public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
+        if (event.getSide() == cpw.mods.fml.relauncher.Side.CLIENT) {
+            net.suzumiya.crosstie.client.DistantHorizonsCompat.registerIgnoredRtmBlocks();
         }
     }
 
@@ -107,6 +130,8 @@ public class CrossTie {
         net.suzumiya.crosstie.world.TrainChunkLoaderManager.INSTANCE.clearAll();
         net.suzumiya.crosstie.server.ServerMemoryManager.INSTANCE.onServerStopping();
         net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE.clear();
+        net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE.clear();
+        net.suzumiya.crosstie.server.FarTeIndex.INSTANCE.clear();
         if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
             net.suzumiya.crosstie.server.McteLastUndoManager.clear();
         }

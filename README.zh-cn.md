@@ -47,7 +47,7 @@ CrossTie 将跨越多个模组（如 RTM / NGTLib / MCTE (KaizPatchX)、Angelica
 
 | 模组名称 | 推荐版本 | 类别 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Alpha18` | **核心** |
+| **CrossTie** | `1.0.0-Beta1` | **核心** |
 | **UniMixins** | `0.3.1+` | **必装** |
 | **KaizPatchX** | `1.10.4` | 推荐 |
 | **Angelica** | `2.2.30+` | 推荐 |
@@ -81,7 +81,7 @@ CrossTie 汇总解决了 RTM 相关模组（KaizPatchX）与性能优化模组�
 4. **✨ 新功能添加与更新日志**
    * 车辆遮挡雨雪与雨滴粒子进入车厢（保留雨声）、免重启重新加载模型包功能、两点间电线删除功能、车厢内广播用音效 API、玻璃 CTM 开关配置等。
    * *注意 (`standingRoomEnabled` / 车顶站立跟随)*: 配置中的 `standingRoomEnabled`（默认: `false`）目前处于 **WIP（未实现）** 状态，即使启用也不会生效。
-   * 详情: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
+   * 详情: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
 
 ---
 

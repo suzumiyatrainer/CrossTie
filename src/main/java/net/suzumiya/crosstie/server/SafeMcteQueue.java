@@ -5,19 +5,26 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import net.suzumiya.crosstie.CrossTie;
+import net.suzumiya.crosstie.network.CrossTiePacketHandler;
+import net.suzumiya.crosstie.network.MessageMcteLightSync;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -53,6 +60,17 @@ public final class SafeMcteQueue {
     public static final double MEMORY_THROTTLE_THRESHOLD = 0.85;
     /** 進捗通知の間隔(5秒)。 */
     public static final long PROGRESS_INTERVAL_MS = 5000L;
+
+    /** 通常時の1tick内ライト再計算予算(2.5ms)。 */
+    private static final long LIGHT_BUDGET_NS = 2_500_000L;
+    /** 高負荷時の1tick内ライト再計算予算(1ms)。 */
+    private static final long THROTTLED_LIGHT_BUDGET_NS = 1_000_000L;
+    /** 通常時の1tickあたり最大ライト再計算座標数。 */
+    private static final int MAX_LIGHT_UPDATES_PER_TICK = 256;
+    /** 高負荷時の1tickあたり最大ライト再計算座標数。 */
+    private static final int THROTTLED_LIGHT_UPDATES_PER_TICK = 64;
+    /** 1tickあたりクライアントへ軽量同期する最大チャンクセクション数。 */
+    private static final int MAX_LIGHT_SYNC_SECTIONS_PER_TICK = 16;
 
     /** 1ページあたりのブロック数 (2048要素)。 */
     private static final int PAGE_SIZE = 2048;
@@ -154,6 +172,10 @@ public final class SafeMcteQueue {
     private final ArrayDeque<EditPage> pagePool = new ArrayDeque<EditPage>(MAX_POOLED_PAGES);
     private final List<WeakReference<World>> worldTable = new ArrayList<WeakReference<World>>();
     private final Map<World, Short> worldSlotMap = new IdentityHashMap<World, Short>();
+
+    private final Object lightLock = new Object();
+    private final Map<World, LinkedHashSet<Long>> pendingLightMap = new IdentityHashMap<World, LinkedHashSet<Long>>();
+    private final Map<World, LinkedHashSet<Long>> dirtyLightSections = new IdentityHashMap<World, LinkedHashSet<Long>>();
 
     private final ConcurrentLinkedQueue<Runnable> taskQueue = new ConcurrentLinkedQueue<Runnable>();
     private final AtomicInteger pendingCount = new AtomicInteger(0);
@@ -392,7 +414,52 @@ public final class SafeMcteQueue {
             pendingCount.set(0);
         }
         taskQueue.clear();
+        synchronized (lightLock) {
+            pendingLightMap.clear();
+            dirtyLightSections.clear();
+        }
         immediateCountThisTick = 0;
+    }
+
+    private void enqueueLightUpdate(World world, int x, int y, int z) {
+        if (world == null || world.isRemote || y < 0 || y >= 256
+                || x < -33554432 || x > 33554431 || z < -33554432 || z > 33554431) {
+            return;
+        }
+        long packed = packPos(x, y, z);
+        synchronized (lightLock) {
+            LinkedHashSet<Long> set = pendingLightMap.get(world);
+            if (set == null) {
+                set = new LinkedHashSet<Long>();
+                pendingLightMap.put(world, set);
+            }
+            set.add(packed);
+        }
+    }
+
+    private void markLightSectionDirtyLocked(World world, int x, int y, int z) {
+        int cx = x >> 4;
+        int cy = y >> 4;
+        int cz = z >> 4;
+        if (cy < 0 || cy >= 16) {
+            return;
+        }
+        LinkedHashSet<Long> sections = dirtyLightSections.get(world);
+        if (sections == null) {
+            sections = new LinkedHashSet<Long>();
+            dirtyLightSections.put(world, sections);
+        }
+        sections.add(packPos(cx, cy, cz));
+
+        int lx = x & 15;
+        int ly = y & 15;
+        int lz = z & 15;
+        if (lx <= 1) sections.add(packPos(cx - 1, cy, cz));
+        if (lx >= 14) sections.add(packPos(cx + 1, cy, cz));
+        if (ly <= 1 && cy > 0) sections.add(packPos(cx, cy - 1, cz));
+        if (ly >= 14 && cy < 15) sections.add(packPos(cx, cy + 1, cz));
+        if (lz <= 1) sections.add(packPos(cx, cy, cz - 1));
+        if (lz >= 14) sections.add(packPos(cx, cy, cz + 1));
     }
 
     private static boolean applyBlockDirectly(World world, Chunk preloadedChunk,
@@ -411,12 +478,21 @@ public final class SafeMcteQueue {
             return true;
         }
 
+        int prevLightVal = previousBlock.getLightValue(world, x, y, z);
+        int prevOpacity = previousBlock.getLightOpacity(world, x, y, z);
+
         boolean successful = chunk.func_150807_a(lx, y, lz, newBlock, data);
         if (successful) {
-            if (updateLight && newBlock != Blocks.air) {
-                world.func_147451_t(x, y, z);
-            }
             world.markBlockForUpdate(x, y, z);
+
+            if (updateLight) {
+                int newLightVal = newBlock.getLightValue(world, x, y, z);
+                int newOpacity = newBlock.getLightOpacity(world, x, y, z);
+                if (prevLightVal != newLightVal || prevOpacity != newOpacity
+                        || (previousBlock == Blocks.air) != (newBlock == Blocks.air)) {
+                    INSTANCE.enqueueLightUpdate(world, x, y, z);
+                }
+            }
 
             if (newBlock.hasTileEntity(data)) {
                 TileEntity tile = world.getTileEntity(x, y, z);
@@ -479,6 +555,7 @@ public final class SafeMcteQueue {
         }
 
         if (pendingCount.get() <= 0) {
+            drainLightUpdatesAndSync(highLoad);
             return;
         }
 
@@ -557,6 +634,7 @@ public final class SafeMcteQueue {
                 try {
                     Block block = Block.getBlockById(blockId);
                     applyBlockDirectly(cachedWorld, cachedChunk, x, y, z, block, data, nbt, updateLight);
+                    DistantHorizonsChunkSync.INSTANCE.markChunkDirty(cachedWorld, cx, cz);
                 } catch (Throwable t) {
                     CrossTie.LOGGER.warn("SafeMcteQueue failed at ({},{},{}): {}", x, y, z, t.getMessage());
                 }
@@ -586,6 +664,137 @@ public final class SafeMcteQueue {
 
         if (lastBatch != null) {
             lastBatch.notifyProgressIfNeeded(nowMs);
+        }
+
+        drainLightUpdatesAndSync(highLoad);
+    }
+
+    private void drainLightUpdatesAndSync(boolean highLoad) {
+        long lightBudgetNs = highLoad ? THROTTLED_LIGHT_BUDGET_NS : LIGHT_BUDGET_NS;
+        int maxLightUpdates = highLoad ? THROTTLED_LIGHT_UPDATES_PER_TICK : MAX_LIGHT_UPDATES_PER_TICK;
+        long lightStartNs = System.nanoTime();
+        int lightProcessed = 0;
+
+        while (lightProcessed < maxLightUpdates) {
+            if ((lightProcessed & 15) == 0 && lightProcessed > 0
+                    && System.nanoTime() - lightStartNs >= lightBudgetNs) {
+                break;
+            }
+
+            World targetWorld = null;
+            long packed = 0L;
+            synchronized (lightLock) {
+                Iterator<Map.Entry<World, LinkedHashSet<Long>>> it = pendingLightMap.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<World, LinkedHashSet<Long>> entry = it.next();
+                    targetWorld = entry.getKey();
+                    LinkedHashSet<Long> set = entry.getValue();
+                    if (set == null || set.isEmpty()) {
+                        it.remove();
+                        targetWorld = null;
+                        continue;
+                    }
+                    Iterator<Long> coordIt = set.iterator();
+                    packed = coordIt.next().longValue();
+                    coordIt.remove();
+                    if (set.isEmpty()) {
+                        it.remove();
+                    }
+                    break;
+                }
+            }
+
+            if (targetWorld == null) {
+                break;
+            }
+
+            int x = (int) (packed >> 38);
+            int z = (int) ((packed << 26) >> 38);
+            int y = (int) (packed & 0xFFFL);
+
+            try {
+                if (targetWorld.blockExists(x, y, z)) {
+                    targetWorld.func_147451_t(x, y, z);
+                    synchronized (lightLock) {
+                        markLightSectionDirtyLocked(targetWorld, x, y, z);
+                    }
+                }
+            } catch (Throwable t) {
+                CrossTie.LOGGER.warn("SafeMcteQueue light update failed at ({},{},{}): {}", x, y, z, t.getMessage());
+            }
+            lightProcessed++;
+        }
+
+        flushDirtyLightSections();
+    }
+
+    private void flushDirtyLightSections() {
+        int synced = 0;
+        int viewDistance = 10;
+        MinecraftServer server = MinecraftServer.getServer();
+        if (server != null && server.getConfigurationManager() != null) {
+            viewDistance = server.getConfigurationManager().getViewDistance();
+        }
+        int syncRadiusChunks = viewDistance + 2;
+
+        while (synced < MAX_LIGHT_SYNC_SECTIONS_PER_TICK) {
+            World targetWorld = null;
+            long sectionKey = 0L;
+            synchronized (lightLock) {
+                Iterator<Map.Entry<World, LinkedHashSet<Long>>> it = dirtyLightSections.entrySet().iterator();
+                while (it.hasNext()) {
+                    Map.Entry<World, LinkedHashSet<Long>> entry = it.next();
+                    targetWorld = entry.getKey();
+                    LinkedHashSet<Long> set = entry.getValue();
+                    if (set == null || set.isEmpty()) {
+                        it.remove();
+                        targetWorld = null;
+                        continue;
+                    }
+                    Iterator<Long> secIt = set.iterator();
+                    sectionKey = secIt.next().longValue();
+                    secIt.remove();
+                    if (set.isEmpty()) {
+                        it.remove();
+                    }
+                    break;
+                }
+            }
+
+            if (targetWorld == null) {
+                break;
+            }
+
+            int cx = (int) (sectionKey >> 38);
+            int cz = (int) ((sectionKey << 26) >> 38);
+            int cy = (int) (sectionKey & 0xFFFL);
+
+            if (cy < 0 || cy >= 16 || targetWorld.isRemote || targetWorld.playerEntities.isEmpty()) {
+                synced++;
+                continue;
+            }
+
+            Chunk chunk = targetWorld.getChunkFromChunkCoords(cx, cz);
+            if (chunk != null && chunk.isChunkLoaded) {
+                ExtendedBlockStorage[] storages = chunk.getBlockStorageArray();
+                ExtendedBlockStorage storage = storages[cy];
+                MessageMcteLightSync pkt = MessageMcteLightSync.create(
+                        targetWorld.provider.dimensionId, cx, cz, cy, storage, !targetWorld.provider.hasNoSky);
+
+                @SuppressWarnings("unchecked")
+                List<EntityPlayer> players = targetWorld.playerEntities;
+                for (int i = 0, len = players.size(); i < len; i++) {
+                    EntityPlayer p = players.get(i);
+                    if (p instanceof EntityPlayerMP) {
+                        int px = ((int) Math.floor(p.posX)) >> 4;
+                        int pz = ((int) Math.floor(p.posZ)) >> 4;
+                        if (Math.abs(px - cx) <= syncRadiusChunks && Math.abs(pz - cz) <= syncRadiusChunks) {
+                            CrossTiePacketHandler.INSTANCE.sendTo(pkt, (EntityPlayerMP) p);
+                        }
+                    }
+                }
+            }
+            synced++;
         }
     }
 }

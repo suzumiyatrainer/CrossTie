@@ -46,7 +46,7 @@ public final class VehicleWeatherManager {
     private static final double TRAIN_HALF_WIDTH = 1.5;
 
     /** 電車の高さ判定（台車最下部 posY から +4.0m） */
-    private static final double TRAIN_OCCLUSION_HEIGHT = 3.5;
+    private static final double TRAIN_OCCLUSION_HEIGHT = 3;
 
     /** 電車の前後方向マージン（trainDistance に +0.25m） */
     private static final double TRAIN_LENGTH_MARGIN = 0.25;

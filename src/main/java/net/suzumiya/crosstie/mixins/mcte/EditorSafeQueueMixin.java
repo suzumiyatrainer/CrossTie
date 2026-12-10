@@ -7,7 +7,6 @@ import jp.ngt.mcte.editor.WorldSnapshot;
 import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.util.Stack;
 import net.minecraft.block.BlockLeavesBase;
-import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.suzumiya.crosstie.server.McteLastUndoManager;
@@ -53,7 +52,7 @@ public abstract class EditorSafeQueueMixin {
             meta = (meta & 3) + 4;
         }
 
-        boolean updateLight = (blockSet.block != Blocks.air);
+        boolean updateLight = true;
         if (McteLastUndoManager.isUndoRestoring()) {
             SafeMcteQueue.INSTANCE.submitForUndo(world, px, py, pz, blockSet.block, meta, blockSet.nbt, updateLight);
         } else {
@@ -65,10 +64,7 @@ public abstract class EditorSafeQueueMixin {
     /**
      * {@code record()} で積まれたスナップショットをプレイヤー単位の直前Undo履歴にも保持する。
      */
-    @Redirect(
-            method = "record",
-            at = @At(value = "INVOKE", target = "Ljp/ngt/ngtlib/util/Stack;push(Ljava/lang/Object;)V"),
-            remap = false)
+    @Redirect(method = "record", at = @At(value = "INVOKE", target = "Ljp/ngt/ngtlib/util/Stack;push(Ljava/lang/Object;)V"), remap = false)
     private void crosstie$saveSnapshotForClearUndo(Stack<WorldSnapshot> stack, Object element) {
         WorldSnapshot snapshot = (WorldSnapshot) element;
         stack.push(snapshot);
@@ -101,15 +97,20 @@ public abstract class EditorSafeQueueMixin {
     }
 
     /**
-     * Minesweeper 生成時に 4096 ブロックを超えてキュー遅延が発生した場合でも
-     * {@code getTileEntity} の戻り値 null による NPE を防止する。
+     * Minesweeper 生成時に 4096 ブロックを超えてキュー遅延が発生した場合でも {@code getTileEntity} の戻り値 null
+     * による NPE を防止する。
      */
-    @Redirect(
-            method = "editBlocks",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;getTileEntity(III)Lnet/minecraft/tileentity/TileEntity;", remap = true),
-            remap = false,
-            require = 0)
+    @Redirect(method = "editBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;getTileEntity(III)Lnet/minecraft/tileentity/TileEntity;", remap = true), remap = false, require = 0)
     private TileEntity crosstie$guardNullMinesweeperTile(World world, int x, int y, int z) {
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (tile == null) {
+            return new TileEntityMinesweeper();
+        }
+        return tile;
+    }
+
+    @Redirect(method = "editBlocks", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_147438_o(III)Lnet/minecraft/tileentity/TileEntity;", remap = false), remap = false, require = 0)
+    private TileEntity crosstie$guardNullMinesweeperTileSrg(World world, int x, int y, int z) {
         TileEntity tile = world.getTileEntity(x, y, z);
         if (tile == null) {
             return new TileEntityMinesweeper();

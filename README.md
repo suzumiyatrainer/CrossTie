@@ -47,7 +47,7 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 
 | Mod名 | 推奨バージョン | 区分 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Alpha18` | **本体** |
+| **CrossTie** | `1.0.0-Beta1` | **本体** |
 | **UniMixins** | `0.3.1+` | **必須** |
 | **KaizPatchX** | `1.10.4` | 推奨 |
 | **Angelica** | `2.2.30+` | 推奨 |
@@ -71,7 +71,7 @@ CrossTie は、RTM 関連の Mod 群（KaizPatchX）とパフォーマンス系 
    * 詳細: [`doc/KaizPatchX関連_パフォーマンス最適化.md`](./doc/KaizPatchX関連_パフォーマンス最適化.md)
 
 3. **🤝 互換性・描画バグ修正**
-   * Angelica / OptiFine 環境下での RTM/MCTE 描画・ライティング修正（動的光源・埋没/遮蔽オブジェクトの光源改善・架線ライティング・1.12.2マニフェストマーカー現代化）、MCTE エディタ空中照準時の画面白化・デプス遮蔽修正、連結車両走行時のめり込み防止（実験的）および編成 (`Formation`) 同期修復、台車エラーログ NPE クラッシュ修正、専用サーバークラッシュ修正、RecipePlusMod / 竹Mod / H10BM の透過ガラス・板ガラス・シームレスガラス階段・草ブロック描画および Angelica CTM 修正、LWJGL3ify 環境での White-Chat Japanese IME 互換、IntelliInput 起動時フリーズ回避、JourneyMap × GTNHLib (DFU) 互換性修正、竹Mod温泉水へのシェーダー水面効果適用、その他周辺Modの競合修正。
+   * Angelica / OptiFine 環境下での RTM/MCTE 描画・ライティング修正（動的光源・埋没/遮蔽オブジェクトの光源改善・架線ライティング・1.12.2マニフェストマーカー現代化）、MCTE エディタ空中照準時の画面白化・デプス遮蔽修正、連結車両走行時のめり込み防止および編成 (`Formation`) 同期修復、台車エラーログ NPE クラッシュ修正、専用サーバークラッシュ修正、RecipePlusMod / 竹Mod / H10BM の透過ガラス・板ガラス・シームレスガラス階段・草ブロック描画および Angelica CTM 修正、LWJGL3ify 環境での White-Chat Japanese IME 互換、IntelliInput 起動時フリーズ回避、JourneyMap × GTNHLib (DFU) 互換性修正、竹Mod温泉水へのシェーダー水面効果適用、その他周辺Modの競合修正。
    * 詳細:
      * [`doc/Angelica・GTNHLib関連互換性修正.md`](./doc/Angelica・GTNHLib関連互換性修正.md)
      * [`doc/OptiFine・FastCraft関連互換性修正.md`](./doc/OptiFine・FastCraft関連互換性修正.md)
@@ -81,7 +81,7 @@ CrossTie は、RTM 関連の Mod 群（KaizPatchX）とパフォーマンス系 
 4. **✨ 新機能の追加・変更履歴**
    * 車両による雨・雪・雨粒パーティクルの車内進入防止（雨音は維持）、再起動不要のモデルパック再読み込み機能、2点間ワイヤ削除機能、車内放送用サウンドAPI、ガラス CTM の有効化/無効化設定など。
    * *注記 (`standingRoomEnabled` / 立ち乗り機能)*: Config 上に存在する `standingRoomEnabled`（デフォルト: `false`）は現在 **WIP（未実装）** であり、有効化しても機能しません。
-   * 詳細: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
+   * 詳細: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
 
 ---
 

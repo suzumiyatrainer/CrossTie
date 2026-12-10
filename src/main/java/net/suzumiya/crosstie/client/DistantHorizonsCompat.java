@@ -4,6 +4,7 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
+import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.CrossTie;
 
 import java.lang.reflect.Field;
@@ -168,5 +169,84 @@ public final class DistantHorizonsCompat {
     public static double getEffectiveRenderDistanceSq(int extraVanillaMarginChunks) {
         double dist = (double) getEffectiveRenderDistanceChunks(extraVanillaMarginChunks) * 16.0D;
         return dist * dist;
+    }
+
+    /**
+     * 遠景プロキシ描画の有効距離（チャンク単位）を返す。
+     * {@code min(CrossTieConfig.farProxyRangeChunks, dhRenderDistanceChunks)}。
+     * DH 無効時または {@code farProxyEnabled == false} 時は 0 を返す。
+     */
+    public static int getEffectiveFarProxyRangeChunks() {
+        if (!CrossTieConfig.farProxyEnabled || !isDhRenderingActive()) {
+            return 0;
+        }
+        int dhChunks = getDhRenderDistanceChunks();
+        int cfgChunks = Math.max(CrossTieConfig.farProxyRangeChunks, 1);
+        return Math.min(cfgChunks, dhChunks);
+    }
+
+    /** DH の LOD フォールバック描画から除外する RTM TileEntity ブロック ID 一覧 */
+    private static final String[] RTM_IGNORED_LOD_BLOCKS = new String[] {
+        "RTM:crossing",
+        "RTM:turnstile",
+        "RTM:point",
+        "RTM:light",
+        "RTM:ticketVendor",
+        "RTM:speaker",
+        "RTM:signal",
+        "RTM:connector",
+        "RTM:insulator",
+        "RTM:scaffold",
+        "RTM:scaffoldStairs",
+        "RTM:pipe",
+        "RTM:plantOrnament",
+        "RTM:linePole"
+    };
+
+    private static boolean ignoredBlocksRegistered = false;
+
+    /**
+     * DH の {@code ignoredRenderBlockCsv} に RTM の TE ブロック群を自動追記し、
+     * 欠損アイコン（ピンク/灰色ブロック）のフォールバックが実モデルと被るのを防ぐ。
+     */
+    public static void registerIgnoredRtmBlocks() {
+        if (ignoredBlocksRegistered) {
+            return;
+        }
+        ignoredBlocksRegistered = true;
+        try {
+            if (!Loader.isModLoaded(DH_MOD_ID)) {
+                return;
+            }
+            Class<?> cullingClass = Class.forName(
+                    "com.seibel.distanthorizons.core.config.Config$Client$Advanced$Graphics$Culling");
+            Field csvField = cullingClass.getField("ignoredRenderBlockCsv");
+            Object csvEntry = csvField.get(null);
+            if (csvEntry == null) {
+                return;
+            }
+            Method getMethod = csvEntry.getClass().getMethod("get");
+            Object curVal = getMethod.invoke(csvEntry);
+            String current = (curVal instanceof String) ? (String) curVal : "";
+
+            StringBuilder sb = new StringBuilder(current);
+            boolean changed = false;
+            for (int i = 0; i < RTM_IGNORED_LOD_BLOCKS.length; i++) {
+                String id = RTM_IGNORED_LOD_BLOCKS[i];
+                if (!current.contains(id)) {
+                    if (sb.length() > 0 && sb.charAt(sb.length() - 1) != ',') {
+                        sb.append(',');
+                    }
+                    sb.append(id);
+                    changed = true;
+                }
+            }
+            if (changed) {
+                Method setMethod = csvEntry.getClass().getMethod("set", Object.class);
+                setMethod.invoke(csvEntry, sb.toString());
+            }
+        } catch (Throwable ignored) {
+            // DH バージョン差異等で失敗しても安全に継続
+        }
     }
 }

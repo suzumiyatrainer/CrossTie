@@ -22,6 +22,16 @@ public abstract class ItemPainterSafeQueueMixin {
             require = 0)
     private boolean crosstie$submitPainterBlockToSafeQueue(
             World world, int x, int y, int z, Block block, int meta, int flags) {
-        return SafeMcteQueue.INSTANCE.submit(world, x, y, z, block, meta, null, false);
+        return SafeMcteQueue.INSTANCE.submit(world, x, y, z, block, meta, null, true);
+    }
+
+    @Redirect(
+            method = "placeBlocks",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;func_147465_d(IIILnet/minecraft/block/Block;II)Z", remap = false),
+            remap = false,
+            require = 0)
+    private boolean crosstie$submitPainterBlockToSafeQueueSrg(
+            World world, int x, int y, int z, Block block, int meta, int flags) {
+        return SafeMcteQueue.INSTANCE.submit(world, x, y, z, block, meta, null, true);
     }
 }

@@ -47,7 +47,7 @@ Recommended mod versions for a smooth experience.
 
 | Mod Name | Recommended Version | Category |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Alpha18` | **Core** |
+| **CrossTie** | `1.0.0-Beta1` | **Core** |
 | **UniMixins** | `0.3.1+` | **Required** |
 | **KaizPatchX** | `1.10.4` | Recommended |
 | **Angelica** | `2.2.30+` | Recommended |
@@ -81,7 +81,7 @@ CrossTie collectively solves and provides the following **4 core features** rega
 4. **✨ New Features & Changelog**
    * Vehicle occlusion of rain, snow, and rain splash particles inside cabins (preserving rain sound), hot-reload of model packs without restart, 2-point wire removal feature, sound API for in-car announcements, glass CTM toggle configuration, etc.
    * *Note (`standingRoomEnabled` / Roof Standing Follow)*: `standingRoomEnabled` in the config (default: `false`) is currently **WIP (not implemented)** and has no effect even when enabled.
-   * Details: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Alpha18.md`](./doc/変更履歴_1.0.0-Alpha18.md)
+   * Details: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
 
 ---
 

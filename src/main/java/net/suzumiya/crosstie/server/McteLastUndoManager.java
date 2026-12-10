@@ -6,7 +6,6 @@ import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.io.NGTLog;
 import net.minecraft.block.BlockLeavesBase;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 
 import java.lang.ref.WeakReference;
@@ -30,8 +29,7 @@ public final class McteLastUndoManager {
         }
     }
 
-    private static final ConcurrentHashMap<String, SavedUndoEntry> LAST_UNDO_MAP =
-            new ConcurrentHashMap<String, SavedUndoEntry>();
+    private static final ConcurrentHashMap<String, SavedUndoEntry> LAST_UNDO_MAP = new ConcurrentHashMap<String, SavedUndoEntry>();
 
     private static final ThreadLocal<Boolean> UNDO_RESTORING = new ThreadLocal<Boolean>();
 
@@ -92,8 +90,7 @@ public final class McteLastUndoManager {
     }
 
     /**
-     * エディタがクリアされた後（または新規エディタで履歴が空のとき）に、
-     * 保存されている直前 1 操作を復元する。
+     * エディタがクリアされた後（または新規エディタで履歴が空のとき）に、 保存されている直前 1 操作を復元する。
      *
      * @return 復元を実行した場合 true
      */
@@ -131,9 +128,9 @@ public final class McteLastUndoManager {
                 if (blockSet.block instanceof BlockLeavesBase && (meta < 4 || meta > 7)) {
                     meta = (meta & 3) + 4;
                 }
-                boolean updateLight = (blockSet.block != Blocks.air);
-                SafeMcteQueue.INSTANCE.submitForUndo(
-                        savedWorld, blockSet.x, blockSet.y, blockSet.z, blockSet.block, meta, blockSet.nbt, updateLight);
+                boolean updateLight = true;
+                SafeMcteQueue.INSTANCE.submitForUndo(savedWorld, blockSet.x, blockSet.y, blockSet.z, blockSet.block,
+                        meta, blockSet.nbt, updateLight);
             }
         } finally {
             endUndoRestore();

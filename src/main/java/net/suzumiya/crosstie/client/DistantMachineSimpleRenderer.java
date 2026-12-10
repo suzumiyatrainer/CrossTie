@@ -64,9 +64,10 @@ public final class DistantMachineSimpleRenderer {
                 return false;
             }
             IModelNGT model = modelSet.modelObj.model;
+            // KaizPatchX 1.10.4 の AsyncCachedModel は UNLOADED 状態で getGroupObjects() が空を返しつつ
+            // 非同期ロードをキューに積むため、empty=true をキャッシュせず通常レンダラーへフォールバックして待機する
             if (model.getGroupObjects() == null || model.getGroupObjects().isEmpty()) {
-                entry.empty = true;
-                return true;
+                return false;
             }
             ResourceLocation tex = null;
             TextureSet[] textures = modelSet.modelObj.textures;
@@ -145,11 +146,24 @@ public final class DistantMachineSimpleRenderer {
             GL11.glDisable(GL11.GL_CULL_FACE);
         }
 
+        // 透過・半透明テクスチャ（ホームドアのガラス等）が黒くならないよう alpha test & blend を有効化
+        boolean wasBlend = GL11.glIsEnabled(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+        if (!wasBlend) {
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        }
+
         // bindTexture は DisplayList 外側（OptiFine シェーダー MultiTexID 安全）
         if (entry.texture != null) {
             NGTUtilClient.bindTexture(entry.texture);
         }
         GLHelper.callList(entry.glList);
+
+        if (!wasBlend) {
+            GL11.glDisable(GL11.GL_BLEND);
+        }
 
         if (!cfg.doCulling) {
             GL11.glEnable(GL11.GL_CULL_FACE);
