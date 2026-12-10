@@ -49,6 +49,23 @@ public class CrossTieConfigGui extends GuiConfig {
     }
 
     @Override
+    public void drawToolTip(List stringList, int x, int y) {
+        if (stringList != null && !stringList.isEmpty()) {
+            List<String> sanitized = new ArrayList<String>(stringList.size());
+            for (Object lineObj : stringList) {
+                if (lineObj instanceof String) {
+                    sanitized.add(((String) lineObj).replace("\\:", ":"));
+                } else if (lineObj != null) {
+                    sanitized.add(lineObj.toString().replace("\\:", ":"));
+                }
+            }
+            super.drawToolTip(sanitized, x, y);
+            return;
+        }
+        super.drawToolTip(stringList, x, y);
+    }
+
+    @Override
     public void onGuiClosed() {
         super.onGuiClosed();
         CrossTieConfig.saveAndSync();

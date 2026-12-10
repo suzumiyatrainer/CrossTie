@@ -49,7 +49,7 @@ crosstie.config.category.fixes.rtm=RTM 修正
 crosstie.config.category.fixes.rtm.tooltip=信号カリング・連結車両めり込み・埋没光源など RTM の修正です。
 
 crosstie.config.enableNativeRenderGlobalDisplayLists=RenderGlobal DisplayList 最適化
-crosstie.config.enableNativeRenderGlobalDisplayLists.tooltip=RenderGlobal の DisplayList をネイティブ最適化します（要再起動）。
+crosstie.config.enableNativeRenderGlobalDisplayLists.tooltip=RenderGlobal の DisplayList をネイティブ最適化します(要再起動)。
 crosstie.config.enableDiagnostics=診断ログ
 crosstie.config.enableDiagnostics.tooltip=CrossTie の内部診断ログ出力を有効にします。
 crosstie.config.enableSoundDebug=サウンドデバッグログ
@@ -58,9 +58,9 @@ crosstie.config.enableSoundDebug.tooltip=車内放送などサウンド系 API �
 crosstie.config.enableWireFastRemove=ワイヤー高速削除
 crosstie.config.enableWireFastRemove.tooltip=R キーと右クリックで 2 点間のワイヤーを一括削除します。
 crosstie.config.standingRoomEnabled=[WIP] 列車屋根上への立ち乗り追従
-crosstie.config.standingRoomEnabled.tooltip=開発中（WIP）のため、有効化しても現状機能しません。
+crosstie.config.standingRoomEnabled.tooltip=開発中(WIP)のため、有効化しても現状機能しません。
 crosstie.config.enableCustomTitleScreen=[WIP] カスタムタイトル画面
-crosstie.config.enableCustomTitleScreen.tooltip=開発中（WIP）のため、有効化しても現状機能しません。
+crosstie.config.enableCustomTitleScreen.tooltip=開発中(WIP)のため、有効化しても現状機能しません。
 crosstie.config.preventRainInVehicle=車内への雨・雪侵入防止
 crosstie.config.preventRainInVehicle.tooltip=車両のモデル面で雨・雪・パーティクルの車内侵入を防ぎます。
 crosstie.config.enableVehicleRollFollow=車両ロール視点追従
@@ -70,7 +70,7 @@ crosstie.config.enableTrainMinimalChunkLoader.tooltip=車両周囲 +3 ブロッ�
 crosstie.config.enableSoundPreload=サウンド事前キャッシュ
 crosstie.config.enableSoundPreload.tooltip=ドア音やチャイムを事前読込みして初回再生ラグを解消します。
 crosstie.config.enableGlassConnectedTextures=ガラスの隣接結合 (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロックの隣接結合を有効化します（F3+T か再起動要）。
+crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロックの隣接結合を有効化します(F3+T か要再起動)。
 
 crosstie.config.farProxyEnabled=DH 遠景プロキシ描画
 crosstie.config.farProxyEnabled.tooltip=Distant Horizons 遠景に RTM 設備を軽量プロキシ描画します。
@@ -79,7 +79,7 @@ crosstie.config.farProxyRangeChunks.tooltip=DH 遠景プロキシを描画する
 crosstie.config.farProxyRenderRails=DH 遠景レール描画
 crosstie.config.farProxyRenderRails.tooltip=DH 遠景プロキシで大型レールを描画するか切り替えます。
 crosstie.config.farProxyDebugLogging=DH 遠景プロキシ診断ログ
-crosstie.config.farProxyDebugLogging.tooltip=DH 遠景プロキシの診断ログを 5 秒ごとに出力します（再起動不要）。
+crosstie.config.farProxyDebugLogging.tooltip=DH 遠景プロキシの診断ログを 5 秒ごとに出力します(再起動不要)。
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR スロットル
 crosstie.config.railTesrThrottleEnabled.tooltip=距離に応じて大型レールの描画更新頻度を自動で抑えます。
@@ -99,7 +99,7 @@ crosstie.config.signboardGuiPagingEnabled.tooltip=サインボード GUI を仮�
 crosstie.config.installedObjectCullingEnabled=車止め描画カリング
 crosstie.config.installedObjectCullingEnabled.tooltip=車止めの距離・視界外カリングを有効にして描画を軽量化します。
 crosstie.config.machineTesrCullingEnabled=Machine 距離別描画制御
-crosstie.config.machineTesrCullingEnabled.tooltip=機械類の遠距離簡略描画とカリングを有効にします（処理不変）。
+crosstie.config.machineTesrCullingEnabled.tooltip=機械類の遠距離簡略描画とカリングを有効にします(処理不変)。
 crosstie.config.machineSimplifiedLodChunks=Machine 簡略描画距離 (チャンク)
 crosstie.config.machineSimplifiedLodChunks.tooltip=機械類を遠距離簡略描画へ切り替えるチャンク距離を設定します。
 
@@ -110,14 +110,14 @@ crosstie.config.trainSpeedSyncEnabled.tooltip=列車速度の DataWatcher 同期
 crosstie.config.decorativeWireOptimizationEnabled=お飾り架線の信号除外
 crosstie.config.decorativeWireOptimizationEnabled.tooltip=非通電のお飾り架線を信号伝播から除外して MSPT を下げます。
 crosstie.config.detectorThrottlingEnabled=TrainDetector スロットリング
-crosstie.config.detectorThrottlingEnabled.tooltip=在線検知器の判定間隔を間引いて MSPT を低減します（ATC 除外）。
+crosstie.config.detectorThrottlingEnabled.tooltip=在線検知器の判定間隔を間引いて MSPT を低減します(ATC 除外)。
 crosstie.config.detectorThrottleInterval=TrainDetector 更新間隔 (tick)
 crosstie.config.detectorThrottleInterval.tooltip=在線検知器のスロットリング間隔を tick 単位で設定します。
 
 crosstie.config.enableServerMemoryOptimizer=サーバーメモリ最適化
 crosstie.config.enableServerMemoryOptimizer.tooltip=休眠チャンクや不要キャッシュを定期整理しメモリ枯渇を防ぎます。
 crosstie.config.dormantChunkCacheLimit=休眠チャンクキャッシュ上限
-crosstie.config.dormantChunkCacheLimit.tooltip=Forge 休眠チャンクキャッシュの最大保持数を設定します（0 で無効）。
+crosstie.config.dormantChunkCacheLimit.tooltip=Forge 休眠チャンクキャッシュの最大保持数を設定します(0 で無効)。
 
 crosstie.config.fixAngelicaCloudRendering=Angelica 雲二重描画の修正
 crosstie.config.fixAngelicaCloudRendering.tooltip=Angelica シェーダー有効時のバニラ雲の二重描画を修正します。
@@ -127,11 +127,11 @@ crosstie.config.fixAngelicaWaterRenderDistance=Angelica 水描画距離の修正
 crosstie.config.fixAngelicaWaterRenderDistance.tooltip=Angelica シェーダー有効時の水描画距離の不具合を修正します。
 
 crosstie.config.fixOptiFineRailBrightness=OptiFine レール UV 破壊修正
-crosstie.config.fixOptiFineRailBrightness.tooltip=OptiFine 環境の大型レール UV 破壊を修正します（Angelica 時無効）。
+crosstie.config.fixOptiFineRailBrightness.tooltip=OptiFine 環境の大型レール UV 破壊を修正します(Angelica 時無効)。
 crosstie.config.fixOptiFineWireNormalize=OptiFine ワイヤー透過修正
-crosstie.config.fixOptiFineWireNormalize.tooltip=シェーダー下でワイヤーが透明化する問題を修正します（Angelica 時無効）。
+crosstie.config.fixOptiFineWireNormalize.tooltip=シェーダー下でワイヤーが透明化する問題を修正します(Angelica 時無効)。
 crosstie.config.fixOptiFineWireShadowPass=OptiFine 影パス時ワイヤー消失修正
-crosstie.config.fixOptiFineWireShadowPass.tooltip=OptiFine 影パスでワイヤーが消える問題を修正します（Angelica 時無効）。
+crosstie.config.fixOptiFineWireShadowPass.tooltip=OptiFine 影パスでワイヤーが消える問題を修正します(Angelica 時無効)。
 
 crosstie.config.disableSignalCulling=信号機・踏切のカリング無効化
 crosstie.config.disableSignalCulling.tooltip=信号機や踏切のカリングを無効化し遠距離でも表示します。
@@ -139,3 +139,6 @@ crosstie.config.fixConnectedTrainClipping=連結車両のめり込み修正
 crosstie.config.fixConnectedTrainClipping.tooltip=位置同期と編成単位補正で連結車両のめり込み・離間を防ぎます。
 crosstie.config.fixRtmOccludedLighting=RTM 埋没設備の暗化改善
 crosstie.config.fixRtmOccludedLighting.tooltip=ブロックに埋まった RTM 設備が極端に暗くなる問題を改善します。
+
+fml.configgui.tooltip.default=[初期値: %s]
+fml.configgui.tooltip.defaultNumeric=[範囲: %s ～ %s, 初期値: %s]
