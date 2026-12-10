@@ -11,6 +11,8 @@ import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
+import jp.ngt.rtm.modelpack.cfg.TrainConfig;
+import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.MathHelper;
@@ -56,11 +58,17 @@ public final class ConnectedTrainSyncHandler {
     /** 同一編成の残り車両パケットを待つ最大クライアント Tick 数 */
     private static final int MAX_BARRIER_WAIT_TICKS = 1;
 
-    /** 車間距離補正を発動する最小誤差（m）。微小なジッターを避けるデッドバンド */
-    private static final double SPACING_DEADBAND = 0.03D;
+    /** 車間距離補正を発動する最小走行速度（m/tick）。停車中・連結直後の誤押し出しを防ぐ */
+    private static final float MIN_MOVING_SPEED = 0.005F;
+
+    /** 車間距離補正を発動する最小誤差（m）。1/32ブロック量子化誤差や微小ジッターを避けるデッドバンド */
+    private static final double SPACING_DEADBAND = 0.08D;
 
     /** 異常値・別チャンクワープ時の誤補正を防ぐ最大許容誤差（m） */
     private static final double MAX_CORRECTABLE_ERROR = 8.0D;
+
+    /** パケット位相ズレで起こり得る最大遅延 tick 数（FREQ_VEHICLE=3 + ジッター余裕） */
+    private static final double MAX_PHASE_LAG_TICKS = 4.0D;
 
     /** カーブ弦長補正を適用する最大折れ角（度） */
     private static final double MAX_CURVE_ANGLE_DEG = 60.0D;
@@ -341,10 +349,22 @@ public final class ConnectedTrainSyncHandler {
     }
 
     /**
-     * 連続する連結車両リストに対し、アンカー車両を基準として前後へ車間距離を補正する。
+     * 連続する連結車両リストに対し、走行中のみアンカー車両を基準として前後へ車間距離を補正する。
+     * 停車中はパケット位相ズレによる車間誤差が生じないため、サーバー上の実位置を維持して補正をスキップする。
      */
     private static void alignSegment(List<EntityTrainBase> cars, EntityTrainBase riddenTrain) {
         int count = cars.size();
+        float maxAbsSpeed = 0.0F;
+        for (int i = 0; i < count; i++) {
+            float absSpeed = Math.abs(cars.get(i).getSpeed());
+            if (absSpeed > maxAbsSpeed) {
+                maxAbsSpeed = absSpeed;
+            }
+        }
+        if (maxAbsSpeed <= MIN_MOVING_SPEED) {
+            return;
+        }
+
         int anchorIndex = 0;
         if (riddenTrain != null) {
             for (int i = 0; i < count; i++) {
@@ -357,12 +377,12 @@ public final class ConnectedTrainSyncHandler {
 
         // アンカーから後方へ伝播
         for (int i = anchorIndex + 1; i < count; i++) {
-            alignPair(cars.get(i - 1), cars.get(i));
+            alignPair(cars.get(i - 1), cars.get(i), maxAbsSpeed);
         }
 
         // アンカーから前方へ伝播
         for (int i = anchorIndex - 1; i >= 0; i--) {
-            alignPair(cars.get(i + 1), cars.get(i));
+            alignPair(cars.get(i + 1), cars.get(i), maxAbsSpeed);
         }
     }
 
@@ -370,7 +390,13 @@ public final class ConnectedTrainSyncHandler {
      * 基準車両 {@code base} に対して隣接車両 {@code target} の位置を理想連結距離へ補正する。
      * めり込み（距離不足）と分離（距離過多）の双方に対応する。
      */
-    private static void alignPair(EntityTrainBase base, EntityTrainBase target) {
+    private static void alignPair(EntityTrainBase base, EntityTrainBase target, float segmentSpeed) {
+        ModelSetVehicleBase<TrainConfig> baseModel = base.getModelSet();
+        ModelSetVehicleBase<TrainConfig> targetModel = target.getModelSet();
+        if (baseModel == null || targetModel == null || baseModel.isDummy() || targetModel.isDummy()) {
+            return;
+        }
+
         double idealDist = target.getDefaultDistanceToConnectedTrain(base);
         if (Double.isNaN(idealDist) || idealDist <= 0.01D) {
             return;
@@ -389,7 +415,8 @@ public final class ConnectedTrainSyncHandler {
         double actualDist = Math.sqrt(distSq);
         double error = actualDist - expectedDist;
         double absError = Math.abs(error);
-        if (absError <= SPACING_DEADBAND || absError > MAX_CORRECTABLE_ERROR) {
+        double maxAllowedError = Math.min(MAX_CORRECTABLE_ERROR, (double) segmentSpeed * MAX_PHASE_LAG_TICKS + 0.15D);
+        if (absError <= SPACING_DEADBAND || absError > maxAllowedError) {
             return;
         }
 
