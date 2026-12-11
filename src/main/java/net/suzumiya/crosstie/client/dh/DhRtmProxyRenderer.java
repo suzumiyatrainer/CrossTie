@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.client;
+package net.suzumiya.crosstie.client.dh;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
@@ -17,12 +17,14 @@ import jp.ngt.rtm.electric.TileEntityConnectorBase;
 import jp.ngt.rtm.electric.TileEntitySignal;
 import jp.ngt.rtm.modelpack.ModelPackManager;
 import jp.ngt.rtm.modelpack.cfg.MachineConfig;
+import jp.ngt.rtm.modelpack.cfg.ModelConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetConnectorClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMachineClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetOrnamentClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetRailClient;
 import jp.ngt.rtm.modelpack.modelset.ModelSetSignalClient;
 import jp.ngt.rtm.rail.TileEntityLargeRailCore;
+import jp.ngt.rtm.render.BasicPartsRenderer;
 import jp.ngt.rtm.render.RailPartsRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OpenGlHelper;
@@ -36,8 +38,8 @@ import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.suzumiya.crosstie.CrossTie;
-import net.suzumiya.crosstie.network.MessageFarTeSync;
-import net.suzumiya.crosstie.network.MessageFarTeSync.FarTeDescriptor;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSync;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSync.FarTeDescriptor;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -89,6 +91,9 @@ public final class DhRtmProxyRenderer {
     private static final class SharedModelEntry {
         List<MaterialPart> parts;
         boolean compiled;
+        boolean warmedUp;
+        boolean scriptFailed;
+        boolean scriptFailedWithNull;
     }
 
     private enum ProxyKind {
@@ -543,7 +548,23 @@ public final class DhRtmProxyRenderer {
         return null;
     }
 
-    private SharedModelEntry getOrCompileSharedModel(Object modelSetRef, ModelObject modelObj) {
+    private static ModelConfig extractModelConfig(Object modelSetRef) {
+        if (modelSetRef instanceof ModelSetMachineClient) {
+            return ((ModelSetMachineClient) modelSetRef).getConfig();
+        }
+        if (modelSetRef instanceof ModelSetOrnamentClient) {
+            return ((ModelSetOrnamentClient) modelSetRef).getConfig();
+        }
+        if (modelSetRef instanceof ModelSetSignalClient) {
+            return ((ModelSetSignalClient) modelSetRef).getConfig();
+        }
+        if (modelSetRef instanceof ModelSetConnectorClient) {
+            return ((ModelSetConnectorClient) modelSetRef).getConfig();
+        }
+        return null;
+    }
+
+    private SharedModelEntry getOrCompileSharedModel(Object modelSetRef, ModelObject modelObj, Object sampleEntity) {
         if (modelObj == null || modelObj.model == null) {
             frameSkippedNull++;
             return null;
@@ -552,6 +573,23 @@ public final class DhRtmProxyRenderer {
         if (entry == null) {
             entry = new SharedModelEntry();
             sharedModelCache.put(modelSetRef, entry);
+        }
+
+        boolean isScripted = modelObj.renderer != null && !(modelObj.renderer instanceof BasicPartsRenderer);
+        ModelConfig cfg = isScripted ? extractModelConfig(modelSetRef) : null;
+
+        // null エンティティでフォールバック済みだったが、実 TE が得られた場合は JS 焼き込みへ昇格再コンパイル
+        if (entry.compiled && entry.scriptFailedWithNull && sampleEntity != null && isScripted && cfg != null) {
+            if (entry.parts != null) {
+                for (int i = 0; i < entry.parts.size(); i++) {
+                    GLHelper.deleteGLList(entry.parts.get(i).glList);
+                }
+            }
+            entry.parts = null;
+            entry.compiled = false;
+            entry.scriptFailed = false;
+            entry.scriptFailedWithNull = false;
+            entry.warmedUp = false;
         }
 
         // 既存 DisplayList がすべて有効ならそのまま返す
@@ -582,6 +620,47 @@ public final class DhRtmProxyRenderer {
         if (groups == null || groups.isEmpty()) {
             frameWaitingModel++;
             return null;
+        }
+
+        if (isScripted && cfg != null && !entry.scriptFailed) {
+            if (!entry.warmedUp) {
+                // 1フレーム目: DisplayList 外で Parts 内部の DisplayList をウォームアップ
+                try {
+                    modelObj.render(sampleEntity, cfg, 0, 0.0F);
+                    entry.warmedUp = true;
+                    frameWaitingModel++;
+                    return null;
+                } catch (Throwable t) {
+                    entry.scriptFailed = true;
+                    entry.scriptFailedWithNull = (sampleEntity == null);
+                }
+            } else {
+                // 2フレーム目: JS スクリプト (PartsRenderer) の pass 0 出力を単一 DisplayList へ焼き込む
+                DisplayList dl = GLHelper.generateGLList();
+                boolean compiledOk = false;
+                GLHelper.startCompile(dl);
+                try {
+                    modelObj.render(sampleEntity, cfg, 0, 0.0F);
+                    compiledOk = true;
+                } catch (Throwable t) {
+                    entry.scriptFailed = true;
+                    entry.scriptFailedWithNull = (sampleEntity == null);
+                } finally {
+                    GLHelper.endCompile();
+                }
+                if (compiledOk) {
+                    MaterialPart part = new MaterialPart();
+                    part.texture = null; // modelObj.render 内でバインド済み
+                    part.glList = dl;
+                    List<MaterialPart> newParts = new ArrayList<MaterialPart>(1);
+                    newParts.add(part);
+                    entry.parts = newParts;
+                    entry.compiled = true;
+                    return entry;
+                } else {
+                    GLHelper.deleteGLList(dl);
+                }
+            }
         }
 
         TextureSet[] textures = modelObj.textures;
@@ -792,6 +871,24 @@ public final class DhRtmProxyRenderer {
         GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJ_MATRIX_BUF);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
 
+        // 現在の射影行列からバニラ/Angelica の nearPlane・farPlane を抽出（X-Ray 防止）
+        float m10 = PROJ_MATRIX_BUF.get(10);
+        float m14 = PROJ_MATRIX_BUF.get(14);
+        float vanillaNear = 0.05F;
+        float vanillaFar = (float) Math.max((double) clientChunks * 32.0D, 128.0D);
+        if (m10 < -1.0001F && m14 < 0.0F) {
+            float parsedNear = m14 / (m10 - 1.0F);
+            float parsedFar = m14 / (m10 + 1.0F);
+            if (!Float.isNaN(parsedNear) && !Float.isInfinite(parsedNear)
+                    && !Float.isNaN(parsedFar) && !Float.isInfinite(parsedFar)
+                    && parsedNear > 0.001F && parsedFar > parsedNear + 1.0F) {
+                vanillaNear = parsedNear;
+                vanillaFar = parsedFar;
+            }
+        }
+        double farExtendThreshold = Math.max((double) vanillaFar - 16.0D, (double) clientChunks * 16.0D);
+        double farExtendThresholdSq = farExtendThreshold * farExtendThreshold;
+
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         mc.entityRenderer.enableLightmap(pt);
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
@@ -856,12 +953,16 @@ public final class DhRtmProxyRenderer {
                         } else {
                             proxy.liveReadySinceNs = 0L;
                         }
+                    } else {
+                        proxy.liveReadySinceNs = 0L;
+                    }
+
+                    if (pDistSq < farExtendThresholdSq) {
                         if (loadedPassList == null) {
                             loadedPassList = new ArrayList<TileProxy>();
                         }
                         loadedPassList.add(proxy);
                     } else {
-                        proxy.liveReadySinceNs = 0L;
                         if (farPassList == null) {
                             farPassList = new ArrayList<TileProxy>();
                         }
@@ -870,17 +971,17 @@ public final class DhRtmProxyRenderer {
                 }
             }
 
-            // パス 1: バニラチャンク内（境界オーバーラップ）はバニラ／Angelica の元の射影行列のまま描画
-            // （深度バッファと完全一致し、手前壁での X-Ray や 160m 境界の不具合を完全防止）
+            // パス 1: バニラ射影の farPlane 内は元の射影行列のまま描画
+            // （深度バッファと完全一致し、手前ブロックでの X-Ray を防止）
             if (loadedPassList != null && !loadedPassList.isEmpty()) {
                 for (int i = 0; i < loadedPassList.size(); i++) {
                     renderProxy(loadedPassList.get(i), camX, camY, camZ, pt);
                 }
             }
 
-            // パス 2: バニラチャンク外（DH 遠景 160m〜）は nearPlane=2.0F で深度精度を確保して描画
+            // パス 2: バニラ farPlane 以遠は vanillaNear を維持したまま farPlane のみ拡張して描画
             if (farPassList != null && !farPassList.isEmpty()) {
-                applyProjectionNearFar(2.0F, farPlane);
+                applyProjectionNearFar(vanillaNear, Math.max(farPlane, vanillaFar));
                 for (int i = 0; i < farPassList.size(); i++) {
                     renderProxy(farPassList.get(i), camX, camY, camZ, pt);
                 }
@@ -1011,7 +1112,11 @@ public final class DhRtmProxyRenderer {
             modelObj = ((ModelSetConnectorClient) proxy.modelSetRef).modelObj;
         }
 
-        SharedModelEntry entry = getOrCompileSharedModel(proxy.modelSetRef, modelObj);
+        World world = Minecraft.getMinecraft().theWorld;
+        TileEntity liveTe = (world != null && world.blockExists(proxy.x, proxy.y, proxy.z))
+                ? world.getTileEntity(proxy.x, proxy.y, proxy.z)
+                : null;
+        SharedModelEntry entry = getOrCompileSharedModel(proxy.modelSetRef, modelObj, liveTe);
         if (entry == null) {
             return;
         }

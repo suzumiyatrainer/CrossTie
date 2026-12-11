@@ -51,15 +51,15 @@ public class CrossTie {
 
         // Distant Horizons チャンク変更同期マネージャ登録（DH 導入時のみ動作）
         cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                .register(net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE);
+                .register(net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync.INSTANCE);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                .register(net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE);
+                .register(net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync.INSTANCE);
 
         // Distant Horizons 遠景 RTM TE インデックス・差分送信マネージャ登録
         cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                .register(net.suzumiya.crosstie.server.FarTeIndex.INSTANCE);
+                .register(net.suzumiya.crosstie.server.dh.FarTeIndex.INSTANCE);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                .register(net.suzumiya.crosstie.server.FarTeIndex.INSTANCE);
+                .register(net.suzumiya.crosstie.server.dh.FarTeIndex.INSTANCE);
 
         LOGGER.info("CrossTie preInit completed. Config file: {}",
                 event.getSuggestedConfigurationFile().getAbsolutePath());
@@ -89,7 +89,7 @@ public class CrossTie {
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(new net.suzumiya.crosstie.client.ConnectedTrainSyncHandler());
             net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(net.suzumiya.crosstie.client.DhRtmProxyRenderer.INSTANCE);
+                    .register(net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer.INSTANCE);
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(net.suzumiya.crosstie.network.MessageMcteLightSyncHandler.ClientSyncTicker.INSTANCE);
         }
@@ -98,7 +98,7 @@ public class CrossTie {
     @Mod.EventHandler
     public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
         if (event.getSide() == cpw.mods.fml.relauncher.Side.CLIENT) {
-            net.suzumiya.crosstie.client.DistantHorizonsCompat.registerIgnoredRtmBlocks();
+            net.suzumiya.crosstie.client.dh.DistantHorizonsCompat.registerIgnoredRtmBlocks();
         }
     }
 
@@ -130,8 +130,8 @@ public class CrossTie {
         net.suzumiya.crosstie.world.TrainChunkLoaderManager.INSTANCE.clearAll();
         net.suzumiya.crosstie.server.ServerMemoryManager.INSTANCE.onServerStopping();
         net.suzumiya.crosstie.server.SafeMcteQueue.INSTANCE.clear();
-        net.suzumiya.crosstie.server.DistantHorizonsChunkSync.INSTANCE.clear();
-        net.suzumiya.crosstie.server.FarTeIndex.INSTANCE.clear();
+        net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync.INSTANCE.clear();
+        net.suzumiya.crosstie.server.dh.FarTeIndex.INSTANCE.clear();
         if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
             net.suzumiya.crosstie.server.McteLastUndoManager.clear();
         }

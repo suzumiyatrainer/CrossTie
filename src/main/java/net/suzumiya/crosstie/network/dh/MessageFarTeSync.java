@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.network;
+package net.suzumiya.crosstie.network.dh;
 
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;

@@ -10,6 +10,7 @@ import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.block.tileentity.TileEntityMachineBase;
 import jp.ngt.rtm.modelpack.cfg.MachineConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetMachineClient;
+import jp.ngt.rtm.render.BasicPartsRenderer;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -34,6 +35,9 @@ public final class DistantMachineSimpleRenderer {
         DisplayList glList;
         ResourceLocation texture;
         boolean empty;
+        boolean scripted;
+        boolean warmedUp;
+        boolean scriptFailed;
     }
 
     private static final WeakHashMap<ModelSetMachineClient, SimpleEntry> CACHE = new WeakHashMap<>();
@@ -59,6 +63,11 @@ public final class DistantMachineSimpleRenderer {
             CACHE.put(modelSet, entry);
         }
 
+        MachineConfig cfg = modelSet.getConfig();
+        boolean isScripted = modelSet.modelObj.renderer != null
+                && !(modelSet.modelObj.renderer instanceof BasicPartsRenderer);
+
+        boolean needsWarmupDraw = false;
         if (!entry.empty && !GLHelper.isValid(entry.glList)) {
             if (GLHelper.isCompiling()) {
                 return false;
@@ -69,30 +78,61 @@ public final class DistantMachineSimpleRenderer {
             if (model.getGroupObjects() == null || model.getGroupObjects().isEmpty()) {
                 return false;
             }
-            ResourceLocation tex = null;
-            TextureSet[] textures = modelSet.modelObj.textures;
-            if (textures != null && textures.length > 0 && textures[0] != null && textures[0].material != null) {
-                tex = textures[0].material.texture;
-            }
-            entry.texture = tex;
 
-            DisplayList dl = GLHelper.generateGLList(entry.glList);
-            entry.glList = dl;
-            GLHelper.startCompile(dl);
-            try {
-                // スムージング OFF・JS バイパスでモデル全体を単一 DisplayList へ静的に焼き込む
-                model.renderAll(false);
-            } finally {
-                GLHelper.endCompile();
+            if (isScripted && !entry.scriptFailed) {
+                if (!entry.warmedUp) {
+                    // 1フレーム目: Parts 内部の DisplayList をネスト無しでウォームアップしつつそのまま描画する
+                    needsWarmupDraw = true;
+                } else {
+                    // 2フレーム目: JS スクリプト (PartsRenderer) の pass 0 出力を単一 DisplayList へ焼き込む
+                    DisplayList dl = GLHelper.generateGLList(entry.glList);
+                    entry.glList = dl;
+                    boolean compiledOk = false;
+                    GLHelper.startCompile(dl);
+                    try {
+                        modelSet.modelObj.render(tile, cfg, 0, 0.0F);
+                        compiledOk = true;
+                    } catch (Throwable t) {
+                        entry.scriptFailed = true;
+                    } finally {
+                        GLHelper.endCompile();
+                    }
+                    if (compiledOk) {
+                        entry.scripted = true;
+                        entry.texture = null;
+                        entry.empty = false;
+                    } else {
+                        GLHelper.deleteGLList(dl);
+                        entry.glList = null;
+                    }
+                }
             }
-            entry.empty = false;
+
+            if (!needsWarmupDraw && (!isScripted || entry.scriptFailed) && !GLHelper.isValid(entry.glList)) {
+                ResourceLocation tex = null;
+                TextureSet[] textures = modelSet.modelObj.textures;
+                if (textures != null && textures.length > 0 && textures[0] != null && textures[0].material != null) {
+                    tex = textures[0].material.texture;
+                }
+                entry.texture = tex;
+                entry.scripted = false;
+
+                DisplayList dl = GLHelper.generateGLList(entry.glList);
+                entry.glList = dl;
+                GLHelper.startCompile(dl);
+                try {
+                    // スムージング OFF・JS バイパスでモデル全体を単一 DisplayList へ静的に焼き込む
+                    model.renderAll(false);
+                } finally {
+                    GLHelper.endCompile();
+                }
+                entry.empty = false;
+            }
         }
 
-        if (entry.empty || !GLHelper.isValid(entry.glList)) {
+        if (!needsWarmupDraw && (entry.empty || !GLHelper.isValid(entry.glList))) {
             return true;
         }
-
-        MachineConfig cfg = modelSet.getConfig();
 
         GL11.glPushMatrix();
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -155,11 +195,20 @@ public final class DistantMachineSimpleRenderer {
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         }
 
-        // bindTexture は DisplayList 外側（OptiFine シェーダー MultiTexID 安全）
-        if (entry.texture != null) {
-            NGTUtilClient.bindTexture(entry.texture);
+        if (needsWarmupDraw) {
+            try {
+                modelSet.modelObj.render(tile, cfg, 0, 0.0F);
+                entry.warmedUp = true;
+            } catch (Throwable t) {
+                entry.scriptFailed = true;
+            }
+        } else {
+            // bindTexture は DisplayList 外側（OptiFine シェーダー MultiTexID 安全）
+            if (!entry.scripted && entry.texture != null) {
+                NGTUtilClient.bindTexture(entry.texture);
+            }
+            GLHelper.callList(entry.glList);
         }
-        GLHelper.callList(entry.glList);
 
         if (!wasBlend) {
             GL11.glDisable(GL11.GL_BLEND);

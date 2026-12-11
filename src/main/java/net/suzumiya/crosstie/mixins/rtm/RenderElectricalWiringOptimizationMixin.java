@@ -15,7 +15,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.client.CrossTieBlendStateHelper;
-import net.suzumiya.crosstie.client.DistantHorizonsCompat;
+import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import net.suzumiya.crosstie.client.RtmLightingHelper;
 import net.suzumiya.crosstie.utils.ActionPartsMathPicker;
 import net.suzumiya.crosstie.utils.CrossTieDiagnostics;

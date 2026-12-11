@@ -2,7 +2,7 @@ package net.suzumiya.crosstie.mixins.ngtlib;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import net.suzumiya.crosstie.client.DistantHorizonsCompat;
+import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;

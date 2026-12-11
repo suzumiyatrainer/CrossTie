@@ -4,6 +4,8 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import net.suzumiya.crosstie.Tags;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSync;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSyncHandler;
 
 public class CrossTiePacketHandler {
 

@@ -17,6 +17,7 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import net.suzumiya.crosstie.CrossTie;
 import net.suzumiya.crosstie.network.CrossTiePacketHandler;
 import net.suzumiya.crosstie.network.MessageMcteLightSync;
+import net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;

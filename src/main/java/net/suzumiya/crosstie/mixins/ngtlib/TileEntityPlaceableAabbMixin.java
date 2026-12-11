@@ -4,6 +4,7 @@ import jp.ngt.ngtlib.block.TileEntityCustom;
 import jp.ngt.ngtlib.block.TileEntityPlaceable;
 import net.minecraft.nbt.NBTTagCompound;
 import net.suzumiya.crosstie.accessors.ngtlib.IAabbDirtyHolder;
+import net.suzumiya.crosstie.accessors.rtm.IConnectorWirePosDirty;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,31 +24,43 @@ public abstract class TileEntityPlaceableAabbMixin extends TileEntityCustom impl
     @Inject(method = "readFromNBT", at = @At("TAIL"))
     private void crosstie$onReadFromNBT(NBTTagCompound nbt, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+        crosstie$markConnectorWirePosDirty();
     }
 
     @Inject(method = "setOffset(FFFZ)V", at = @At("TAIL"), remap = false)
     private void crosstie$onSetOffset(float x, float y, float z, boolean sync, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+        crosstie$markConnectorWirePosDirty();
     }
 
     @Inject(method = "setRotationRoll(FZ)V", at = @At("TAIL"), remap = false)
     private void crosstie$onSetRoll(float par1, boolean synch, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+        crosstie$markConnectorWirePosDirty();
     }
 
     @Inject(method = "setRotationPitch(FZ)V", at = @At("TAIL"), remap = false)
     private void crosstie$onSetPitch(float par1, boolean synch, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+        crosstie$markConnectorWirePosDirty();
     }
 
     @Inject(method = "setRotationYaw(FZ)V", at = @At("TAIL"), remap = false)
     private void crosstie$onSetYaw(float par1, boolean synch, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+        crosstie$markConnectorWirePosDirty();
     }
 
     @Inject(method = "setScale(FZ)V", at = @At("TAIL"), remap = false)
     private void crosstie$onSetScale(float par1, boolean synch, CallbackInfo ci) {
         this.crosstie$aabbDirty = true;
+    }
+
+    @Unique
+    private void crosstie$markConnectorWirePosDirty() {
+        if ((Object) this instanceof IConnectorWirePosDirty) {
+            ((IConnectorWirePosDirty) (Object) this).crosstie$markWirePosDirty();
+        }
     }
 
     @Override

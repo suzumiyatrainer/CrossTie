@@ -456,6 +456,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("rtm.PacketDataMapMixin");
             mixins.add("rtm.CommonProxySoundRangeOptimizationMixin");
             mixins.add("rtm.TileEntityInsulatorOptimizationMixin");
+            if (isClient) {
+                mixins.add("rtm.TileEntityConnectorWirePosMixin");
+            }
             // EntityTrainBaseSpeedSyncMixin: 列車パケット同期の無効化要請に伴い除外
             // EntityTrainBasePhysicsMixin / EntityBogiePhysicsMixin:
             // ForkJoinPool ワーカースレッドからの非スレッドセーフな World 操作（衝突・ダメージ・連結・loadChunk）を回避するため廃止

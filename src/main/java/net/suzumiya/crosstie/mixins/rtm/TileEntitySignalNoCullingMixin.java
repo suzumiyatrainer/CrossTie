@@ -5,7 +5,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.suzumiya.crosstie.CrossTieConfig;
-import net.suzumiya.crosstie.client.DistantHorizonsCompat;
+import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;

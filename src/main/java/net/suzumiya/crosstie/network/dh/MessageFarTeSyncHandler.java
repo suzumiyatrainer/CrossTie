@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.network;
+package net.suzumiya.crosstie.network.dh;
 
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
@@ -6,7 +6,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
-import net.suzumiya.crosstie.client.DhRtmProxyRenderer;
+import net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer;
 
 /**
  * {@link MessageFarTeSync} のクライアント側ハンドラ。

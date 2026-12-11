@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.server;
+package net.suzumiya.crosstie.server.dh;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -23,8 +23,8 @@ import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.network.CrossTiePacketHandler;
-import net.suzumiya.crosstie.network.MessageFarTeSync;
-import net.suzumiya.crosstie.network.MessageFarTeSync.FarTeDescriptor;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSync;
+import net.suzumiya.crosstie.network.dh.MessageFarTeSync.FarTeDescriptor;
 
 import java.io.DataInputStream;
 import java.io.File;

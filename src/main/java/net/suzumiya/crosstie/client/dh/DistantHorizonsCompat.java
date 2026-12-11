@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.client;
+package net.suzumiya.crosstie.client.dh;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.relauncher.Side;

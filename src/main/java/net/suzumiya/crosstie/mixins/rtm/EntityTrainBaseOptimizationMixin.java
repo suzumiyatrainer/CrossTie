@@ -3,7 +3,7 @@ package net.suzumiya.crosstie.mixins.rtm;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.suzumiya.crosstie.CrossTieConfig;
-import net.suzumiya.crosstie.client.DistantHorizonsCompat;
+import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;

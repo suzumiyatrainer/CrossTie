@@ -737,11 +737,11 @@ public final class CrossTieConfig {
         private static void removeUnknownKeys() {
                 int totalRemoved = 0;
 
-                for (String catName : config.getCategoryNames()) {
-                        net.minecraftforge.common.config.ConfigCategory cat = config.getCategory(catName);
-                        if (cat.isChild()) {
-                                continue; // 子カテゴリはスキップ
+                for (String catName : new HashSet<>(config.getCategoryNames())) {
+                        if (!config.hasCategory(catName)) {
+                                continue;
                         }
+                        net.minecraftforge.common.config.ConfigCategory cat = config.getCategory(catName);
 
                         Set<String> keysInCat = new HashSet<>(cat.keySet());
                         int removedInCat = 0;
@@ -758,8 +758,9 @@ public final class CrossTieConfig {
                                 LOGGER.info("Removed {} obsolete key(s) from category '{}'", removedInCat, catName);
                         }
 
-                        // 空になったカテゴリも削除
-                        if (cat.keySet().isEmpty()) {
+                        // キーも子カテゴリも空になったカテゴリのみ削除する
+                        // （features / performance / fixes 等の親カテゴリは子カテゴリを持つため削除しない）
+                        if (cat.keySet().isEmpty() && cat.getChildren().isEmpty()) {
                                 config.removeCategory(cat);
                                 LOGGER.info("Removed empty config category '{}'", catName);
                         }

@@ -1,4 +1,4 @@
-package net.suzumiya.crosstie.server;
+package net.suzumiya.crosstie.server.dh;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;

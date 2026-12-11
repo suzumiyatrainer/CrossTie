@@ -1,7 +1,7 @@
 package net.suzumiya.crosstie.mixins.vanilla;
 
 import net.minecraft.world.chunk.Chunk;
-import net.suzumiya.crosstie.server.DistantHorizonsChunkSync;
+import net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
