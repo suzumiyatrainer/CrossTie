@@ -91,8 +91,9 @@ public abstract class RenderMachineCullingMixin {
         if (distSq > simplifyThresholdSq && tileEntity instanceof TileEntityMachineBase) {
             int pass = MinecraftForgeClient.getRenderPass();
             if (pass == 1) {
-                // 遠距離の半透明・発光 2 パス目はスキップ
-                ci.cancel();
+                if (DistantMachineSimpleRenderer.renderSimplifiedPass1((TileEntityMachineBase) tileEntity, x, y, z)) {
+                    ci.cancel();
+                }
                 return;
             }
             if (DistantMachineSimpleRenderer.renderSimplifiedPass0((TileEntityMachineBase) tileEntity, x, y, z)) {

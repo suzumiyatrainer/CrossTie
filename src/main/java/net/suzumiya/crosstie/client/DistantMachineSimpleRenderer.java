@@ -33,6 +33,7 @@ public final class DistantMachineSimpleRenderer {
 
     private static final class SimpleEntry {
         DisplayList glList;
+        DisplayList glListPass1;
         ResourceLocation texture;
         boolean empty;
         boolean scripted;
@@ -101,6 +102,24 @@ public final class DistantMachineSimpleRenderer {
                         entry.scripted = true;
                         entry.texture = null;
                         entry.empty = false;
+                        if (modelSet.modelObj.alphaBlend || modelSet.modelObj.light) {
+                            DisplayList dl1 = GLHelper.generateGLList(entry.glListPass1);
+                            boolean compiledPass1 = false;
+                            GLHelper.startCompile(dl1);
+                            try {
+                                modelSet.modelObj.render(tile, cfg, 1, 0.0F);
+                                compiledPass1 = true;
+                            } catch (Throwable ignored) {
+                            } finally {
+                                GLHelper.endCompile();
+                            }
+                            if (compiledPass1) {
+                                entry.glListPass1 = dl1;
+                            } else {
+                                GLHelper.deleteGLList(dl1);
+                                entry.glListPass1 = null;
+                            }
+                        }
                     } else {
                         GLHelper.deleteGLList(dl);
                         entry.glList = null;
@@ -198,6 +217,9 @@ public final class DistantMachineSimpleRenderer {
         if (needsWarmupDraw) {
             try {
                 modelSet.modelObj.render(tile, cfg, 0, 0.0F);
+                if (modelSet.modelObj.alphaBlend || modelSet.modelObj.light) {
+                    modelSet.modelObj.render(tile, cfg, 1, 0.0F);
+                }
                 entry.warmedUp = true;
             } catch (Throwable t) {
                 entry.scriptFailed = true;
@@ -213,6 +235,90 @@ public final class DistantMachineSimpleRenderer {
         if (!wasBlend) {
             GL11.glDisable(GL11.GL_BLEND);
         }
+
+        if (!cfg.doCulling) {
+            GL11.glEnable(GL11.GL_CULL_FACE);
+        }
+        GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+        GL11.glPopMatrix();
+        return true;
+    }
+
+    /**
+     * 遠距離簡略描画の pass 1（半透明ガラス・発光）。
+     * pass 1 用 DisplayList が焼き込み済みの場合のみ 1 callList で超軽量描画する。
+     */
+    public static boolean renderSimplifiedPass1(
+            TileEntityMachineBase tile,
+            double x, double y, double z) {
+        Object rawSet = tile.getModelSet();
+        if (!(rawSet instanceof ModelSetMachineClient)) {
+            return false;
+        }
+        ModelSetMachineClient modelSet = (ModelSetMachineClient) rawSet;
+        if (modelSet.isDummy() || modelSet.modelObj == null) {
+            return true;
+        }
+        SimpleEntry entry = CACHE.get(modelSet);
+        if (entry == null || !GLHelper.isValid(entry.glListPass1)) {
+            return true; // 半透明パーツを持たないモデルはスキップ
+        }
+
+        MachineConfig cfg = modelSet.getConfig();
+        GL11.glPushMatrix();
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        GL11.glTranslatef((float) x + 0.5F, (float) y + 0.5F, (float) z + 0.5F);
+        if (cfg.rotateByMetadata) {
+            switch (tile.getBlockMetadata()) {
+                case 0:
+                    GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                case 2:
+                    GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+                    break;
+                case 3:
+                    GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
+                    break;
+                case 4:
+                    GL11.glRotatef(90.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                case 5:
+                    GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                default:
+                    break;
+            }
+        }
+        GL11.glTranslatef(0.0F, -0.5F, 0.0F);
+        GL11.glTranslatef(tile.getOffsetX(), tile.getOffsetY(), tile.getOffsetZ());
+        float scale = tile.getScale();
+        if (scale != 1.0F) {
+            GL11.glScalef(scale, scale, scale);
+        }
+        float roll = tile.getRotationRoll();
+        if (roll != 0.0F) {
+            GL11.glRotatef(roll, 0.0F, 0.0F, 1.0F);
+        }
+        float pitch = tile.getRotationPitch();
+        if (pitch != 0.0F) {
+            GL11.glRotatef(pitch, 1.0F, 0.0F, 0.0F);
+        }
+        float yaw = tile.getRotationYaw();
+        if (cfg.rotateByMetadata && tile.getBlockMetadata() == 0) {
+            yaw = -yaw;
+        }
+        if (yaw != 0.0F) {
+            GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
+        }
+        if (!cfg.doCulling) {
+            GL11.glDisable(GL11.GL_CULL_FACE);
+        }
+
+        boolean enabledBlend = CrossTieBlendStateHelper.enterPass1Blend();
+        GL11.glDepthMask(false);
+        GLHelper.callList(entry.glListPass1);
+        GL11.glDepthMask(true);
+        CrossTieBlendStateHelper.exitPass1Blend(enabledBlend);
 
         if (!cfg.doCulling) {
             GL11.glEnable(GL11.GL_CULL_FACE);

@@ -43,7 +43,12 @@ import net.suzumiya.crosstie.network.dh.MessageFarTeSync.FarTeDescriptor;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.FloatBuffer;
 
 import java.util.ArrayList;
@@ -82,6 +87,23 @@ public final class DhRtmProxyRenderer {
 
     /** 現在の GL_PROJECTION_MATRIX を読み取り遠クリップ面のみ書き換えるための再利用バッファ（Angelica ズーム完全互換） */
     private static final FloatBuffer PROJ_MATRIX_BUF = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer DH_PROJ_BUF = BufferUtils.createFloatBuffer(16);
+    private static final FloatBuffer DH_MV_BUF = BufferUtils.createFloatBuffer(16);
+    private static final float[] DH_MAT_TEMP = new float[16];
+
+    /** DH パス（GlDhMetaRenderer.copyToMcTexture HEAD）での最終描画時刻 */
+    private volatile long lastDhPassRenderNs = 0L;
+
+    // DH DhApiRenderParam リフレクションキャッシュ
+    private static boolean dhParamReflectInit = false;
+    private static boolean dhParamReflectOk = false;
+    private static Field fDhPartialTicks;
+    private static Field fDhProjectionMatrix;
+    private static Field fDhModelViewMatrix;
+    private static Field fDhRenderDefinition;
+    private static Method mPutValuesInArray;
+    private static Method mGetDepthDirection;
+    private static Field fFarDepth;
 
     private static final class MaterialPart {
         DisplayList glList;
@@ -90,6 +112,7 @@ public final class DhRtmProxyRenderer {
 
     private static final class SharedModelEntry {
         List<MaterialPart> parts;
+        List<MaterialPart> transparentParts;
         boolean compiled;
         boolean warmedUp;
         boolean scriptFailed;
@@ -585,7 +608,13 @@ public final class DhRtmProxyRenderer {
                     GLHelper.deleteGLList(entry.parts.get(i).glList);
                 }
             }
+            if (entry.transparentParts != null) {
+                for (int i = 0; i < entry.transparentParts.size(); i++) {
+                    GLHelper.deleteGLList(entry.transparentParts.get(i).glList);
+                }
+            }
             entry.parts = null;
+            entry.transparentParts = null;
             entry.compiled = false;
             entry.scriptFailed = false;
             entry.scriptFailedWithNull = false;
@@ -593,12 +622,23 @@ public final class DhRtmProxyRenderer {
         }
 
         // 既存 DisplayList がすべて有効ならそのまま返す
-        if (entry.compiled && entry.parts != null && !entry.parts.isEmpty()) {
+        if (entry.compiled && ((entry.parts != null && !entry.parts.isEmpty())
+                || (entry.transparentParts != null && !entry.transparentParts.isEmpty()))) {
             boolean allValid = true;
-            for (int i = 0; i < entry.parts.size(); i++) {
-                if (!GLHelper.isValid(entry.parts.get(i).glList)) {
-                    allValid = false;
-                    break;
+            if (entry.parts != null) {
+                for (int i = 0; i < entry.parts.size(); i++) {
+                    if (!GLHelper.isValid(entry.parts.get(i).glList)) {
+                        allValid = false;
+                        break;
+                    }
+                }
+            }
+            if (allValid && entry.transparentParts != null) {
+                for (int i = 0; i < entry.transparentParts.size(); i++) {
+                    if (!GLHelper.isValid(entry.transparentParts.get(i).glList)) {
+                        allValid = false;
+                        break;
+                    }
                 }
             }
             if (allValid) {
@@ -627,6 +667,9 @@ public final class DhRtmProxyRenderer {
                 // 1フレーム目: DisplayList 外で Parts 内部の DisplayList をウォームアップ
                 try {
                     modelObj.render(sampleEntity, cfg, 0, 0.0F);
+                    if (modelObj.alphaBlend || modelObj.light) {
+                        modelObj.render(sampleEntity, cfg, 1, 0.0F);
+                    }
                     entry.warmedUp = true;
                     frameWaitingModel++;
                     return null;
@@ -635,10 +678,10 @@ public final class DhRtmProxyRenderer {
                     entry.scriptFailedWithNull = (sampleEntity == null);
                 }
             } else {
-                // 2フレーム目: JS スクリプト (PartsRenderer) の pass 0 出力を単一 DisplayList へ焼き込む
-                DisplayList dl = GLHelper.generateGLList();
+                // 2フレーム目: JS スクリプト (PartsRenderer) の pass 0 / pass 1 出力を DisplayList へ焼き込む
+                DisplayList dl0 = GLHelper.generateGLList();
                 boolean compiledOk = false;
-                GLHelper.startCompile(dl);
+                GLHelper.startCompile(dl0);
                 try {
                     modelObj.render(sampleEntity, cfg, 0, 0.0F);
                     compiledOk = true;
@@ -649,16 +692,41 @@ public final class DhRtmProxyRenderer {
                     GLHelper.endCompile();
                 }
                 if (compiledOk) {
-                    MaterialPart part = new MaterialPart();
-                    part.texture = null; // modelObj.render 内でバインド済み
-                    part.glList = dl;
+                    MaterialPart part0 = new MaterialPart();
+                    part0.texture = null; // modelObj.render 内でバインド済み
+                    part0.glList = dl0;
                     List<MaterialPart> newParts = new ArrayList<MaterialPart>(1);
-                    newParts.add(part);
+                    newParts.add(part0);
+
+                    List<MaterialPart> newTransParts = null;
+                    if (modelObj.alphaBlend || modelObj.light) {
+                        DisplayList dl1 = GLHelper.generateGLList();
+                        boolean transOk = false;
+                        GLHelper.startCompile(dl1);
+                        try {
+                            modelObj.render(sampleEntity, cfg, 1, 0.0F);
+                            transOk = true;
+                        } catch (Throwable ignored) {
+                        } finally {
+                            GLHelper.endCompile();
+                        }
+                        if (transOk) {
+                            MaterialPart part1 = new MaterialPart();
+                            part1.texture = null;
+                            part1.glList = dl1;
+                            newTransParts = new ArrayList<MaterialPart>(1);
+                            newTransParts.add(part1);
+                        } else {
+                            GLHelper.deleteGLList(dl1);
+                        }
+                    }
+
                     entry.parts = newParts;
+                    entry.transparentParts = newTransParts;
                     entry.compiled = true;
                     return entry;
                 } else {
-                    GLHelper.deleteGLList(dl);
+                    GLHelper.deleteGLList(dl0);
                 }
             }
         }
@@ -674,8 +742,10 @@ public final class DhRtmProxyRenderer {
         }
 
         List<MaterialPart> newParts = new ArrayList<MaterialPart>();
+        List<MaterialPart> newTransParts = null;
         if (validTextures.size() <= 1) {
             MaterialPart part = new MaterialPart();
+            boolean isTrans = (validTextures.size() == 1 && validTextures.get(0).doAlphaBlend);
             part.texture = (validTextures.size() == 1) ? validTextures.get(0).material.texture : null;
             DisplayList dl = GLHelper.generateGLList();
             GLHelper.startCompile(dl);
@@ -685,7 +755,12 @@ public final class DhRtmProxyRenderer {
                 GLHelper.endCompile();
             }
             part.glList = dl;
-            newParts.add(part);
+            if (isTrans) {
+                newTransParts = new ArrayList<MaterialPart>(1);
+                newTransParts.add(part);
+            } else {
+                newParts.add(part);
+            }
         } else {
             for (int i = 0; i < validTextures.size(); i++) {
                 TextureSet ts = validTextures.get(i);
@@ -699,12 +774,20 @@ public final class DhRtmProxyRenderer {
                     GLHelper.endCompile();
                 }
                 part.glList = dl;
-                newParts.add(part);
+                if (ts.doAlphaBlend) {
+                    if (newTransParts == null) {
+                        newTransParts = new ArrayList<MaterialPart>();
+                    }
+                    newTransParts.add(part);
+                } else {
+                    newParts.add(part);
+                }
             }
         }
 
         entry.parts = newParts;
-        entry.compiled = !newParts.isEmpty();
+        entry.transparentParts = newTransParts;
+        entry.compiled = !newParts.isEmpty() || (newTransParts != null && !newTransParts.isEmpty());
         return entry.compiled ? entry : null;
     }
 
@@ -819,6 +902,250 @@ public final class DhRtmProxyRenderer {
         return false;
     }
 
+    private static void ensureDhParamReflect(Object dhRenderParamObj) {
+        if (dhParamReflectInit || dhRenderParamObj == null) {
+            return;
+        }
+        dhParamReflectInit = true;
+        try {
+            Class<?> paramCls = dhRenderParamObj.getClass();
+            fDhPartialTicks = paramCls.getField("partialTicks");
+            fDhProjectionMatrix = paramCls.getField("dhProjectionMatrix");
+            fDhModelViewMatrix = paramCls.getField("dhModelViewMatrix");
+            fDhRenderDefinition = paramCls.getField("renderDefinition");
+            Class<?> matCls = fDhProjectionMatrix.getType();
+            mPutValuesInArray = matCls.getMethod("putValuesInArray", float[].class);
+            Class<?> defCls = fDhRenderDefinition.getType();
+            mGetDepthDirection = defCls.getMethod("getDepthDirection");
+            Class<?> dirCls = mGetDepthDirection.getReturnType();
+            fFarDepth = dirCls.getField("farDepth");
+            dhParamReflectOk = true;
+        } catch (Throwable t) {
+            dhParamReflectOk = false;
+            CrossTie.LOGGER.warn("[CrossTie-DH-Proxy] Failed to bind DhApiRenderParam reflection: {}", t.toString());
+        }
+    }
+
+    private static boolean loadRowMajorMatrixToGlBuf(Object dhMat, FloatBuffer dest) {
+        if (dhMat == null || mPutValuesInArray == null) {
+            return false;
+        }
+        try {
+            mPutValuesInArray.invoke(dhMat, DH_MAT_TEMP);
+            // DhApiMat4f は行優先 (m00, m01, m02, m03, m10, ...) のため、OpenGL 列優先へ転置する
+            dest.clear();
+            for (int col = 0; col < 4; col++) {
+                dest.put(DH_MAT_TEMP[col]);
+                dest.put(DH_MAT_TEMP[4 + col]);
+                dest.put(DH_MAT_TEMP[8 + col]);
+                dest.put(DH_MAT_TEMP[12 + col]);
+            }
+            dest.flip();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Distant Horizons 3.4.x の {@code GlDhMetaRenderer#copyToMcTexture} 直前に呼ばれる描画フック。
+     * DH 自身のフレームバッファ（カラー＋深度）と DH 射影行列・モデルビュー行列上で遠景プロキシを描画することで、
+     * 手前の DH LOD 地形（ブロック）と正しく深度テストを行い、X-Ray と Z ファイティングを根本解消する。
+     */
+    public void renderInDhPass(Object dhRenderParamObj, int dhFramebufferId) {
+        int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
+        if (rangeChunks <= 0 || dhRenderParamObj == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        World world = mc.theWorld;
+        EntityLivingBase view = mc.renderViewEntity;
+        if (world == null || view == null) {
+            return;
+        }
+        checkDimension(world);
+        flushPendingAndMissingLoadedChunks(world, view);
+        if (chunkCache.isEmpty()) {
+            return;
+        }
+
+        ensureDhParamReflect(dhRenderParamObj);
+        if (!dhParamReflectOk) {
+            return;
+        }
+
+        float pt;
+        boolean isReverseZ = false;
+        try {
+            pt = fDhPartialTicks.getFloat(dhRenderParamObj);
+            Object dhProj = fDhProjectionMatrix.get(dhRenderParamObj);
+            Object dhMv = fDhModelViewMatrix.get(dhRenderParamObj);
+            if (!loadRowMajorMatrixToGlBuf(dhProj, DH_PROJ_BUF)
+                    || !loadRowMajorMatrixToGlBuf(dhMv, DH_MV_BUF)) {
+                return;
+            }
+            Object renderDef = fDhRenderDefinition.get(dhRenderParamObj);
+            if (renderDef != null && mGetDepthDirection != null && fFarDepth != null) {
+                Object dir = mGetDepthDirection.invoke(renderDef);
+                if (dir != null) {
+                    isReverseZ = fFarDepth.getFloat(dir) < 0.5F;
+                }
+            }
+        } catch (Throwable t) {
+            return;
+        }
+
+        long nowNs = System.nanoTime();
+        lastDhPassRenderNs = nowNs;
+
+        double proxyDist = (double) rangeChunks * 16.0D;
+        double proxyDistSq = proxyDist * proxyDist;
+        int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
+        double moveDx = view.posX - view.lastTickPosX;
+        double moveDz = view.posZ - view.lastTickPosZ;
+        double speedBlocksPerTick = Math.sqrt(moveDx * moveDx + moveDz * moveDz);
+        double speedLeadBlocks = Math.min(speedBlocksPerTick * 24.0D, 48.0D);
+
+        int vanillaInnerChunks = Math.max(clientChunks - 2, 1);
+        double vanillaInnerDist = Math.max((double) vanillaInnerChunks * 16.0D - speedLeadBlocks, 48.0D);
+        double vanillaInnerDistSq = vanillaInnerDist * vanillaInnerDist;
+        int farPassStartChunks = Math.max(clientChunks - 1, 2);
+        double farPassStartDist = (double) farPassStartChunks * 16.0D;
+        double farPassStartDistSq = farPassStartDist * farPassStartDist;
+
+        double camX = view.lastTickPosX + (view.posX - view.lastTickPosX) * pt;
+        double camY = view.lastTickPosY + (view.posY - view.lastTickPosY) * pt;
+        double camZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * pt;
+
+        List<TileProxy> dhDrawList = null;
+        for (Map.Entry<Long, List<TileProxy>> mapEntry : chunkCache.entrySet()) {
+            long key = mapEntry.getKey();
+            int cx = (int) (key >> 32);
+            int cz = (int) key;
+
+            double chunkCenterX = (cx << 4) + 8.0D - camX;
+            double chunkCenterZ = (cz << 4) + 8.0D - camZ;
+            double chunkDistSq = chunkCenterX * chunkCenterX + chunkCenterZ * chunkCenterZ;
+            if (chunkDistSq > proxyDistSq) {
+                continue;
+            }
+
+            boolean chunkLoaded = false;
+            if (world.getChunkProvider().chunkExists(cx, cz)) {
+                Chunk loaded = world.getChunkFromChunkCoords(cx, cz);
+                chunkLoaded = (loaded != null && !loaded.isEmpty());
+            }
+
+            List<TileProxy> list = mapEntry.getValue();
+            for (int i = 0; i < list.size(); i++) {
+                TileProxy proxy = list.get(i);
+                double px = proxy.x + 0.5D - camX;
+                double pz = proxy.z + 0.5D - camZ;
+                double pDistSq = px * px + pz * pz;
+
+                if (chunkLoaded && pDistSq <= farPassStartDistSq) {
+                    if (pDistSq <= vanillaInnerDistSq && isLiveTileReady(world, proxy)) {
+                        if (proxy.liveReadySinceNs == 0L) {
+                            proxy.liveReadySinceNs = nowNs;
+                        }
+                        if (nowNs - proxy.liveReadySinceNs >= HANDOFF_OVERLAP_NANOS) {
+                            continue;
+                        }
+                    } else {
+                        proxy.liveReadySinceNs = 0L;
+                    }
+                } else {
+                    proxy.liveReadySinceNs = 0L;
+                }
+
+                // クライアント描画距離境界以遠を DH FBO 上で描画（DH 地形と直接深度テスト）
+                if (!chunkLoaded || pDistSq >= farPassStartDistSq) {
+                    if (dhDrawList == null) {
+                        dhDrawList = new ArrayList<TileProxy>();
+                    }
+                    dhDrawList.add(proxy);
+                }
+            }
+        }
+
+        if (dhDrawList == null || dhDrawList.isEmpty()) {
+            return;
+        }
+
+        int prevFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+
+        if (dhFramebufferId > 0 && prevFbo != dhFramebufferId) {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, dhFramebufferId);
+        }
+        if (prevProgram != 0) {
+            GL20.glUseProgram(0);
+        }
+        if (prevVao != 0) {
+            GL30.glBindVertexArray(0);
+        }
+
+        GL11.glMatrixMode(GL11.GL_PROJECTION);
+        GL11.glPushMatrix();
+        GL11.glLoadMatrix(DH_PROJ_BUF);
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        GL11.glLoadMatrix(DH_MV_BUF);
+
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT
+                | GL11.GL_TEXTURE_BIT | GL11.GL_LIGHTING_BIT);
+        mc.entityRenderer.enableLightmap(pt);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GL11.glDisable(GL11.GL_FOG);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(isReverseZ ? GL11.GL_GEQUAL : GL11.GL_LEQUAL);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderHelper.enableStandardItemLighting();
+
+        try {
+            // Pass 0: 不透明（深度書き込み ON、BLEND OFF で alpha=1.0 を DH FBO へ確実に書き込む）
+            for (int i = 0; i < dhDrawList.size(); i++) {
+                renderProxy(dhDrawList.get(i), camX, camY, camZ, pt, 0);
+            }
+
+            // Pass 1: 半透明・発光（深度書き込み OFF、glBlendFuncSeparate で空背景上でも alpha を保持）
+            GL11.glDepthMask(false);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                    GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            for (int i = 0; i < dhDrawList.size(); i++) {
+                renderProxy(dhDrawList.get(i), camX, camY, camZ, pt, 1);
+            }
+        } finally {
+            GL11.glDepthMask(true);
+            RenderHelper.disableStandardItemLighting();
+            mc.entityRenderer.disableLightmap(pt);
+            GL11.glPopAttrib();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            if (prevVao != 0) {
+                GL30.glBindVertexArray(prevVao);
+            }
+            if (prevProgram != 0) {
+                GL20.glUseProgram(prevProgram);
+            }
+            if (dhFramebufferId > 0 && prevFbo != dhFramebufferId) {
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+            }
+        }
+    }
+
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
         int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
@@ -876,7 +1203,7 @@ public final class DhRtmProxyRenderer {
         float m14 = PROJ_MATRIX_BUF.get(14);
         float vanillaNear = 0.05F;
         float vanillaFar = (float) Math.max((double) clientChunks * 32.0D, 128.0D);
-        if (m10 < -1.0001F && m14 < 0.0F) {
+        if (m10 < -1.000001F && m14 < 0.0F) {
             float parsedNear = m14 / (m10 - 1.0F);
             float parsedFar = m14 / (m10 + 1.0F);
             if (!Float.isNaN(parsedNear) && !Float.isInfinite(parsedNear)
@@ -888,6 +1215,7 @@ public final class DhRtmProxyRenderer {
         }
         double farExtendThreshold = Math.max((double) vanillaFar - 16.0D, (double) clientChunks * 16.0D);
         double farExtendThresholdSq = farExtendThreshold * farExtendThreshold;
+        boolean dhPassActive = (nowNs - lastDhPassRenderNs) < 500_000_000L;
 
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         mc.entityRenderer.enableLightmap(pt);
@@ -957,6 +1285,11 @@ public final class DhRtmProxyRenderer {
                         proxy.liveReadySinceNs = 0L;
                     }
 
+                    // DH パスで描画済みの遠景領域は二重描画を避ける
+                    if (dhPassActive && (!chunkLoaded || pDistSq >= farPassStartDistSq)) {
+                        continue;
+                    }
+
                     if (pDistSq < farExtendThresholdSq) {
                         if (loadedPassList == null) {
                             loadedPassList = new ArrayList<TileProxy>();
@@ -974,17 +1307,35 @@ public final class DhRtmProxyRenderer {
             // パス 1: バニラ射影の farPlane 内は元の射影行列のまま描画
             // （深度バッファと完全一致し、手前ブロックでの X-Ray を防止）
             if (loadedPassList != null && !loadedPassList.isEmpty()) {
+                GL11.glDisable(GL11.GL_BLEND);
+                GL11.glDepthMask(true);
                 for (int i = 0; i < loadedPassList.size(); i++) {
-                    renderProxy(loadedPassList.get(i), camX, camY, camZ, pt);
+                    renderProxy(loadedPassList.get(i), camX, camY, camZ, pt, 0);
                 }
+                GL11.glDepthMask(false);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                for (int i = 0; i < loadedPassList.size(); i++) {
+                    renderProxy(loadedPassList.get(i), camX, camY, camZ, pt, 1);
+                }
+                GL11.glDepthMask(true);
             }
 
-            // パス 2: バニラ farPlane 以遠は vanillaNear を維持したまま farPlane のみ拡張して描画
-            if (farPassList != null && !farPassList.isEmpty()) {
+            // パス 2: DH パス未稼働時のフォールバックのみ farPlane 拡張描画
+            if (!dhPassActive && farPassList != null && !farPassList.isEmpty()) {
                 applyProjectionNearFar(vanillaNear, Math.max(farPlane, vanillaFar));
+                GL11.glDisable(GL11.GL_BLEND);
+                GL11.glDepthMask(true);
                 for (int i = 0; i < farPassList.size(); i++) {
-                    renderProxy(farPassList.get(i), camX, camY, camZ, pt);
+                    renderProxy(farPassList.get(i), camX, camY, camZ, pt, 0);
                 }
+                GL11.glDepthMask(false);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                for (int i = 0; i < farPassList.size(); i++) {
+                    renderProxy(farPassList.get(i), camX, camY, camZ, pt, 1);
+                }
+                GL11.glDepthMask(true);
             }
 
             if (net.suzumiya.crosstie.CrossTieConfig.farProxyDebugLogging && nowNs - lastDebugLogNs >= 5_000_000_000L) {
@@ -1084,13 +1435,13 @@ public final class DhRtmProxyRenderer {
         }
     }
 
-    private void renderProxy(TileProxy proxy, double camX, double camY, double camZ, float partialTicks) {
+    private void renderProxy(TileProxy proxy, double camX, double camY, double camZ, float partialTicks, int pass) {
         double rx = proxy.x - camX;
         double ry = proxy.y - camY;
         double rz = proxy.z - camZ;
 
         if (proxy.kind == ProxyKind.RAIL) {
-            if (net.suzumiya.crosstie.CrossTieConfig.farProxyRenderRails) {
+            if (pass == 0 && net.suzumiya.crosstie.CrossTieConfig.farProxyRenderRails) {
                 renderRailProxy(proxy, rx, ry, rz, partialTicks);
             }
             return;
@@ -1120,7 +1471,14 @@ public final class DhRtmProxyRenderer {
         if (entry == null) {
             return;
         }
-        frameDrawnModels++;
+
+        List<MaterialPart> targetParts = (pass == 0) ? entry.parts : entry.transparentParts;
+        if (targetParts == null || targetParts.isEmpty()) {
+            return;
+        }
+        if (pass == 0) {
+            frameDrawnModels++;
+        }
 
         GL11.glPushMatrix();
         GL11.glTranslatef((float) rx + 0.5F, (float) ry + 0.5F, (float) rz + 0.5F);
@@ -1171,8 +1529,8 @@ public final class DhRtmProxyRenderer {
             GL11.glDisable(GL11.GL_CULL_FACE);
         }
 
-        for (int i = 0; i < entry.parts.size(); i++) {
-            MaterialPart part = entry.parts.get(i);
+        for (int i = 0; i < targetParts.size(); i++) {
+            MaterialPart part = targetParts.get(i);
             if (part.texture != null) {
                 NGTUtilClient.bindTexture(part.texture);
             }

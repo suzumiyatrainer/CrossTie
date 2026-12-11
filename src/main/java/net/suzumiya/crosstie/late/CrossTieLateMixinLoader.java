@@ -38,6 +38,10 @@ public class CrossTieLateMixinLoader
             mixins.add("recipeplus.BlockExStairsGlassMixin");
             mixins.add("recipeplus.BlockExStairsGrassMixin");
         }
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                && loadedMods.contains("distanthorizons")) {
+            mixins.add("dh.GlDhMetaRendererProxyHookMixin");
+        }
         return mixins;
     }
 }

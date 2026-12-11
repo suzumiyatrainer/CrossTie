@@ -17,6 +17,8 @@
     "recipeplus.BlockExStairsGlassMixin",
     "recipeplus.BlockExStairsGrassMixin"
   ],
-  "client": [],
+  "client": [
+    "dh.GlDhMetaRendererProxyHookMixin"
+  ],
   "server": []
 }

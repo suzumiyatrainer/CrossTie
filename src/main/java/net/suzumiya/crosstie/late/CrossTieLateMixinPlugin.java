@@ -29,6 +29,10 @@ public class CrossTieLateMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.recipeplus.")) {
             return cpw.mods.fml.common.Loader.isModLoaded("RecipePlusMod");
         }
+        if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.dh.")) {
+            return cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
+                    && cpw.mods.fml.common.Loader.isModLoaded("distanthorizons");
+        }
         return true;
     }
 
