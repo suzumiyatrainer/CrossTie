@@ -19,6 +19,11 @@ public class MessageFarTeSync implements IMessage {
     public static final byte KIND_SIGNAL = 2;
     public static final byte KIND_CONNECTOR = 3;
     public static final byte KIND_RAIL = 4;
+    public static final byte KIND_SIGNBOARD = 5;
+    public static final byte KIND_RAILROAD_SIGN = 6;
+    public static final byte KIND_FLAG = 7;
+    public static final byte KIND_CONVERTER = 8;
+    public static final byte KIND_PAINT = 9;
 
     public static final class FarTeDescriptor {
         public final byte kind;

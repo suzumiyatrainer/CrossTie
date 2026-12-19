@@ -251,8 +251,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasMcte = isModPresent("MCTE");
             if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")
                     || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")
-                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")
-                    || mixinClassName.endsWith(".MCTEKeyHandlerClientUndoMixin")) {
+                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")) {
                 shouldApply = isClient && hasMcte;
                 debugReason = "isClient=" + isClient + ", MCTE=" + hasMcte;
             } else {
@@ -348,6 +347,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 boolean hasNgtLib = isModPresent("NGTLib");
                 shouldApply = isClient && hasNgtLib;
                 debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib;
+            } else if (mixinClassName.endsWith(".WorldDhReadSetMixin")) {
+                boolean hasDh = isModPresent("DistantHorizons");
+                shouldApply = isClient && hasDh;
+                debugReason = "isClient=" + isClient + ", DistantHorizons=" + hasDh;
             } else {
                 boolean hasGtnhLib = isModPresent("GTNHLib");
                 shouldApply = isClient && hasGtnhLib;
@@ -532,7 +535,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("mcte.PacketMCTEKeySafeThreadMixin");
             mixins.add("mcte.PacketGeneratorSafeThreadMixin");
             mixins.add("mcte.ItemPainterSafeQueueMixin");
-            mixins.add("mcte.MCTEKeyHandlerServerUndoMixin");
         }
 
         // Client-side mixins
@@ -706,13 +708,15 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("ngtlib.NGTClientProxyDistanceMixin");
                 mixins.add("minecraft.TileEntityRendererDispatcherDistanceMixin");
             }
+            if (isModPresent("DistantHorizons")) {
+                mixins.add("minecraft.WorldDhReadSetMixin");
+            }
 
             // MCTE client
             if (isModPresent("MCTE")) {
                 mixins.add("mcte.TileEntityMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderEditorGlStateFixMixin");
-                mixins.add("mcte.MCTEKeyHandlerClientUndoMixin");
             }
         }
 

@@ -1,6 +1,7 @@
 package net.suzumiya.crosstie.server;
 
 import jp.ngt.mcte.editor.Editor;
+import jp.ngt.mcte.editor.EditorManager;
 import jp.ngt.mcte.editor.WorldSnapshot;
 import jp.ngt.ngtlib.block.BlockSet;
 import jp.ngt.ngtlib.io.NGTLog;
@@ -137,6 +138,27 @@ public final class McteLastUndoManager {
         }
         NGTLog.sendChatMessage(player, "§a[CrossTie-MCTE] 直前の操作をUndoしました");
         return true;
+    }
+
+    /**
+     * {@code /crosstie undo} コマンドから呼ばれる直前操作の Undo 実行。
+     * アクティブな Editor があれば {@link Editor#undo()}、無ければ保存済み直前スナップショットを復元する。
+     */
+    public static boolean undoCommand(EntityPlayer player) {
+        if (player == null || player.worldObj == null || player.worldObj.isRemote) {
+            return false;
+        }
+        Editor editor = EditorManager.INSTANCE.getEditor(player);
+        if (editor != null) {
+            String playerName = player.getCommandSenderName();
+            boolean hasSaved = (playerName != null && LAST_UNDO_MAP.containsKey(playerName));
+            if (!hasSaved) {
+                return false;
+            }
+            editor.undo();
+            return true;
+        }
+        return undoLastForPlayer(player);
     }
 
     public static void clear() {

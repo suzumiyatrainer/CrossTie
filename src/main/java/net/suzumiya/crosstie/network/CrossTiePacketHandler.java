@@ -4,8 +4,10 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import net.suzumiya.crosstie.Tags;
+import net.suzumiya.crosstie.network.dh.MessageFarTeStateDelta;
 import net.suzumiya.crosstie.network.dh.MessageFarTeSync;
 import net.suzumiya.crosstie.network.dh.MessageFarTeSyncHandler;
+import net.suzumiya.crosstie.network.dh.MessageRegisterReadSet;
 
 public class CrossTiePacketHandler {
 
@@ -21,5 +23,7 @@ public class CrossTiePacketHandler {
         INSTANCE.registerMessage(MessageStopSoundHandler.class, MessageStopSound.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageMcteLightSyncHandler.class, MessageMcteLightSync.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageFarTeSyncHandler.class, MessageFarTeSync.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageFarTeStateDelta.Handler.class, MessageFarTeStateDelta.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageRegisterReadSet.Handler.class, MessageRegisterReadSet.class, packetId++, Side.SERVER);
     }
 }

@@ -90,6 +90,8 @@ public class CrossTie {
                     .register(new net.suzumiya.crosstie.client.ConnectedTrainSyncHandler());
             net.minecraftforge.common.MinecraftForge.EVENT_BUS
                     .register(net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer.INSTANCE);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                    .register(net.suzumiya.crosstie.client.dh.DhDebugOverlayRenderer.INSTANCE);
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(net.suzumiya.crosstie.network.MessageMcteLightSyncHandler.ClientSyncTicker.INSTANCE);
         }

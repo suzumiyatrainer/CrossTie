@@ -18,7 +18,9 @@
     "recipeplus.BlockExStairsGrassMixin"
   ],
   "client": [
-    "dh.GlDhMetaRendererProxyHookMixin"
+    "dh.GlDhMetaRendererProxyHookMixin",
+    "dh.DhBlockStateWrapperIgnoredMetaFixMixin",
+    "dh.DhNonFullBlockModelBakeMixin"
   ],
   "server": []
 }

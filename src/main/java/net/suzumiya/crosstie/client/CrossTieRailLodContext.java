@@ -33,6 +33,8 @@ public final class CrossTieRailLodContext {
 
     private static boolean farLodActive = false;
     private static boolean dynamicCaptureActive = false;
+    private static boolean dhRailProxyActive = false;
+    private static int dhRailDefaultBrightness = 0x00F00000;
 
     private CrossTieRailLodContext() {
     }
@@ -51,5 +53,21 @@ public final class CrossTieRailLodContext {
 
     public static void setDynamicCaptureActive(boolean active) {
         dynamicCaptureActive = active;
+    }
+
+    public static boolean isDhRailProxyActive() {
+        return dhRailProxyActive;
+    }
+
+    public static void setDhRailProxyActive(boolean active) {
+        dhRailProxyActive = active;
+    }
+
+    public static int getDhRailDefaultBrightness() {
+        return dhRailDefaultBrightness;
+    }
+
+    public static void setDhRailDefaultBrightness(int brightness) {
+        dhRailDefaultBrightness = brightness;
     }
 }

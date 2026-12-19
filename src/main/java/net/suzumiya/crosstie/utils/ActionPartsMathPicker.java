@@ -68,6 +68,7 @@ public final class ActionPartsMathPicker {
                 }
             } catch (Throwable ignored) {
             }
+            return false;
         }
 
         if (!optifineShadowChecked) {

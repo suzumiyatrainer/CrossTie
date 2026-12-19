@@ -41,6 +41,8 @@ public class CrossTieLateMixinLoader
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side() == cpw.mods.fml.relauncher.Side.CLIENT
                 && loadedMods.contains("distanthorizons")) {
             mixins.add("dh.GlDhMetaRendererProxyHookMixin");
+            mixins.add("dh.DhBlockStateWrapperIgnoredMetaFixMixin");
+            mixins.add("dh.DhNonFullBlockModelBakeMixin");
         }
         return mixins;
     }

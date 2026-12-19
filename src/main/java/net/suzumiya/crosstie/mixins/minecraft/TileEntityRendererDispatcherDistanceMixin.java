@@ -5,10 +5,13 @@ import cpw.mods.fml.relauncher.SideOnly;
 import jp.ngt.ngtlib.block.TileEntityCustom;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.tileentity.TileEntity;
+import net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer;
 import net.suzumiya.crosstie.utils.AabbCacheHelper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * {@link TileEntityRendererDispatcher#renderTileEntity(TileEntity, float)} の描画距離判定において、
@@ -21,6 +24,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @SideOnly(Side.CLIENT)
 @Mixin(TileEntityRendererDispatcher.class)
 public abstract class TileEntityRendererDispatcherDistanceMixin {
+
+    @Inject(method = { "renderTileEntity", "func_147544_a" }, at = @At("HEAD"), cancellable = true, require = 0)
+    private void crosstie$prefillOrGuardUnsyncedDhTile(TileEntity tile, float partialTicks, CallbackInfo ci) {
+        if (tile instanceof TileEntityCustom
+                && DhRtmProxyRenderer.INSTANCE.prepareOrGuardLiveTileBeforeRender(tile)) {
+            ci.cancel();
+        }
+    }
 
     @Redirect(
             method = { "renderTileEntity", "func_147544_a" },

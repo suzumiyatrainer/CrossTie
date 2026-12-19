@@ -70,7 +70,8 @@ public final class CrossTieConfig {
                         // Server Memory Optimization
                         "enableServerMemoryOptimizer", "dormantChunkCacheLimit",
                         // Distant Horizons Far Proxy
-                        "farProxyEnabled", "farProxyRangeChunks", "farProxyDebugLogging", "farProxyRenderRails"));
+                        "farProxyEnabled", "farProxyRangeChunks", "farProxyDebugLogging", "farProxyRenderRails",
+            "farProxyDebugOverlay"));
 
         /** config_version プロパティの名前 */
         private static final String PROP_CONFIG_VERSION = "config_version";
@@ -208,18 +209,21 @@ public final class CrossTieConfig {
         public static boolean farProxyEnabled = true;
 
         /**
-         * Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定 64）。DH の LOD
-         * 距離未満に自動クランプされます。
+         * Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定 128 = DH 既定 256c の半分）。
+         * 実効距離は DH 描画距離の半分と自動連動します。
          */
-        public static int farProxyRangeChunks = 64;
+        public static int farProxyRangeChunks = 128;
 
         /**
          * Distant Horizons 遠景プロキシ描画の診断ログ ([CrossTie-DH-Proxy]) を出力するかどうか（既定: false）。
          */
         public static boolean farProxyDebugLogging = false;
 
+    /** DH 遠景デバッグオーバーレイ（MC/DH境界の赤線リング＋ホットバー上に描画距離とターゲット実距離を表示、再起動不要） */
+    public static boolean farProxyDebugOverlay = false;
+
         /** DH 遠景プロキシで大型レールも描画するかどうか（原因切り分け用、既定: false）。 */
-        public static boolean farProxyRenderRails = false;
+        public static boolean farProxyRenderRails = true;
 
         // ---- 設定項目 (Fixes) ---- //
 
@@ -540,13 +544,16 @@ public final class CrossTieConfig {
                 farProxyEnabled = getBool(SUB_PERF_DH, "farProxyEnabled", true,
                                 "Distant Horizons 有効時に遠景の RTM TileEntity を軽量プロキシ描画するかどうか（既定: true）。");
 
-                farProxyRangeChunks = getInt(SUB_PERF_DH, "farProxyRangeChunks", 64, 1, 256,
-                                "Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定: 64）。DH 距離がこれ未満なら DH 距離まで。");
+                farProxyRangeChunks = getInt(SUB_PERF_DH, "farProxyRangeChunks", 128, 1, 512,
+                                "Distant Horizons 有効時の遠景 RTM プロキシ描画の最大距離（チャンク単位、既定: 128）。DH 64c以下はDH最大距離、64c超はDHの半分と自動連動します。");
 
-                farProxyRenderRails = getBool(SUB_PERF_DH, "farProxyRenderRails", false,
-                                "DH 遠景プロキシで大型レールを描画するかどうか（原因切り分け用、既定: false）。");
+                farProxyRenderRails = getBool(SUB_PERF_DH, "farProxyRenderRails", true,
+                                "DH 遠景プロキシで大型レールを描画するかどうか（既定: true）。");
                 farProxyDebugLogging = getBool(SUB_PERF_DH, "farProxyDebugLogging", false,
                                 "Distant Horizons 遠景プロキシ描画の診断ログ ([CrossTie-DH-Proxy]) を5秒ごとに出力します（既定: false、再起動不要）。");
+
+                farProxyDebugOverlay = getBool(SUB_PERF_DH, "farProxyDebugOverlay", false,
+                                "DH デバッグオーバーレイ：MC標準描画距離とDH領域の境目に赤い線を描画し、ホットバー上に描画距離と視線先ブロックまでの実距離を表示します（既定: false、再起動不要）。");
 
                 // ---- 3. Fixes カテゴリ（サブカテゴリ分割） ---- //
                 fixAngelicaCloudRendering = getBool(SUB_FIX_ANGELICA, "fixAngelicaCloudRendering", true,
@@ -610,9 +617,10 @@ public final class CrossTieConfig {
                 enableServerMemoryOptimizer = true;
                 dormantChunkCacheLimit = 32;
                 farProxyEnabled = true;
-                farProxyRangeChunks = 64;
+                farProxyRangeChunks = 128;
                 farProxyDebugLogging = false;
-                farProxyRenderRails = false;
+        farProxyDebugOverlay = false;
+                farProxyRenderRails = true;
                 fixAngelicaCloudRendering = true;
                 fixAngelicaRebuildSync = true;
                 fixAngelicaWaterRenderDistance = true;
@@ -674,6 +682,7 @@ public final class CrossTieConfig {
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyRangeChunks");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyDebugLogging");
+                migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyDebugOverlay");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_DH, "farProxyRenderRails");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railTesrThrottleEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_RAIL, "railLodEnabled");

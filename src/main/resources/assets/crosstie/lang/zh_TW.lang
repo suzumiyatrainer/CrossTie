@@ -1,7 +1,10 @@
-crosstie.command.usage=用法: /crosstie <cfgr>
+crosstie.command.usage=用法: /crosstie <cfgr|undo> (別名: /ct)
 crosstie.command.unknown=未知的子命令。
 crosstie.command.cfgr.success=Config 已重新載入。
 crosstie.command.cfgr.restart_note=部分變更需要重啟。請重啟 Minecraft 以套用所有變更。
+crosstie.command.undo.player_only=此命令只能由玩家執行。
+crosstie.command.undo.no_mcte=未安裝 MCTE，無法執行。
+crosstie.command.undo.empty=沒有可復原的最近 MCTE 操作。
 
 crosstie.gui.reloadPacks.warn_in_world=您目前正在世界或伺服器中。請斷開連線並返回標題畫面以安全重載。
 crosstie.gui.reloadPacks.confirm=確定要現在重載所有RTM模型包嗎？

@@ -1,20 +1,25 @@
 package net.suzumiya.crosstie.command;
 
+import java.util.Arrays;
 import java.util.List;
 
+import cpw.mods.fml.common.Loader;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.server.McteLastUndoManager;
 
 /**
- * CrossTie のゲーム内コマンド {@code /crosstie}。
+ * CrossTie のゲーム内コマンド {@code /crosstie}（エイリアス: {@code /ct}）。
  *
  * <p>使用法:
  * <ul>
  *   <li>{@code /crosstie cfgr} — config を再読み込みする</li>
+ *   <li>{@code /crosstie undo} — MCTE エディタクリア後の直前操作を Undo する</li>
  * </ul>
  *
  * <p>メッセージは {@code assets/crosstie/lang/} 以下の言語ファイルから
@@ -28,8 +33,13 @@ public class CommandCrossTie extends CommandBase {
     }
 
     @Override
+    public List<String> getCommandAliases() {
+        return Arrays.asList("ct");
+    }
+
+    @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/crosstie <cfgr>";
+        return "/crosstie <cfgr|undo>";
     }
 
     @Override
@@ -41,7 +51,7 @@ public class CommandCrossTie extends CommandBase {
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, "cfgr");
+            return getListOfStringsMatchingLastWord(args, "cfgr", "undo");
         }
         return null;
     }
@@ -58,6 +68,9 @@ public class CommandCrossTie extends CommandBase {
         switch (subCommand) {
             case "cfgr":
                 handleCfgr(sender);
+                break;
+            case "undo":
+                handleUndo(sender);
                 break;
             default:
                 sendMessage(sender, "crosstie.command.unknown", EnumChatFormatting.RED);
@@ -79,6 +92,25 @@ public class CommandCrossTie extends CommandBase {
         // 再起動が必要な設定項目が変更された場合、黄色で警告
         if (CrossTieConfig.requiresRestart) {
             sendMessage(sender, "crosstie.command.cfgr.restart_note", EnumChatFormatting.YELLOW);
+        }
+    }
+
+    /**
+     * {@code /crosstie undo} サブコマンドの処理。
+     * MCTE エディタクリア後の直前操作を Undo する。
+     */
+    private void handleUndo(ICommandSender sender) {
+        if (!(sender instanceof EntityPlayer)) {
+            sendMessage(sender, "crosstie.command.undo.player_only", EnumChatFormatting.RED);
+            return;
+        }
+        if (!Loader.isModLoaded("MCTE")) {
+            sendMessage(sender, "crosstie.command.undo.no_mcte", EnumChatFormatting.RED);
+            return;
+        }
+        EntityPlayer player = (EntityPlayer) sender;
+        if (!McteLastUndoManager.undoCommand(player)) {
+            sendMessage(sender, "crosstie.command.undo.empty", EnumChatFormatting.YELLOW);
         }
     }
 

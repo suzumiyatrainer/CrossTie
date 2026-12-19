@@ -12,6 +12,7 @@ import jp.ngt.rtm.render.TileEntityPartsRenderer;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
+import net.suzumiya.crosstie.client.CrossTieRailLodContext;
 import net.suzumiya.crosstie.client.CrossTieRenderFrameTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -167,6 +168,10 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
         if (len == 0) {
             return brightness;
         }
+        if (CrossTieRailLodContext.isDhRailProxyActive()) {
+            Arrays.fill(brightness, CrossTieRailLodContext.getDhRailDefaultBrightness());
+            return brightness;
+        }
 
         int fallback = this.getBrightness(
                 world,
@@ -196,11 +201,22 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
                     brightness[i] = (previous != unavailable) ? previous : unavailable;
                 }
             } else if (crosstie$isBrightnessPosLoaded(world, x0, y0, z0)) {
-                lastBrightness = this.getBrightness(world, x0, y0, z0);
-                brightness[i] = lastBrightness;
-                previous = lastBrightness;
-                fallback = lastBrightness;
-                lastLoaded = true;
+                int b = this.getBrightness(world, x0, y0, z0);
+                if (b <= 0) {
+                    // チャンク境界や浮動小数点丸めで不透明ブロックに当たった場合、上 2 マスまで再試行
+                    b = this.getBrightness(world, x0, y0 + 2, z0);
+                }
+                if (b > 0) {
+                    lastBrightness = b;
+                    brightness[i] = b;
+                    previous = b;
+                    fallback = b;
+                    lastLoaded = true;
+                } else {
+                    // 有効な明るさが得られない先端・境界点は前後セグメントの有効値で補完する
+                    brightness[i] = (previous != unavailable) ? previous : unavailable;
+                    lastLoaded = false;
+                }
             } else {
                 brightness[i] = (previous != unavailable) ? previous : unavailable;
                 lastLoaded = false;
@@ -211,7 +227,7 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
             lastZ = z0;
         }
 
-        int next = fallback;
+        int next = (fallback > 0) ? fallback : 0x00F00000;
         for (int i = len - 1; i >= 0; --i) {
             if (brightness[i] == unavailable) {
                 brightness[i] = next;
@@ -237,6 +253,10 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
      */
     @Inject(method = "getBrightness", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private void crosstie$getCachedBrightness(World world, int x, int y, int z, CallbackInfoReturnable<Integer> cir) {
+        if (CrossTieRailLodContext.isDhRailProxyActive()) {
+            cir.setReturnValue(CrossTieRailLodContext.getDhRailDefaultBrightness());
+            return;
+        }
         if (world == null || !world.isRemote) {
             return;
         }
@@ -259,10 +279,15 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
         if (world == null || !world.isRemote) {
             return;
         }
+        int val = cir.getReturnValue();
+        if (val <= 0) {
+            // チャンクロード直後の一時的な 0（真っ黒）を 10 tick キャッシュに固定しない
+            return;
+        }
         long key = crosstie$packBlockPos(x, y, z);
         int slot = crosstie$mix64(key) & BRIGHTNESS_CACHE_MASK;
         crosstie$brightnessKeys[slot] = key;
-        crosstie$brightnessVals[slot] = cir.getReturnValue();
+        crosstie$brightnessVals[slot] = val;
         crosstie$brightnessOccupied[slot] = true;
     }
 
@@ -334,6 +359,10 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
      */
     @Inject(method = "areRailBrightnessPositionsLoaded(Ljp/ngt/rtm/rail/TileEntityLargeRailCore;)Z", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private void crosstie$throttleUnloadedBrightnessCheck(TileEntityLargeRailCore tileEntity, CallbackInfoReturnable<Boolean> cir) {
+        if (CrossTieRailLodContext.isDhRailProxyActive()) {
+            cir.setReturnValue(Boolean.TRUE);
+            return;
+        }
         if (tileEntity == null) {
             return;
         }
@@ -344,6 +373,13 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
                     && currentFrame >= lastFailedFrame) {
                 cir.setReturnValue(false);
             }
+        }
+    }
+
+    @Inject(method = "areRailBrightnessPositionsLoaded(Ljp/ngt/rtm/rail/TileEntityLargeRailCore;[[F)Z", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
+    private void crosstie$bypassUnloadedBrightnessPositionsInDh(TileEntityLargeRailCore tileEntity, float[][] positions, CallbackInfoReturnable<Boolean> cir) {
+        if (CrossTieRailLodContext.isDhRailProxyActive()) {
+            cir.setReturnValue(Boolean.TRUE);
         }
     }
 

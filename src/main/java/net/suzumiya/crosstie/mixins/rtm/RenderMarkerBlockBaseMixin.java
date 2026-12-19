@@ -4,6 +4,7 @@ import jp.ngt.rtm.rail.RenderMarkerBlockBase;
 import net.suzumiya.crosstie.utils.MarkerRenderState;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -13,17 +14,39 @@ public abstract class RenderMarkerBlockBaseMixin {
     private static int crosstie$savedTextureId = 0;
     private static boolean crosstie$textureStateRedirected = false;
 
+    @Unique
+    private static boolean crosstie$shaderEnvChecked = false;
+    @Unique
+    private static java.lang.reflect.Field crosstie$optifineShaderPackLoadedField = null;
+
     private static boolean crosstie$isShaderEnabled() {
         if (jp.ngt.ngtlib.util.NGTUtilClient.usingShader()) {
             return true;
         }
-        try {
-            Class<?> clazz = Class.forName("shadersmod.client.Shaders");
-            java.lang.reflect.Field field = clazz.getDeclaredField("shaderPackLoaded");
-            return field.getBoolean(null);
-        } catch (Throwable t) {
-            return false;
+        if (!crosstie$shaderEnvChecked) {
+            crosstie$shaderEnvChecked = true;
+            boolean hasIris = false;
+            try {
+                Class.forName("net.coderbot.iris.pipeline.ShadowRenderer");
+                hasIris = true;
+            } catch (Throwable ignored) {
+            }
+            if (!hasIris) {
+                try {
+                    Class<?> clazz = Class.forName("shadersmod.client.Shaders");
+                    crosstie$optifineShaderPackLoadedField = clazz.getDeclaredField("shaderPackLoaded");
+                    crosstie$optifineShaderPackLoadedField.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
+            }
         }
+        if (crosstie$optifineShaderPackLoadedField != null) {
+            try {
+                return crosstie$optifineShaderPackLoadedField.getBoolean(null);
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     @Redirect(method = "renderDistanceMark", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDisable(I)V", remap = false))

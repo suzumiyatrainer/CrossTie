@@ -1,7 +1,10 @@
-crosstie.command.usage=使い方: /crosstie <cfgr>
+crosstie.command.usage=使い方: /crosstie <cfgr|undo> (エイリアス: /ct)
 crosstie.command.unknown=不明なサブコマンドです。
 crosstie.command.cfgr.success=Config を再読み込みしました。
 crosstie.command.cfgr.restart_note=一部の変更は再起動が必要です。Minecraft を再起動してすべての変更を適用してください。
+crosstie.command.undo.player_only=このコマンドはプレイヤーからのみ実行できます。
+crosstie.command.undo.no_mcte=MCTE が導入されていないため実行できません。
+crosstie.command.undo.empty=Undo 可能な直前の MCTE 操作がありません。
 
 crosstie.gui.reloadPacks.warn_in_world=現在ワールドまたはサーバーに参加中です。リロードを安全に行うため、一度切断してタイトル画面に戻ってください。
 crosstie.gui.reloadPacks.confirm=RTMの全モデルパックを再読み込みしますか？

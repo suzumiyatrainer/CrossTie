@@ -15,6 +15,8 @@ import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
@@ -39,9 +41,35 @@ public final class DistantMachineSimpleRenderer {
         boolean scripted;
         boolean warmedUp;
         boolean scriptFailed;
+        long lastBakeSlot = Long.MIN_VALUE;
     }
 
+    /** 0.2秒 (200ms = 4 tick) 絶対時刻スロット: 外部JSモデルを間引きなしでその時点の状態へ定期照合 */
+    private static final long SCRIPTED_TIME_SLOT_MS = 200L;
+    private static final int MAX_SCRIPTED_INDIVIDUAL_ENTRIES = 256;
     private static final WeakHashMap<ModelSetMachineClient, SimpleEntry> CACHE = new WeakHashMap<>();
+    /** カスタム JS モデルは個体ごと（向き・周辺ブロック・発車標表示など）に見た目が異なるため座標キー LRU で分離 */
+    private static final LinkedHashMap<Long, DistantMachineSimpleRenderer.SimpleEntry> SCRIPTED_INDIVIDUAL_CACHE =
+            new LinkedHashMap<Long, DistantMachineSimpleRenderer.SimpleEntry>(64, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<Long, DistantMachineSimpleRenderer.SimpleEntry> eldest) {
+                    if (size() > MAX_SCRIPTED_INDIVIDUAL_ENTRIES) {
+                        DistantMachineSimpleRenderer.SimpleEntry e = eldest.getValue();
+                        if (e != null) {
+                            if (e.glList != null) GLHelper.deleteGLList(e.glList);
+                            if (e.glListPass1 != null) GLHelper.deleteGLList(e.glListPass1);
+                        }
+                        return true;
+                    }
+                    return false;
+                }
+            };
+
+    private static long packTilePos(TileEntityMachineBase tile) {
+        return (((long) tile.xCoord & 0x3FFFFFFL) << 38)
+                | (((long) tile.zCoord & 0x3FFFFFFL) << 12)
+                | ((long) tile.yCoord & 0xFFFL);
+    }
 
     private DistantMachineSimpleRenderer() {
     }
@@ -58,18 +86,36 @@ public final class DistantMachineSimpleRenderer {
             return true; // ダミーは遠距離で描く必要なし
         }
 
-        SimpleEntry entry = CACHE.get(modelSet);
-        if (entry == null) {
-            entry = new SimpleEntry();
-            CACHE.put(modelSet, entry);
-        }
-
         MachineConfig cfg = modelSet.getConfig();
         boolean isScripted = modelSet.modelObj.renderer != null
                 && !(modelSet.modelObj.renderer instanceof BasicPartsRenderer);
+        // 外部 JS を持つモデルは外側 DisplayList に焼き込まず、通常レンダラー（Parts 内部 DisplayList 直接描画）へ委譲
+        if (isScripted) {
+            return false;
+        }
+
+        SimpleEntry entry;
+        if (isScripted) {
+            Long posKey = Long.valueOf(packTilePos(tile));
+            entry = SCRIPTED_INDIVIDUAL_CACHE.get(posKey);
+            if (entry == null) {
+                entry = new SimpleEntry();
+                SCRIPTED_INDIVIDUAL_CACHE.put(posKey, entry);
+            }
+        } else {
+            entry = CACHE.get(modelSet);
+            if (entry == null) {
+                entry = new SimpleEntry();
+                CACHE.put(modelSet, entry);
+            }
+        }
+
+        long currentSlot = System.currentTimeMillis() / SCRIPTED_TIME_SLOT_MS;
+        boolean needsTimeRebake = isScripted && !entry.scriptFailed && entry.warmedUp
+                && (entry.lastBakeSlot != currentSlot);
 
         boolean needsWarmupDraw = false;
-        if (!entry.empty && !GLHelper.isValid(entry.glList)) {
+        if (!entry.empty && (!GLHelper.isValid(entry.glList) || needsTimeRebake)) {
             if (GLHelper.isCompiling()) {
                 return false;
             }
@@ -102,6 +148,7 @@ public final class DistantMachineSimpleRenderer {
                         entry.scripted = true;
                         entry.texture = null;
                         entry.empty = false;
+                        entry.lastBakeSlot = currentSlot;
                         if (modelSet.modelObj.alphaBlend || modelSet.modelObj.light) {
                             DisplayList dl1 = GLHelper.generateGLList(entry.glListPass1);
                             boolean compiledPass1 = false;
@@ -259,7 +306,14 @@ public final class DistantMachineSimpleRenderer {
         if (modelSet.isDummy() || modelSet.modelObj == null) {
             return true;
         }
-        SimpleEntry entry = CACHE.get(modelSet);
+        boolean isScripted = modelSet.modelObj.renderer != null
+                && !(modelSet.modelObj.renderer instanceof BasicPartsRenderer);
+        if (isScripted) {
+            return false;
+        }
+        SimpleEntry entry = isScripted
+                ? SCRIPTED_INDIVIDUAL_CACHE.get(Long.valueOf(packTilePos(tile)))
+                : CACHE.get(modelSet);
         if (entry == null || !GLHelper.isValid(entry.glListPass1)) {
             return true; // 半透明パーツを持たないモデルはスキップ
         }

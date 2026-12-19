@@ -8,6 +8,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer;
+import net.suzumiya.crosstie.client.dh.DhWorldReadSetHook;
 import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import net.suzumiya.crosstie.client.DistantMachineSimpleRenderer;
 import net.suzumiya.crosstie.utils.AabbCacheHelper;
@@ -37,12 +39,15 @@ public abstract class RenderMachineCullingMixin {
     private static final double SHADOW_MAX_DIST_SQ = 96.0D * 96.0D;
 
     @Unique
+    private boolean crosstie$recordingReadSet = false;
+
+    @Unique
     private static double crosstie$getSimplifiedLodDistSq() {
         double dist = (double) Math.max(CrossTieConfig.machineSimplifiedLodChunks, 2) * 16.0D;
         return dist * dist;
     }
 
-    @Inject(method = "renderTileEntityAt", at = @At("HEAD"), cancellable = true, remap = true)
+    @Inject(method = { "renderTileEntityAt", "func_147500_a" }, at = @At("HEAD"), cancellable = true, remap = false)
     private void crosstie$controlMachineRendering(TileEntity tileEntity, double x, double y, double z, float partialTicks,
             CallbackInfo ci) {
         if (!CrossTieConfig.machineTesrCullingEnabled || tileEntity == null) {
@@ -98,6 +103,28 @@ public abstract class RenderMachineCullingMixin {
             }
             if (DistantMachineSimpleRenderer.renderSimplifiedPass0((TileEntityMachineBase) tileEntity, x, y, z)) {
                 ci.cancel();
+                return;
+            }
+        }
+
+        // 通常描画の 1 フレームに相乗りし、追加コスト 0 で動的 JS Machine の Read-Set を事前録画
+        if (dhActive && tileEntity instanceof TileEntityMachineBase
+                && MinecraftForgeClient.getRenderPass() == 0
+                && DhWorldReadSetHook.getActiveContext() == null
+                && DhRtmProxyRenderer.INSTANCE.needsLiveReadSetRecord((TileEntityMachineBase) tileEntity)) {
+            DhWorldReadSetHook.beginRecording();
+            this.crosstie$recordingReadSet = true;
+        }
+    }
+
+    @Inject(method = { "renderTileEntityAt", "func_147500_a" }, at = @At("RETURN"), remap = false)
+    private void crosstie$finishLiveReadSetRecord(TileEntity tileEntity, double x, double y, double z, float partialTicks,
+            CallbackInfo ci) {
+        if (this.crosstie$recordingReadSet) {
+            this.crosstie$recordingReadSet = false;
+            long[] recorded = DhWorldReadSetHook.endRecording();
+            if (tileEntity instanceof TileEntityMachineBase) {
+                DhRtmProxyRenderer.INSTANCE.onLiveReadSetRecorded((TileEntityMachineBase) tileEntity, recorded);
             }
         }
     }
