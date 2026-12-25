@@ -11,6 +11,9 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
@@ -109,7 +112,7 @@ public final class SafeMcteQueue {
             }
             if (lastNotifyMs.compareAndSet(prev, now)) {
                 int pct = (int) (100L * d / t);
-                sendToPlayer("§7[CrossTie-MCTE] " + operationLabel + " 進捗: " + pct + "% (" + d + "/" + t + ")");
+                sendTranslatedToPlayer(EnumChatFormatting.GRAY, "crosstie.mcte.progress", operationLabel, pct, d, t);
             }
         }
 
@@ -120,22 +123,27 @@ public final class SafeMcteQueue {
             long d = done.get();
             long t = total.get();
             if (d >= t && t > 0 && completed.compareAndSet(false, true)) {
-                sendToPlayer("§a[CrossTie-MCTE] " + operationLabel + " 完了: 100% (" + d + "/" + t + ")");
+                sendTranslatedToPlayer(EnumChatFormatting.GREEN, "crosstie.mcte.complete", operationLabel, d, t);
             }
         }
 
         void notifyBlacklistBlocked(Block block) {
             if (warnedBlacklist.compareAndSet(false, true)) {
-                sendToPlayer("§c[CrossTie-MCTE] ブラックリスト登録ブロックのため設置をスキップしました: "
-                        + MctePlaceBlacklistManager.getDisplayName(block));
+                sendTranslatedToPlayer(EnumChatFormatting.RED, "crosstie.mcte.blacklist_blocked",
+                        MctePlaceBlacklistManager.getDisplayName(block));
             }
         }
 
-        private void sendToPlayer(String msg) {
+        private void sendTranslatedToPlayer(EnumChatFormatting color, String langKey, Object... args) {
             EntityPlayer p = playerRef.get();
             if (p != null) {
                 try {
-                    p.addChatMessage(new ChatComponentText(msg));
+                    ChatComponentText root = new ChatComponentText("[CrossTie-MCTE] ");
+                    root.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_AQUA));
+                    ChatComponentTranslation body = new ChatComponentTranslation(langKey, args);
+                    body.setChatStyle(new ChatStyle().setColor(color));
+                    root.appendSibling(body);
+                    p.addChatMessage(root);
                 } catch (RuntimeException ignored) {
                     // 無視
                 }

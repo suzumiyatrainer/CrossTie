@@ -8,8 +8,9 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.server.McteLastUndoManager;
 
@@ -115,17 +116,21 @@ public class CommandCrossTie extends CommandBase {
     }
 
     /**
-     * プレフィックス付きのメッセージを送信する。
+     * プレフィックス付きの翻訳メッセージを送信する。
      *
-     * <p>「CrossTie」部分は Dark Aqua 色で表示され、翻訳テキストは指定された色で表示される。
+     * <p>「CrossTie」部分は Dark Aqua 色で表示され、本文は {@link ChatComponentTranslation}
+     * としてクライアント側の言語設定に応じて自動翻訳される。
      *
      * @param sender  コマンド送信者
      * @param langKey 翻訳キー
      * @param color   メッセージ本文の色
      */
     private void sendMessage(ICommandSender sender, String langKey, EnumChatFormatting color) {
-        String prefix = EnumChatFormatting.DARK_AQUA + "[CrossTie] " + EnumChatFormatting.RESET;
-        String message = StatCollector.translateToLocal(langKey);
-        sender.addChatMessage(new ChatComponentText(prefix + color + message + EnumChatFormatting.RESET));
+        ChatComponentText root = new ChatComponentText("[CrossTie] ");
+        root.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_AQUA));
+        ChatComponentTranslation body = new ChatComponentTranslation(langKey);
+        body.setChatStyle(new ChatStyle().setColor(color));
+        root.appendSibling(body);
+        sender.addChatMessage(root);
     }
 }

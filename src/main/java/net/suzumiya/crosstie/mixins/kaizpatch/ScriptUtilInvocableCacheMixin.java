@@ -245,6 +245,7 @@ public abstract class ScriptUtilInvocableCacheMixin {
         }
 
         script = net.suzumiya.crosstie.compat.ScriptUtilFallback.redirectLwjgl3ifyKeyboardCalls(script);
+        script = net.suzumiya.crosstie.utils.ScriptGlRedirector.transform(script);
         boolean isNashorn = crosstie$isNashorn(realEngine);
         if (isNashorn) {
             crosstie$ensureNashornWarmedUp(realEngine);

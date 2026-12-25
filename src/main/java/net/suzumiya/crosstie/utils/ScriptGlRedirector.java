@@ -1,16 +1,30 @@
 package net.suzumiya.crosstie.utils;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import net.minecraft.util.ResourceLocation;
+import net.suzumiya.crosstie.compat.ScriptUtilFallback;
 
 public final class ScriptGlRedirector {
 
     private static final int MAX_SCRIPT_CACHE_SIZE = 512;
     private static final String GLSM_IMPORT = "importPackage(Packages.com.gtnewhorizons.angelica.glsm);\n";
+    private static final Charset MS932_CHARSET = Charset.forName("MS932");
     private static final Pattern QUALIFIED_GL_METHOD = Pattern
             .compile("\\b(?:Packages\\.)?org\\.lwjgl\\.opengl\\.(GL\\w+)\\.(\\w+)\\b");
 
@@ -44,6 +58,102 @@ public final class ScriptGlRedirector {
         String transformed = transformUncached(script);
         TRANSFORMED_SCRIPTS.put(script, transformed);
         return transformed;
+    }
+
+    /**
+     * 指定された {@link ResourceLocation} が JavaScript リソース（{@code .js}）かどうかを判定する。
+     */
+    public static boolean isJavaScriptResource(ResourceLocation resource) {
+        if (resource == null) {
+            return false;
+        }
+        String path = resource.getResourcePath();
+        return path != null && path.toLowerCase(Locale.ROOT).endsWith(".js");
+    }
+
+    /**
+     * リソース経由で取得されたスクリプト（{@code ModelPackManager.getResource()} 経由の
+     * 動的 {@code eval} 等）に対し、lwjgl3ify 互換リダイレクト（Keyboard/Mouse）と
+     * Angelica GLSM リダイレクト（GL11 等）の両方を適用する。
+     */
+    public static String transformResourceScript(String script) {
+        if (script == null || script.isEmpty()) {
+            return script;
+        }
+        String redirected = ScriptUtilFallback.redirectLwjgl3ifyKeyboardCalls(script);
+        return transform(redirected);
+    }
+
+    /**
+     * {@code NGTText.readText(ResourceLocation)} 等が返す行リスト形式の JavaScript に対し、
+     * リソース経由スクリプト向け変換を適用する。変更が無ければ元のリストをそのまま返す。
+     */
+    public static List<String> transformResourceScriptLines(List<String> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return lines;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) {
+                sb.append('\n');
+            }
+            String line = lines.get(i);
+            if (line != null) {
+                sb.append(line);
+            }
+        }
+        String joined = sb.toString();
+        String transformed = transformResourceScript(joined);
+        if (transformed == null || transformed.equals(joined)) {
+            return lines;
+        }
+        return new ArrayList<String>(Arrays.asList(transformed.split("\n", -1)));
+    }
+
+    /**
+     * {@code NGTFileLoader.getInputStream(ResourceLocation)} が返す JavaScript ストリームに対し、
+     * 元の文字コード（UTF-8 または MS932）を保持したままリソース経由スクリプト向け変換を適用する。
+     * 元のストリームは本メソッド内でクローズされる。
+     */
+    public static InputStream transformResourceScriptStream(InputStream source) throws IOException {
+        if (source == null) {
+            return null;
+        }
+        byte[] bytes;
+        try {
+            ByteArrayOutputStream bout = new ByteArrayOutputStream(4096);
+            byte[] buf = new byte[4096];
+            int len;
+            while ((len = source.read(buf)) != -1) {
+                bout.write(buf, 0, len);
+            }
+            bytes = bout.toByteArray();
+        } finally {
+            try {
+                source.close();
+            } catch (IOException ignored) {
+            }
+        }
+
+        if (bytes.length == 0) {
+            return new ByteArrayInputStream(bytes);
+        }
+
+        String utf8 = new String(bytes, StandardCharsets.UTF_8);
+        Charset charset = (utf8.indexOf('\ufffd') >= 0) ? MS932_CHARSET : StandardCharsets.UTF_8;
+        String content = (charset == StandardCharsets.UTF_8) ? utf8 : new String(bytes, charset);
+
+        String transformed;
+        try {
+            transformed = transformResourceScript(content);
+        } catch (Throwable ignored) {
+            return new ByteArrayInputStream(bytes);
+        }
+
+        if (transformed == null || transformed.equals(content)) {
+            return new ByteArrayInputStream(bytes);
+        }
+        return new ByteArrayInputStream(transformed.getBytes(charset));
     }
 
     private static String transformUncached(String script) {

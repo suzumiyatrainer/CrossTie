@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import java.nio.FloatBuffer;
 import java.util.List;
@@ -55,6 +56,37 @@ public abstract class InternalGUIMathPickingMixin {
 
     private static final FloatBuffer crosstie$modelMatrix = BufferUtils.createFloatBuffer(16);
 
+    @Unique
+    private static boolean crosstie$optifineShaderChecked = false;
+    @Unique
+    private static java.lang.reflect.Field crosstie$optifineShaderPackLoadedField = null;
+
+    @Unique
+    private static boolean crosstie$isOptiFineShaderPackLoaded() {
+        if (!crosstie$optifineShaderChecked) {
+            crosstie$optifineShaderChecked = true;
+            try {
+                ClassLoader cl = InternalGUI.class.getClassLoader();
+                if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                    Class<?> shadersClass = Class.forName("shadersmod.client.Shaders", false, cl);
+                    java.lang.reflect.Field field = shadersClass.getDeclaredField("shaderPackLoaded");
+                    field.setAccessible(true);
+                    crosstie$optifineShaderPackLoadedField = field;
+                }
+            } catch (Throwable ignored) {
+                crosstie$optifineShaderPackLoadedField = null;
+            }
+        }
+        if (crosstie$optifineShaderPackLoadedField != null) {
+            try {
+                return crosstie$optifineShaderPackLoadedField.getBoolean(null);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     /**
      * @author Suzumiya
      * @reason GL_SELECTおよび不正確なgluProject AABB判定を廃止し、幾何学的に厳密なRay-Plane交差判定に置き換える。
@@ -63,16 +95,8 @@ public abstract class InternalGUIMathPickingMixin {
     public void render() {
         GL11.glPushMatrix();
 
-        boolean useShaderCompat = false;
+        boolean useShaderCompat = crosstie$isOptiFineShaderPackLoaded();
         int savedTex = 0;
-        try {
-            Class<?> shadersClass = Class.forName("shadersmod.client.Shaders");
-            java.lang.reflect.Field field = shadersClass.getDeclaredField("shaderPackLoaded");
-            field.setAccessible(true);
-            if (field.getBoolean(null)) {
-                useShaderCompat = true;
-            }
-        } catch (Throwable ignored) {}
 
         if (useShaderCompat) {
             savedTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);

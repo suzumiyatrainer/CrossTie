@@ -12,7 +12,7 @@ public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements G
 
     public ActionReloadEntry(GuiConfig owningScreen, GuiConfigEntries owningEntryList, IConfigElement configElement) {
         super(owningScreen, owningEntryList, configElement);
-        this.btnValue.displayString = I18n.format(configElement.getName());
+        this.btnValue.displayString = I18n.format(configElement.getLanguageKey());
     }
 
     @Override
@@ -24,7 +24,11 @@ public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements G
                 this.mc.displayGuiScreen(
                         new GuiWarningScreen(this.owningScreen, I18n.format("crosstie.gui.reloadPacks.warn_in_world")));
             } else {
-                GuiYesNo guiYesNo = new GuiYesNo(this, I18n.format("crosstie.gui.reloadPacks.confirm"), "", 0);
+                GuiYesNo guiYesNo = new GuiYesNo(
+                        this,
+                        I18n.format("crosstie.gui.reloadPacks.confirm"),
+                        I18n.format("crosstie.gui.reloadPacks.confirm_sub"),
+                        0);
                 this.mc.displayGuiScreen(guiYesNo);
             }
             return true;
@@ -85,7 +89,7 @@ public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements G
 
     @Override
     public void updateValueButtonText() {
-        this.btnValue.displayString = I18n.format(this.configElement.getName());
+        this.btnValue.displayString = I18n.format(this.configElement.getLanguageKey());
     }
 
     @Override

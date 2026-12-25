@@ -1,11 +1,13 @@
 package net.suzumiya.crosstie.asm;
 
 import cpw.mods.fml.relauncher.IFMLLoadingPlugin;
+import net.minecraft.launchwrapper.IClassTransformer;
 import net.minecraft.launchwrapper.Launch;
 import net.suzumiya.crosstie.utils.ModDetector;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -108,6 +110,11 @@ public class CrossTieCorePlugin implements IFMLLoadingPlugin,
         if (minfoDetected) {
             disableAngelicaFontRenderer(mcDataDir);
         }
+
+        // VariableColorLight の ShaderBindTransformer が basicClass == null で NPE を投げるバグを防御。
+        // Mixin 遅延初期化により CrossTieClassTransformer より先に ShaderBindTransformer が
+        // クラスロード・登録されるケースがあるため、登録済みリスト内のインスタンスを直接ラップする。
+        wrapNullUnsafeTransformers();
 
         // mods/modelpacks/ 内の ZIP / JAR をクラスパスに追加する。
         // KaizPatchX の FIXFileLoader.getInputStream() が ResourceLocation レベルで
@@ -249,6 +256,86 @@ public class CrossTieCorePlugin implements IFMLLoadingPlugin,
                     "[CrossTieCore] Created angelica-modules.cfg with enableFontRenderer=false (MinFo conflict)");
         } catch (IOException e) {
             System.err.println("[CrossTieCore] Failed to create angelica-modules.cfg: " + e.getMessage());
+        }
+    }
+
+    private static final String SHADER_BIND_TRANSFORMER_CLASS = "jp.example.variablecolorlight.core.ShaderBindTransformer";
+
+    /**
+     * {@link Launch#classLoader} に既に登録済みの {@code ShaderBindTransformer} を
+     * {@code basicClass == null} ガード付きラッパーで置換する。
+     *
+     * <p>CrossTieCore は Mixin エージェント経由で遅延初期化されるため、通常の FML CoreMod である
+     * {@code VariableColorLightCore} の {@code ShaderBindTransformer} が先にロード・登録され、
+     * ASM によるクラスパッチが間に合わない場合がある。登録済みトランスフォーマーを直接ラップすることで
+     * ロード順に依存せず確実に NPE と大量の LaunchWrapper ログ汚染を防ぐ。
+     */
+    @SuppressWarnings("unchecked")
+    private static void wrapNullUnsafeTransformers() {
+        try {
+            Object classLoader = Launch.classLoader;
+            if (classLoader == null) {
+                return;
+            }
+            int wrappedCount = 0;
+            for (Class<?> cls = classLoader.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+                for (Field field : cls.getDeclaredFields()) {
+                    Class<?> fieldType = field.getType();
+                    if (!List.class.isAssignableFrom(fieldType) && !fieldType.isArray()) {
+                        continue;
+                    }
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(classLoader);
+                        if (value instanceof List<?>) {
+                            List<Object> list = (List<Object>) value;
+                            for (int i = 0; i < list.size(); i++) {
+                                Object elem = list.get(i);
+                                if (elem instanceof IClassTransformer
+                                        && !(elem instanceof NullSafeTransformerWrapper)
+                                        && SHADER_BIND_TRANSFORMER_CLASS.equals(elem.getClass().getName())) {
+                                    list.set(i, new NullSafeTransformerWrapper((IClassTransformer) elem));
+                                    wrappedCount++;
+                                }
+                            }
+                        } else if (value instanceof IClassTransformer[]) {
+                            IClassTransformer[] arr = (IClassTransformer[]) value;
+                            for (int i = 0; i < arr.length; i++) {
+                                IClassTransformer elem = arr[i];
+                                if (elem != null
+                                        && !(elem instanceof NullSafeTransformerWrapper)
+                                        && SHADER_BIND_TRANSFORMER_CLASS.equals(elem.getClass().getName())) {
+                                    arr[i] = new NullSafeTransformerWrapper(elem);
+                                    wrappedCount++;
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            if (wrappedCount > 0) {
+                System.out.println("[CrossTieCore] Wrapped " + wrappedCount
+                        + " null-unsafe ShaderBindTransformer instance(s) to prevent LaunchWrapper NPE log spam.");
+            }
+        } catch (Throwable t) {
+            System.err.println("[CrossTieCore] Failed to wrap null-unsafe transformers: " + t.getMessage());
+        }
+    }
+
+    private static final class NullSafeTransformerWrapper implements IClassTransformer {
+        private final IClassTransformer delegate;
+
+        NullSafeTransformerWrapper(IClassTransformer delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public byte[] transform(String name, String transformedName, byte[] basicClass) {
+            if (basicClass == null) {
+                return null;
+            }
+            return delegate.transform(name, transformedName, basicClass);
         }
     }
 

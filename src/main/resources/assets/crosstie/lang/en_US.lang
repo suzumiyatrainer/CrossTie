@@ -6,13 +6,54 @@ crosstie.command.undo.player_only=This command can only be executed by a player.
 crosstie.command.undo.no_mcte=MCTE is not installed.
 crosstie.command.undo.empty=No recent MCTE operation is available to undo.
 
+crosstie.gui.warning.title=Warning
 crosstie.gui.reloadPacks.warn_in_world=You are currently in a world or server. Please disconnect and return to the Title Screen to safely reload packs.
 crosstie.gui.reloadPacks.confirm=Are you sure you want to reload all RTM model packs now?
+crosstie.gui.reloadPacks.confirm_sub=This process may take several minutes depending on installed packs.
 crosstie.gui.reloadPacks.wait=Reloading packs... This may take up to 5 minutes.
 crosstie.gui.reloadPacks.done=Reloading complete
+crosstie.gui.reloadPacks.error=An unexpected error occurred. Please check the logs.
+crosstie.gui.reloadPacks.calculating=Calculating total models...
+crosstie.gui.reloadPacks.progress=%s / %s (%s%%)
 crosstie.gui.reloadPacks.clearing_caches=Clearing caches...
 crosstie.gui.reloadPacks.reloading_fileloader=Reloading FileLoader...
 crosstie.gui.reloadPacks.recreating_cachedpolygonmodel=Recreating CachedPolygonModel...
+
+crosstie.gui.imagePreview.loading=Loading image...
+crosstie.gui.imagePreview.failed=Failed to load image
+crosstie.gui.imagePreview.reason=Reason: %s
+crosstie.gui.imagePreview.unknown_error=Unknown error
+crosstie.gui.imagePreview.open_browser_hint=Press [B] or click "Browser" to open the image directly.
+crosstie.gui.imagePreview.btn_fit=Fit
+crosstie.gui.imagePreview.btn_actual=100%
+crosstie.gui.imagePreview.btn_browser=Browser
+crosstie.gui.imagePreview.btn_copy_url=Copy URL
+crosstie.gui.imagePreview.btn_close=Close
+crosstie.gui.imagePreview.copied=Copied!
+crosstie.gui.imagePreview.guide=Wheel: Zoom | Drag: Pan | Z: Fit/100% | B: Browser | ESC: Close
+
+crosstie.wire.hand_only=Fast wire removal requires an empty hand.
+crosstie.wire.cancelled_item=Fast wire removal cancelled because an item was held.
+crosstie.wire.first_selected=Selected 1st insulator (%s, %s, %s). Hold key + right-click 2nd insulator.
+crosstie.wire.cancelled=Fast wire removal cancelled.
+crosstie.wire.request_sent=Sent wire removal request...
+crosstie.wire.removed=Removed wire between (%s, %s, %s) and (%s, %s, %s).
+crosstie.wire.not_found=No wire connection found between the selected insulators.
+crosstie.wire.disabled=Fast wire removal is disabled on this server.
+crosstie.wire.too_far=Target insulator is too far away.
+
+crosstie.mcte.progress=%s progress: %s%% (%s/%s)
+crosstie.mcte.complete=%s complete: 100%% (%s/%s)
+crosstie.mcte.blacklist_blocked=Skipped blacklisted block: %s
+crosstie.mcte.undo_done=Undid the last MCTE operation.
+
+crosstie.discord.preview_btn=[IMG: %s (Preview)]
+crosstie.discord.preview_hover=Click to preview image in-game
+crosstie.discord.browser_btn=[Open in Browser]
+crosstie.discord.browser_hover=Open image in your web browser
+crosstie.discord.link_expired=This image preview link has expired.
+
+crosstie.config.title=CrossTie Configuration
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=Fast Wire Removal
@@ -73,7 +114,7 @@ crosstie.config.enableTrainMinimalChunkLoader.tooltip=Loads +3 blocks around tra
 crosstie.config.enableSoundPreload=Sound Preloading
 crosstie.config.enableSoundPreload.tooltip=Pre-caches door and chime sounds to remove lag.
 crosstie.config.enableGlassConnectedTextures=Glass Connected Textures (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=Enables glass CTM (requires F3+T or restart).
+crosstie.config.enableGlassConnectedTextures.tooltip=Enables glass CTM (auto-reloads resources when closing GUI).
 
 crosstie.config.farProxyEnabled=DH Far Proxy Rendering
 crosstie.config.farProxyEnabled.tooltip=Renders lightweight RTM proxies in DH distant view.
@@ -83,6 +124,8 @@ crosstie.config.farProxyRenderRails=DH Far Proxy Rails
 crosstie.config.farProxyRenderRails.tooltip=Toggles LargeRail rendering in DH far proxy mode.
 crosstie.config.farProxyDebugLogging=DH Far Proxy Debug Log
 crosstie.config.farProxyDebugLogging.tooltip=Logs DH proxy diagnostics every 5s (no restart).
+crosstie.config.farProxyDebugOverlay=DH Far Proxy Debug Overlay
+crosstie.config.farProxyDebugOverlay.tooltip=Shows MC/DH boundary ring and distance HUD (no restart).
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR Throttling
 crosstie.config.railTesrThrottleEnabled.tooltip=Throttles LargeRail render updates by distance.
@@ -142,3 +185,6 @@ crosstie.config.fixConnectedTrainClipping=Fix Connected Train Clipping
 crosstie.config.fixConnectedTrainClipping.tooltip=Syncs train formations to stop car clipping/gaps.
 crosstie.config.fixRtmOccludedLighting=Fix Occluded RTM Lighting
 crosstie.config.fixRtmOccludedLighting.tooltip=Brightens RTM objects embedded inside solid blocks.
+
+fml.configgui.tooltip.default=[default: %s]
+fml.configgui.tooltip.defaultNumeric=[range: %s ~ %s, default: %s]

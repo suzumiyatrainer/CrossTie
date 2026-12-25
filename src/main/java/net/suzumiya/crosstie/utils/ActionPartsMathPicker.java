@@ -56,8 +56,11 @@ public final class ActionPartsMathPicker {
         if (!irisShadowChecked) {
             irisShadowChecked = true;
             try {
-                Class<?> clazz = Class.forName("net.coderbot.iris.pipeline.ShadowRenderer");
-                irisShadowActiveField = clazz.getField("ACTIVE");
+                ClassLoader cl = ActionPartsMathPicker.class.getClassLoader();
+                if (cl != null && cl.getResource("net/coderbot/iris/pipeline/ShadowRenderer.class") != null) {
+                    Class<?> clazz = Class.forName("net.coderbot.iris.pipeline.ShadowRenderer", false, cl);
+                    irisShadowActiveField = clazz.getField("ACTIVE");
+                }
             } catch (Throwable ignored) {
             }
         }
@@ -74,9 +77,12 @@ public final class ActionPartsMathPicker {
         if (!optifineShadowChecked) {
             optifineShadowChecked = true;
             try {
-                Class<?> clazz = Class.forName("shadersmod.client.Shaders");
-                optifineShadowPassField = clazz.getDeclaredField("isShadowPass");
-                optifineShadowPassField.setAccessible(true);
+                ClassLoader cl = ActionPartsMathPicker.class.getClassLoader();
+                if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                    Class<?> clazz = Class.forName("shadersmod.client.Shaders", false, cl);
+                    optifineShadowPassField = clazz.getDeclaredField("isShadowPass");
+                    optifineShadowPassField.setAccessible(true);
+                }
             } catch (Throwable ignored) {
             }
         }

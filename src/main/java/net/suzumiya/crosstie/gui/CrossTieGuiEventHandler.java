@@ -15,10 +15,49 @@ public class CrossTieGuiEventHandler {
     @SubscribeEvent
     public void onInitGuiPost(GuiScreenEvent.InitGuiEvent.Post event) {
         if (event.gui instanceof GuiOptions) {
+            int btnWidth = 150;
+            int btnHeight = 20;
             int x = event.gui.width / 2 + 5;
             int y = event.gui.height / 6 + 48 - 6;
-            event.buttonList.add(new GuiButton(BUTTON_ID_CROSSTIE, x, y, 150, 20, Tags.MODNAME));
+
+            // 他 MOD のボタンと重なる場合は空き位置を探索する
+            if (isOverlappingAny(event.buttonList, x, y, btnWidth, btnHeight)) {
+                int[][] candidates = new int[][] {
+                        { event.gui.width / 2 - 155, event.gui.height / 6 + 48 - 6 },
+                        { event.gui.width / 2 + 5, event.gui.height / 6 + 24 - 6 },
+                        { event.gui.width / 2 - 155, event.gui.height / 6 + 24 - 6 },
+                        { event.gui.width - btnWidth - 8, 8 }
+                };
+                for (int[] pos : candidates) {
+                    if (!isOverlappingAny(event.buttonList, pos[0], pos[1], btnWidth, btnHeight)) {
+                        x = pos[0];
+                        y = pos[1];
+                        break;
+                    }
+                }
+            }
+
+            event.buttonList.add(new GuiButton(BUTTON_ID_CROSSTIE, x, y, btnWidth, btnHeight, Tags.MODNAME));
         }
+    }
+
+    private static boolean isOverlappingAny(java.util.List<?> buttons, int x, int y, int w, int h) {
+        if (buttons == null) {
+            return false;
+        }
+        for (Object obj : buttons) {
+            if (obj instanceof GuiButton) {
+                GuiButton b = (GuiButton) obj;
+                if (!b.visible) {
+                    continue;
+                }
+                if (x < b.xPosition + b.width && x + w > b.xPosition
+                        && y < b.yPosition + b.height && y + h > b.yPosition) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent

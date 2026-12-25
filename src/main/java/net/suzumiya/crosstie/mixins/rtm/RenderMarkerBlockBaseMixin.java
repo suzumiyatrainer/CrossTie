@@ -25,17 +25,22 @@ public abstract class RenderMarkerBlockBaseMixin {
         }
         if (!crosstie$shaderEnvChecked) {
             crosstie$shaderEnvChecked = true;
+            ClassLoader cl = RenderMarkerBlockBase.class.getClassLoader();
             boolean hasIris = false;
             try {
-                Class.forName("net.coderbot.iris.pipeline.ShadowRenderer");
-                hasIris = true;
+                if (cl != null && cl.getResource("net/coderbot/iris/pipeline/ShadowRenderer.class") != null) {
+                    Class.forName("net.coderbot.iris.pipeline.ShadowRenderer", false, cl);
+                    hasIris = true;
+                }
             } catch (Throwable ignored) {
             }
             if (!hasIris) {
                 try {
-                    Class<?> clazz = Class.forName("shadersmod.client.Shaders");
-                    crosstie$optifineShaderPackLoadedField = clazz.getDeclaredField("shaderPackLoaded");
-                    crosstie$optifineShaderPackLoadedField.setAccessible(true);
+                    if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                        Class<?> clazz = Class.forName("shadersmod.client.Shaders", false, cl);
+                        crosstie$optifineShaderPackLoadedField = clazz.getDeclaredField("shaderPackLoaded");
+                        crosstie$optifineShaderPackLoadedField.setAccessible(true);
+                    }
                 } catch (Throwable ignored) {
                 }
             }

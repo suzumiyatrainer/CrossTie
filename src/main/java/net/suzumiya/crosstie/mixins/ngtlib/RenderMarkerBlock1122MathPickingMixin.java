@@ -7,6 +7,7 @@ import net.suzumiya.crosstie.utils.TrueGL;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -64,17 +65,37 @@ public class RenderMarkerBlock1122MathPickingMixin {
     private static int crosstie$savedTextureId = 0;
     private static boolean crosstie$textureStateRedirected = false;
 
+    @Unique
+    private static boolean crosstie$optifineShaderChecked = false;
+    @Unique
+    private static java.lang.reflect.Field crosstie$optifineShaderPackLoadedField = null;
+
     private static boolean crosstie$isShaderEnabled() {
         if (jp.ngt.ngtlib.util.NGTUtilClient.usingShader()) {
             return true;
         }
-        try {
-            Class<?> clazz = Class.forName("shadersmod.client.Shaders");
-            java.lang.reflect.Field field = clazz.getDeclaredField("shaderPackLoaded");
-            return field.getBoolean(null);
-        } catch (Throwable t) {
-            return false;
+        if (!crosstie$optifineShaderChecked) {
+            crosstie$optifineShaderChecked = true;
+            try {
+                ClassLoader cl = RenderMarkerBlock1122.class.getClassLoader();
+                if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                    Class<?> clazz = Class.forName("shadersmod.client.Shaders", false, cl);
+                    java.lang.reflect.Field field = clazz.getDeclaredField("shaderPackLoaded");
+                    field.setAccessible(true);
+                    crosstie$optifineShaderPackLoadedField = field;
+                }
+            } catch (Throwable ignored) {
+                crosstie$optifineShaderPackLoadedField = null;
+            }
         }
+        if (crosstie$optifineShaderPackLoadedField != null) {
+            try {
+                return crosstie$optifineShaderPackLoadedField.getBoolean(null);
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+        return false;
     }
 
     @Redirect(method = "renderAnchorLine", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDisable(I)V", remap = false))

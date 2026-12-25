@@ -234,7 +234,14 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             }
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.ngtlib.")) {
             boolean hasNgtLib = isModPresent("NGTLib");
-            if (mixinClassName.endsWith(".TextureSetMixin")
+            if (mixinClassName.endsWith(".NGTTextScriptRedirectMixin")
+                    || mixinClassName.endsWith(".NGTFileLoaderScriptRedirectMixin")) {
+                boolean hasAngelicaGlsm = isModPresent("AngelicaGlsm");
+                boolean hasLwjgl3ify = isModPresent("lwjgl3ify");
+                shouldApply = isClient && hasNgtLib && (hasAngelicaGlsm || hasLwjgl3ify);
+                debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib
+                        + ", AngelicaGlsm=" + hasAngelicaGlsm + ", lwjgl3ify=" + hasLwjgl3ify;
+            } else if (mixinClassName.endsWith(".TextureSetMixin")
                     || mixinClassName.endsWith(".GLHelperCleanupMixin")
                     || mixinClassName.endsWith(".GLHelperNestedCompileGuardMixin")
                     || mixinClassName.endsWith(".NGTTessellatorDrawVertexArrayFixMixin")
@@ -501,8 +508,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         // KaizPatch / NGTScriptUtil
         if (isModPresent("NGTScriptUtil")) {
             mixins.add("kaizpatch.ScriptUtilInvocableCacheMixin");
-            if (isClient && isModPresent("AngelicaGlsm") && isModPresent("KaizPatch")) {
-                mixins.add("kaizpatch.AngelicaScriptTransformCacheMixin");
+            if (isClient && isModPresent("AngelicaGlsm")) {
+                if (isModPresent("KaizPatch")) {
+                    mixins.add("kaizpatch.AngelicaScriptTransformCacheMixin");
+                }
                 if (isModPresent("RTM")) {
                     mixins.add("kaizpatch.ModelPackManagerScriptRedirectMixin");
                 }
@@ -707,6 +716,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
                 mixins.add("ngtlib.NGTClientProxyDistanceMixin");
                 mixins.add("minecraft.TileEntityRendererDispatcherDistanceMixin");
+                if (isModPresent("AngelicaGlsm") || isModPresent("lwjgl3ify")) {
+                    mixins.add("ngtlib.NGTTextScriptRedirectMixin");
+                    mixins.add("ngtlib.NGTFileLoaderScriptRedirectMixin");
+                }
             }
             if (isModPresent("DistantHorizons")) {
                 mixins.add("minecraft.WorldDhReadSetMixin");

@@ -5,6 +5,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 import net.minecraft.client.Minecraft;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
+import net.suzumiya.crosstie.network.CrossTiePacketHandler;
+import net.suzumiya.crosstie.network.MessageRequestImagePreview;
 
 /**
  * チャット内の画像クリックイベント等から呼び出され、
@@ -20,7 +22,7 @@ public class CommandViewImage extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/crosstieview <url> [filename]";
+        return "/crosstieview <url|#id> [filename]";
     }
 
     @Override
@@ -39,12 +41,30 @@ public class CommandViewImage extends CommandBase {
             return;
         }
 
-        String url = args[0];
-        String filename = (args.length > 1) ? args[1] : "image.png";
+        String target = args[0];
+        if (target.startsWith("#")) {
+            // 短縮トークン ID はサーバー側レジストリへ問い合わせて完全な URL を取得する
+            CrossTiePacketHandler.INSTANCE.sendToServer(new MessageRequestImagePreview(target));
+            return;
+        }
 
+        // スペースを含むファイル名にも対応して args[1..] を結合
+        String filename = "image.png";
+        if (args.length > 1) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 1; i < args.length; i++) {
+                if (i > 1) {
+                    sb.append(' ');
+                }
+                sb.append(args[i]);
+            }
+            filename = sb.toString();
+        }
+
+        final String finalFilename = filename;
         // メインスレッドで GUI を開く
         Minecraft.getMinecraft().func_152344_a(() -> {
-            Minecraft.getMinecraft().displayGuiScreen(new GuiImagePreview(url, filename));
+            Minecraft.getMinecraft().displayGuiScreen(new GuiImagePreview(target, finalFilename));
         });
     }
 }

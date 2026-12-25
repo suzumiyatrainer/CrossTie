@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = RenderGlobal.class, priority = 500)
 public abstract class AngelicaCloudRenderingFixMixin {
 
-    @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
     private void crosstie$useShaderClouds(float partialTicks, CallbackInfo ci) {
         if (!CrossTieConfig.fixAngelicaCloudRendering) {
             return;
@@ -24,7 +24,7 @@ public abstract class AngelicaCloudRenderingFixMixin {
         }
     }
 
-    @Inject(method = "renderCloudsFancy", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "renderCloudsFancy", at = @At("HEAD"), cancellable = true, require = 0)
     private void crosstie$skipVanillaFancyClouds(float partialTicks, CallbackInfo ci) {
         if (!CrossTieConfig.fixAngelicaCloudRendering) {
             return;
@@ -35,7 +35,7 @@ public abstract class AngelicaCloudRenderingFixMixin {
         }
     }
 
-    @Inject(method = "renderCloudsFast", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "renderCloudsFast", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void crosstie$skipVanillaFastClouds(float partialTicks, CallbackInfo ci) {
         if (!CrossTieConfig.fixAngelicaCloudRendering) {
             return;

@@ -2,7 +2,7 @@
 	{
 		"modid": "${modId}",
 		"name": "${modName}",
-		"description": "RealTrainMod Optimizer Mod",
+		"description": "Performance optimizer, compatibility fix suite, Distant Horizons far proxy, and Discord integration for RealTrainMod (1.7.10).",
 		"version": "${modVersion}",
 		"mcversion": "${minecraftVersion}",
 		"url": "https://github.com/suzumiyatrainer/CrossTie",

@@ -1,11 +1,14 @@
 package net.suzumiya.crosstie.mixins.angelica;
 
+import net.coderbot.iris.shaderpack.materialmap.BlockEntry;
 import net.coderbot.iris.shaderpack.materialmap.NamespacedId;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
+import net.minecraft.util.RegistryNamespaced;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(targets = "net.coderbot.iris.block_rendering.BlockMaterialMapping", remap = false)
@@ -20,6 +23,41 @@ public abstract class AngelicaBlockMaterialMappingCaseFixMixin {
      */
     @Inject(method = "resolveBlockOrNull", at = @At("HEAD"), cancellable = true)
     private static void crosstie$resolveBlockCaseSensitive(NamespacedId id, CallbackInfoReturnable<Block> cir) {
+        Block found = crosstie$lookupBlockCaseInsensitive(id);
+        if (found != null) {
+            cir.setReturnValue(found);
+        }
+    }
+
+    /**
+     * Angelica 2.2.61+ の addTileEntityEntry は resolveBlockOrNull を通さずに
+     * ResourceLocation 経由で Block.blockRegistry.getObject(...) を呼ぶため、
+     * 未ヒット時のみ大文字小文字を無視した検索にフォールバックします。
+     */
+    @Redirect(
+            method = "addTileEntityEntry",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/util/RegistryNamespaced;getObject(Ljava/lang/Object;)Ljava/lang/Object;"
+            ),
+            require = 0
+    )
+    private static Object crosstie$resolveTileEntityBlockCaseSensitive(RegistryNamespaced registry, Object key,
+            BlockEntry entry) {
+        Object blockObj = registry.getObject(key);
+        if (blockObj instanceof Block && blockObj != Blocks.air) {
+            return blockObj;
+        }
+        if (entry != null && entry.id() != null) {
+            Block found = crosstie$lookupBlockCaseInsensitive(entry.id());
+            if (found != null) {
+                return found;
+            }
+        }
+        return blockObj;
+    }
+
+    private static Block crosstie$lookupBlockCaseInsensitive(NamespacedId id) {
         String queryNamespace = id.getNamespace();
         String queryName = id.getName();
 
@@ -33,20 +71,19 @@ public abstract class AngelicaBlockMaterialMappingCaseFixMixin {
                     if (regNamespace.equalsIgnoreCase(queryNamespace) && regName.equalsIgnoreCase(queryName)) {
                         Object blockObj = Block.blockRegistry.getObject(key);
                         if (blockObj instanceof Block && blockObj != Blocks.air) {
-                            cir.setReturnValue((Block) blockObj);
-                            return;
+                            return (Block) blockObj;
                         }
                     }
                 } else {
                     if (key.equalsIgnoreCase(queryName)) {
                         Object blockObj = Block.blockRegistry.getObject(key);
                         if (blockObj instanceof Block && blockObj != Blocks.air) {
-                            cir.setReturnValue((Block) blockObj);
-                            return;
+                            return (Block) blockObj;
                         }
                     }
                 }
             }
         }
+        return null;
     }
 }

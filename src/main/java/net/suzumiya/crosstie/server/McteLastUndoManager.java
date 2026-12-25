@@ -4,9 +4,12 @@ import jp.ngt.mcte.editor.Editor;
 import jp.ngt.mcte.editor.EditorManager;
 import jp.ngt.mcte.editor.WorldSnapshot;
 import jp.ngt.ngtlib.block.BlockSet;
-import jp.ngt.ngtlib.io.NGTLog;
 import net.minecraft.block.BlockLeavesBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.World;
 
 import java.lang.ref.WeakReference;
@@ -136,7 +139,12 @@ public final class McteLastUndoManager {
         } finally {
             endUndoRestore();
         }
-        NGTLog.sendChatMessage(player, "§a[CrossTie-MCTE] 直前の操作をUndoしました");
+        ChatComponentText root = new ChatComponentText("[CrossTie-MCTE] ");
+        root.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_AQUA));
+        ChatComponentTranslation body = new ChatComponentTranslation("crosstie.mcte.undo_done");
+        body.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GREEN));
+        root.appendSibling(body);
+        player.addChatMessage(root);
         return true;
     }
 

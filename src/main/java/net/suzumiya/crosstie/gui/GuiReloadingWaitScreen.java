@@ -13,8 +13,9 @@ public class GuiReloadingWaitScreen extends GuiScreen {
 
     public volatile boolean hasError = false;
 
-    private int totalModels = -1;
-    private int loadedModels = 0;
+    private volatile int totalModels = -1;
+    private volatile int loadedModels = 0;
+    private float displayedProgress = 0.0f;
     private int updateTimer = 0;
 
     public GuiReloadingWaitScreen(Thread loadingThread) {
@@ -55,17 +56,33 @@ public class GuiReloadingWaitScreen extends GuiScreen {
             if (!this.hasError) {
                 try {
                     net.minecraft.util.ResourceLocation soundLoc = new net.minecraft.util.ResourceLocation("crosstie", "sounds/rtmreloaded.wav");
-                    java.io.InputStream is = this.mc.getResourceManager().getResource(soundLoc).getInputStream();
-                    javax.sound.sampled.AudioInputStream audioIn = javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.BufferedInputStream(is));
-                    javax.sound.sampled.Clip clip = javax.sound.sampled.AudioSystem.getClip();
+                    final java.io.InputStream is = this.mc.getResourceManager().getResource(soundLoc).getInputStream();
+                    final javax.sound.sampled.AudioInputStream audioIn = javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.BufferedInputStream(is));
+                    final javax.sound.sampled.Clip clip = javax.sound.sampled.AudioSystem.getClip();
                     clip.open(audioIn);
-                    
+
                     if (clip.isControlSupported(javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
                         javax.sound.sampled.FloatControl gainControl = (javax.sound.sampled.FloatControl) clip.getControl(javax.sound.sampled.FloatControl.Type.MASTER_GAIN);
                         float dB = (float) (20.0 * Math.log10(0.9));
                         gainControl.setValue(dB);
                     }
-                    
+
+                    clip.addLineListener(event -> {
+                        if (event.getType() == javax.sound.sampled.LineEvent.Type.STOP) {
+                            try {
+                                clip.close();
+                            } catch (Exception ignored) {
+                            }
+                            try {
+                                audioIn.close();
+                            } catch (Exception ignored) {
+                            }
+                            try {
+                                is.close();
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    });
                     clip.start();
                 } catch (Exception e) {
                     net.suzumiya.crosstie.CrossTie.LOGGER.error("Failed to play completion sound using standard Java audio, falling back to Minecraft sound engine", e);
@@ -78,7 +95,7 @@ public class GuiReloadingWaitScreen extends GuiScreen {
 
         if (!this.isFinished) {
             this.updateTimer++;
-            if (this.updateTimer >= 100) { // 5秒ごと (20 TPS * 5 = 100 ticks)
+            if (this.updateTimer >= 10) { // 0.5秒ごと (20 TPS * 0.5 = 10 ticks)
                 this.updateTimer = 0;
                 try {
                     java.lang.reflect.Field mapField = jp.ngt.rtm.modelpack.ModelPackManager.class.getDeclaredField("allModelSetMap");
@@ -106,10 +123,11 @@ public class GuiReloadingWaitScreen extends GuiScreen {
         String message;
         int color = 0xFFFFFF;
         if (this.hasError) {
-            message = "予期せぬエラーが発生しました、ログをご確認ください。";
+            message = I18n.format("crosstie.gui.reloadPacks.error");
             color = 0xFF5555; // Red
         } else if (this.isFinished) {
             message = I18n.format("crosstie.gui.reloadPacks.done");
+            color = 0x77EE99; // Soft Green
         } else {
             message = I18n.format("crosstie.gui.reloadPacks.wait");
         }
@@ -134,22 +152,31 @@ public class GuiReloadingWaitScreen extends GuiScreen {
             String cacheMsg = net.minecraft.client.resources.I18n.format(cacheMsgKey);
             this.drawCenteredString(this.fontRendererObj, cacheMsg, this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         } else if (!this.isFinished && this.totalModels > 0) {
-            int barWidth = 200;
-            int barHeight = 10;
+            int barWidth = Math.min(260, this.width - 40);
+            int barHeight = 12;
             int x = (this.width - barWidth) / 2;
-            int y = this.height / 2 + 10;
-            
-            drawRect(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, 0xFF000000);
-            drawRect(x, y, x + barWidth, y + barHeight, 0xFF222222);
-            
-            float progress = Math.min(1.0f, (float) this.loadedModels / this.totalModels);
-            int filledWidth = (int) (barWidth * progress);
-            drawRect(x, y, x + filledWidth, y + barHeight, 0xFFBFE4EB);
-            
-            String progressText = String.format("%.1f%%", progress * 100.0f);
-            this.drawCenteredString(this.fontRendererObj, progressText, this.width / 2, y + barHeight + 5, 0xFFFFFF);
+            int y = this.height / 2 + 8;
+
+            float targetProgress = Math.min(1.0f, (float) this.loadedModels / this.totalModels);
+            this.displayedProgress += (targetProgress - this.displayedProgress) * 0.15f;
+            if (Math.abs(targetProgress - this.displayedProgress) < 0.002f) {
+                this.displayedProgress = targetProgress;
+            }
+
+            drawRect(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, 0xFF445566);
+            drawRect(x, y, x + barWidth, y + barHeight, 0xFF1A1D24);
+
+            int filledWidth = (int) (barWidth * this.displayedProgress);
+            if (filledWidth > 0) {
+                this.drawGradientRect(x, y, x + filledWidth, y + barHeight, 0xFF7FD4E6, 0xFF4CA8C2);
+            }
+
+            int shownLoaded = Math.min(this.loadedModels, this.totalModels);
+            String pctStr = String.format("%.1f", targetProgress * 100.0f);
+            String progressText = I18n.format("crosstie.gui.reloadPacks.progress", shownLoaded, this.totalModels, pctStr);
+            this.drawCenteredString(this.fontRendererObj, progressText, this.width / 2, y + barHeight + 6, 0xE8EEF2);
         } else if (!this.isFinished && this.totalModels == -1) {
-            String calculatingText = "Calculating total models...";
+            String calculatingText = I18n.format("crosstie.gui.reloadPacks.calculating");
             this.drawCenteredString(this.fontRendererObj, calculatingText, this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
 
@@ -160,12 +187,16 @@ public class GuiReloadingWaitScreen extends GuiScreen {
     @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id == 0 && this.isFinished) {
-            if (!this.hasError) {
-                reloadRTMTexturesFast();
-            }
-            this.mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
-            System.gc();
+            finishAndReturnToMainMenu();
         }
+    }
+
+    private void finishAndReturnToMainMenu() {
+        if (!this.hasError) {
+            reloadRTMTexturesFast();
+        }
+        this.mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
+        System.gc();
     }
 
     @SuppressWarnings("unchecked")
@@ -251,7 +282,7 @@ public class GuiReloadingWaitScreen extends GuiScreen {
     protected void keyTyped(char typedChar, int keyCode) {
         // Disable ESC to prevent closing while loading
         if (this.isFinished && keyCode == 1) {
-            this.mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
+            finishAndReturnToMainMenu();
         }
     }
 }

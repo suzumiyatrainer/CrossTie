@@ -6,13 +6,54 @@ crosstie.command.undo.player_only=이 명령어는 플레이어만 실행할 수
 crosstie.command.undo.no_mcte=MCTE가 설치되어 있지 않습니다.
 crosstie.command.undo.empty=되돌릴 수 있는 최근 MCTE 작업이 없습니다.
 
+crosstie.gui.warning.title=경고
 crosstie.gui.reloadPacks.warn_in_world=현재 월드 또는 서버에 접속 중입니다. 팩을 안전하게 다시 불러오려면 연결을 끊고 타이틀 화면으로 돌아가세요.
 crosstie.gui.reloadPacks.confirm=지금 모든 RTM 모델 팩을 다시 불러오시겠습니까?
+crosstie.gui.reloadPacks.confirm_sub=설치된 팩 수에 따라 몇 분 정도 소요될 수 있습니다.
 crosstie.gui.reloadPacks.wait=팩을 다시 불러오는 중... 최대 5분이 소요될 수 있습니다.
 crosstie.gui.reloadPacks.done=다시 불러오기 완료
+crosstie.gui.reloadPacks.error=예기치 않은 오류가 발생했습니다. 로그를 확인해 주세요.
+crosstie.gui.reloadPacks.calculating=전체 모델 수를 계산하는 중...
+crosstie.gui.reloadPacks.progress=%s / %s (%s%%)
 crosstie.gui.reloadPacks.clearing_caches=캐시를 정리하는 중...
 crosstie.gui.reloadPacks.reloading_fileloader=파일 로더를 다시 구성하는 중...
 crosstie.gui.reloadPacks.recreating_cachedpolygonmodel=폴리곤 모델 캐시를 재생성하는 중...
+
+crosstie.gui.imagePreview.loading=이미지를 불러오는 중...
+crosstie.gui.imagePreview.failed=이미지를 불러오지 못했습니다
+crosstie.gui.imagePreview.reason=사유: %s
+crosstie.gui.imagePreview.unknown_error=알 수 없는 오류
+crosstie.gui.imagePreview.open_browser_hint=[B] 키를 누르거나 '브라우저' 버튼을 클릭해 이미지를 직접 열 수 있습니다.
+crosstie.gui.imagePreview.btn_fit=화면 맞춤
+crosstie.gui.imagePreview.btn_actual=원본 (100%)
+crosstie.gui.imagePreview.btn_browser=브라우저
+crosstie.gui.imagePreview.btn_copy_url=URL 복사
+crosstie.gui.imagePreview.btn_close=닫기
+crosstie.gui.imagePreview.copied=복사됨!
+crosstie.gui.imagePreview.guide=휠: 확대/축소 | 드래그: 이동 | Z: 맞춤/원본 | B: 브라우저 | ESC: 닫기
+
+crosstie.wire.hand_only=와이어 빠른 삭제는 빈 손으로만 실행할 수 있습니다.
+crosstie.wire.cancelled_item=손에 아이템을 들어 와이어 삭제 선택이 취소되었습니다.
+crosstie.wire.first_selected=첫 번째 애자(%s, %s, %s)를 선택했습니다. 같은 키+우클릭으로 두 번째 애자를 선택하세요.
+crosstie.wire.cancelled=와이어 삭제 선택을 취소했습니다.
+crosstie.wire.request_sent=와이어 삭제 요청을 전송했습니다...
+crosstie.wire.removed=와이어를 삭제했습니다 (%s, %s, %s) ⇔ (%s, %s, %s).
+crosstie.wire.not_found=선택한 두 애자 사이에 연결된 와이어가 없습니다.
+crosstie.wire.disabled=이 서버에서는 와이어 빠른 삭제가 비활성화되어 있습니다.
+crosstie.wire.too_far=대상 애자가 너무 멉니다.
+
+crosstie.mcte.progress=%s 진행률: %s%% (%s/%s)
+crosstie.mcte.complete=%s 완료: 100%% (%s/%s)
+crosstie.mcte.blacklist_blocked=블랙리스트 블록이므로 설치를 건너뛰었습니다: %s
+crosstie.mcte.undo_done=직전 MCTE 작업을 되돌렸습니다.
+
+crosstie.discord.preview_btn=[이미지: %s (미리보기)]
+crosstie.discord.preview_hover=클릭하여 게임 화면 중앙에서 이미지를 미리 봅니다
+crosstie.discord.browser_btn=[브라우저에서 열기]
+crosstie.discord.browser_hover=웹 브라우저에서 이미지를 엽니다
+crosstie.discord.link_expired=이 이미지 미리보기 링크는 만료되었습니다.
+
+crosstie.config.title=CrossTie 설정
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=와이어 삭제 (2점 지정)
@@ -73,7 +114,7 @@ crosstie.config.enableTrainMinimalChunkLoader.tooltip=차량 주변 +3블록만 
 crosstie.config.enableSoundPreload=사운드 사전 캐싱
 crosstie.config.enableSoundPreload.tooltip=문·차임 소리를 미리 캐싱해 첫 재생 지연을 없앱니다.
 crosstie.config.enableGlassConnectedTextures=유리 연결 텍스처 (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=유리 블록 연결 텍스처를 활성화합니다(F3+T/재시작 필요).
+crosstie.config.enableGlassConnectedTextures.tooltip=유리 블록 연결 텍스처를 활성화합니다(GUI 종료 시 자동 반영).
 
 crosstie.config.farProxyEnabled=DH 원거리 프록시 렌더링
 crosstie.config.farProxyEnabled.tooltip=Distant Horizons 원거리에 RTM 설비를 경량 렌더링합니다.
@@ -83,6 +124,8 @@ crosstie.config.farProxyRenderRails=DH 원거리 레일 렌더링
 crosstie.config.farProxyRenderRails.tooltip=DH 원거리 프록시에서 대형 레일 렌더링을 전환합니다.
 crosstie.config.farProxyDebugLogging=DH 원거리 프록시 진단 로그
 crosstie.config.farProxyDebugLogging.tooltip=DH 프록시 진단 로그를 5초마다 출력합니다(재시작 불필요).
+crosstie.config.farProxyDebugOverlay=DH 원거리 디버그 오버레이
+crosstie.config.farProxyDebugOverlay.tooltip=MC/DH 경계 링과 거리 HUD를 표시합니다(재시작 불필요).
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR 스로틀
 crosstie.config.railTesrThrottleEnabled.tooltip=거리에 따라 대형 레일 렌더링 갱신 빈도를 조절합니다.
@@ -142,3 +185,6 @@ crosstie.config.fixConnectedTrainClipping=연결 차량 겹침 수정
 crosstie.config.fixConnectedTrainClipping.tooltip=위치 동기화와 편성 보정으로 연결 차량 겹침·벌어짐을 막습니다.
 crosstie.config.fixRtmOccludedLighting=RTM 매립 설비 어두워짐 개선
 crosstie.config.fixRtmOccludedLighting.tooltip=블록에 묻힌 RTM 설비가 지나치게 어두워지는 문제를 개선합니다.
+
+fml.configgui.tooltip.default=[기본값: %s]
+fml.configgui.tooltip.defaultNumeric=[범위: %s ~ %s, 기본값: %s]

@@ -237,7 +237,9 @@ public final class DhRtmProxyRenderer {
     private int frameDrawnModels = 0;
     private int frameDrawnRails = 0;
     private int lastDhDrawnRails = 0;
+    @SuppressWarnings("unused")
     private float lastDhProjM10 = 0.0F;
+    @SuppressWarnings("unused")
     private float lastDhProjM14 = 0.0F;
     private boolean inDhFboPass = false;
     private int frameWaitingModel = 0;
@@ -722,7 +724,8 @@ public final class DhRtmProxyRenderer {
 
     // Nashorn / Dynalink は実行時クラスが non-public (private) だと継承した public フィールド
     // (xCoord/yCoord/zCoord = field_145851_c/d/e 等) へのアクセスが undefined/null を返し、
-    // JS スクリプト側で Math.floor(undefined) -> NaN -> 座標 (0, 0, 0) 誤参照を起こすため必ず public にする。
+    // JS スクリプト側で Math.floor(undefined) -> NaN -> 座標 (0, 0, 0) 誤参照を起こすため必ず public
+    // にする。
     public static final class DummyLightTe extends TileEntityLight {
         @Override
         public Block getBlockType() {
@@ -2064,6 +2067,7 @@ public final class DhRtmProxyRenderer {
         double pass1FadeGuardDist = (dhFadeStart > 0.0D) ? Math.max(dhFadeStart, 32.0D) : baseVanillaInnerDist;
         double pass1FadeGuardDistSq = pass1FadeGuardDist * pass1FadeGuardDist;
         double vanillaInnerDist = Math.max(baseVanillaInnerDist - speedLeadBlocks, 48.0D);
+        @SuppressWarnings("unused")
         double vanillaInnerDistSq = vanillaInnerDist * vanillaInnerDist;
         // 描画距離 - 1 チャンク（10c なら 144m）以遠は chunkLoaded のままでも必ずパス 2（farPlane 拡張）で描画
         int farPassStartChunks = Math.max(clientChunks - 1, 2);
@@ -2732,7 +2736,8 @@ public final class DhRtmProxyRenderer {
         GL11.glTranslatef((float) rx + 0.5F, (float) ry + 0.5F, (float) rz + 0.5F);
 
         if (proxy.kind == ProxyKind.CONNECTOR) {
-            // RenderElectricalWiring#renderConnector と同一の変換順（offset → scale → roll → pitch → yaw → meta%6 向き）。
+            // RenderElectricalWiring#renderConnector と同一の変換順（offset → scale → roll → pitch
+            // → yaw → meta%6 向き）。
             // 汎用 Machine 用のメタ回転・-0.5 平行移動を適用すると、側面設置の碍子が潰れて崩れる。
             GL11.glTranslatef(proxy.offsetX, proxy.offsetY, proxy.offsetZ);
             if (proxy.scale != 1.0F && proxy.scale > 0.0F) {
@@ -2764,50 +2769,50 @@ public final class DhRtmProxyRenderer {
                 break;
             }
         } else {
-        if (proxy.rotateByMeta) {
-            switch (proxy.meta) {
-            case 0:
-                GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
-                break;
-            case 2:
-                GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
-                break;
-            case 3:
-                GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
-                break;
-            case 4:
-                GL11.glRotatef(90.0F, 0.0F, 0.0F, 1.0F);
-                break;
-            case 5:
-                GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
-                break;
-            default:
-                break;
+            if (proxy.rotateByMeta) {
+                switch (proxy.meta) {
+                case 0:
+                    GL11.glRotatef(180.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                case 2:
+                    GL11.glRotatef(-90.0F, 1.0F, 0.0F, 0.0F);
+                    break;
+                case 3:
+                    GL11.glRotatef(90.0F, 1.0F, 0.0F, 0.0F);
+                    break;
+                case 4:
+                    GL11.glRotatef(90.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                case 5:
+                    GL11.glRotatef(-90.0F, 0.0F, 0.0F, 1.0F);
+                    break;
+                default:
+                    break;
+                }
             }
-        }
 
-        // RenderOrnament は (x+0.5, y+0.5, z+0.5) を原点とし -0.5F を引かない（引くと0.5m下にズレて二重描画になる）
-        if (proxy.kind != ProxyKind.ORNAMENT) {
-            GL11.glTranslatef(0.0F, -0.5F, 0.0F);
-        }
-        GL11.glTranslatef(proxy.offsetX, proxy.offsetY, proxy.offsetZ);
+            // RenderOrnament は (x+0.5, y+0.5, z+0.5) を原点とし -0.5F を引かない（引くと0.5m下にズレて二重描画になる）
+            if (proxy.kind != ProxyKind.ORNAMENT) {
+                GL11.glTranslatef(0.0F, -0.5F, 0.0F);
+            }
+            GL11.glTranslatef(proxy.offsetX, proxy.offsetY, proxy.offsetZ);
 
-        if (proxy.scale != 1.0F && proxy.scale > 0.0F) {
-            GL11.glScalef(proxy.scale, proxy.scale, proxy.scale);
-        }
-        if (proxy.roll != 0.0F) {
-            GL11.glRotatef(proxy.roll, 0.0F, 0.0F, 1.0F);
-        }
-        if (proxy.pitch != 0.0F) {
-            GL11.glRotatef(proxy.pitch, 1.0F, 0.0F, 0.0F);
-        }
-        float yaw = proxy.yaw;
-        if (proxy.rotateByMeta && proxy.meta == 0) {
-            yaw = -yaw;
-        }
-        if (yaw != 0.0F) {
-            GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
-        }
+            if (proxy.scale != 1.0F && proxy.scale > 0.0F) {
+                GL11.glScalef(proxy.scale, proxy.scale, proxy.scale);
+            }
+            if (proxy.roll != 0.0F) {
+                GL11.glRotatef(proxy.roll, 0.0F, 0.0F, 1.0F);
+            }
+            if (proxy.pitch != 0.0F) {
+                GL11.glRotatef(proxy.pitch, 1.0F, 0.0F, 0.0F);
+            }
+            float yaw = proxy.yaw;
+            if (proxy.rotateByMeta && proxy.meta == 0) {
+                yaw = -yaw;
+            }
+            if (yaw != 0.0F) {
+                GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
+            }
         }
 
         if (!proxy.doCulling) {
@@ -2842,6 +2847,7 @@ public final class DhRtmProxyRenderer {
         }
     }
 
+    @SuppressWarnings("null")
     private void renderScriptedOrnamentProxy(TileProxy proxy, ModelSetOrnamentClient modelSet, ModelObject modelObj,
             TileEntity liveTe, World world, double rx, double ry, double rz, int pass) {
         ModelConfig cfg = modelSet.getConfig();
@@ -3504,8 +3510,9 @@ public final class DhRtmProxyRenderer {
                         : null;
                 String belowStr = (belowSnap != null) ? (belowSnap.blockName + ":" + belowSnap.meta) : "MISS";
                 String state = "live=" + (liveTe != null) + ",dh=" + inDhFboPass + ",sub=" + proxy.machineSubKind
-                        + ",snap=" + (snapEntry != null && snapEntry.snapshots != null ? snapEntry.snapshots.size() : -1)
-                        + ",ovr=" + (overrideMap != null ? overrideMap.size() : -1) + ",below=" + belowStr;
+                        + ",snap="
+                        + (snapEntry != null && snapEntry.snapshots != null ? snapEntry.snapshots.size() : -1) + ",ovr="
+                        + (overrideMap != null ? overrideMap.size() : -1) + ",below=" + belowStr;
                 if (!state.equals(lastDynDiagState.get(boxedPos))) {
                     lastDynDiagState.put(boxedPos, state);
                     CrossTie.LOGGER.info("[CrossTie-DH-Proxy] DynDiag {} ({},{},{}) {}", mName, proxy.x, proxy.y,

@@ -138,6 +138,7 @@ public class CrossTie {
             net.suzumiya.crosstie.server.McteLastUndoManager.clear();
         }
         net.suzumiya.crosstie.discord.DiscordManager.onServerStopping(event);
+        net.suzumiya.crosstie.discord.DiscordImageLinkRegistry.clear();
     }
 
     @cpw.mods.fml.common.network.NetworkCheckHandler

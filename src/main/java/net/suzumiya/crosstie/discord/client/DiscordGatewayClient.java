@@ -13,6 +13,7 @@ import io.netty.handler.codec.http.websocketx.*;
 import io.netty.handler.ssl.SslHandler;
 import net.suzumiya.crosstie.CrossTie;
 import net.suzumiya.crosstie.discord.DiscordConfig;
+import net.suzumiya.crosstie.discord.DiscordImageLinkRegistry;
 import net.suzumiya.crosstie.discord.DiscordMessageQueue;
 import net.suzumiya.crosstie.discord.DiscordRoleManager;
 
@@ -21,6 +22,7 @@ import com.google.gson.JsonElement;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.event.HoverEvent;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 
@@ -497,25 +499,32 @@ public final class DiscordGatewayClient {
 
                 ChatComponentText rootComp = new ChatComponentText(baseFormatted);
 
-                // 画像プレビューリンクコンポーネントを追加
+                // 画像プレビューリンクコンポーネントを追加 (100文字制限回避のため短縮IDを使用)
                 for (ImageAttachment img : images) {
-                    ChatComponentText previewBtn = new ChatComponentText("\n §b[🖼 " + img.filename + " (クリックでプレビュー)]");
+                    String linkId = DiscordImageLinkRegistry.register(img.url, img.filename);
+
+                    rootComp.appendSibling(new ChatComponentText("\n "));
+                    ChatComponentTranslation previewBtn = new ChatComponentTranslation("crosstie.discord.preview_btn", img.filename);
                     ChatStyle pStyle = new ChatStyle();
                     pStyle.setColor(EnumChatFormatting.AQUA);
                     pStyle.setUnderlined(true);
-                    pStyle.setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/crosstieview " + img.url + " " + img.filename));
-                    pStyle.setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                            new ChatComponentText("§eクリックしてゲーム画面中央に拡大プレビュー表示します\n§7URL: " + img.url)));
+                    pStyle.setChatClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/crosstieview #" + linkId));
+                    ChatComponentTranslation hoverMain = new ChatComponentTranslation("crosstie.discord.preview_hover");
+                    hoverMain.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.YELLOW));
+                    hoverMain.appendSibling(new ChatComponentText("\n§7" + img.filename));
+                    pStyle.setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hoverMain));
                     previewBtn.setChatStyle(pStyle);
                     rootComp.appendSibling(previewBtn);
 
-                    ChatComponentText browserBtn = new ChatComponentText(" §7[ブラウザで開く]");
+                    rootComp.appendSibling(new ChatComponentText(" "));
+                    ChatComponentTranslation browserBtn = new ChatComponentTranslation("crosstie.discord.browser_btn");
                     ChatStyle bStyle = new ChatStyle();
                     bStyle.setColor(EnumChatFormatting.GRAY);
                     bStyle.setUnderlined(true);
                     bStyle.setChatClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, img.url));
-                    bStyle.setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                            new ChatComponentText("§7ブラウザで画像を開きます")));
+                    ChatComponentTranslation browserHover = new ChatComponentTranslation("crosstie.discord.browser_hover");
+                    browserHover.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.GRAY));
+                    bStyle.setChatHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, browserHover));
                     browserBtn.setChatStyle(bStyle);
                     rootComp.appendSibling(browserBtn);
                 }

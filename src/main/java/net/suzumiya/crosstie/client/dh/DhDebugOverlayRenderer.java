@@ -120,11 +120,12 @@ public final class DhDebugOverlayRenderer {
         ScaledResolution sr = event.resolution;
         FontRenderer fr = mc.fontRenderer;
         int textW = fr.getStringWidth(line);
-        int x = (sr.getScaledWidth() - textW) / 2;
-        int y = sr.getScaledHeight() - 52;
+        int x = Math.max(6, (sr.getScaledWidth() - textW) / 2);
+        int y = 8;
 
-        Gui.drawRect(x - 4, y - 2, x + textW + 4, y + fr.FONT_HEIGHT + 2, 0x90000000);
-        fr.drawStringWithShadow(line, x, y, 0xFFE8E8E8);
+        Gui.drawRect(x - 5, y - 3, x + textW + 5, y + fr.FONT_HEIGHT + 3, 0xA810141C);
+        Gui.drawRect(x - 5, y - 3, x + textW + 5, y - 2, 0xFF56B6C2);
+        fr.drawStringWithShadow(line, x, y, 0xFFE8EEF2);
     }
 
     private static void drawHorizontalRing(double radius, double relY) {

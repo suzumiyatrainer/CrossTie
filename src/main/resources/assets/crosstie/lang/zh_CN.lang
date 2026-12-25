@@ -6,13 +6,54 @@ crosstie.command.undo.player_only=此命令只能由玩家执行。
 crosstie.command.undo.no_mcte=未安装 MCTE，无法执行。
 crosstie.command.undo.empty=没有可撤销的最近 MCTE 操作。
 
+crosstie.gui.warning.title=警告
 crosstie.gui.reloadPacks.warn_in_world=您当前正在世界或服务器中。请断开连接并返回标题画面以安全重载。
 crosstie.gui.reloadPacks.confirm=确定要现在重载所有RTM模型包吗？
+crosstie.gui.reloadPacks.confirm_sub=根据已安装的模型包数量，此过程可能需要数分钟。
 crosstie.gui.reloadPacks.wait=正在重新加载，可能需要长达5分钟。
 crosstie.gui.reloadPacks.done=重新加载完成
+crosstie.gui.reloadPacks.error=发生意外错误，请检查日志。
+crosstie.gui.reloadPacks.calculating=正在计算模型总数...
+crosstie.gui.reloadPacks.progress=%s / %s (%s%%)
 crosstie.gui.reloadPacks.clearing_caches=正在清理缓存...
 crosstie.gui.reloadPacks.reloading_fileloader=正在重建文件加载器...
 crosstie.gui.reloadPacks.recreating_cachedpolygonmodel=正在重建多边形模型缓存...
+
+crosstie.gui.imagePreview.loading=正在加载图片...
+crosstie.gui.imagePreview.failed=图片加载失败
+crosstie.gui.imagePreview.reason=原因: %s
+crosstie.gui.imagePreview.unknown_error=未知错误
+crosstie.gui.imagePreview.open_browser_hint=按 [B] 键或点击“浏览器”按钮直接打开图片。
+crosstie.gui.imagePreview.btn_fit=适应屏幕
+crosstie.gui.imagePreview.btn_actual=原图 (100%)
+crosstie.gui.imagePreview.btn_browser=浏览器
+crosstie.gui.imagePreview.btn_copy_url=复制链接
+crosstie.gui.imagePreview.btn_close=关闭
+crosstie.gui.imagePreview.copied=已复制!
+crosstie.gui.imagePreview.guide=滚轮: 缩放 | 拖动: 移动 | Z: 适应/原图 | B: 浏览器 | ESC: 关闭
+
+crosstie.wire.hand_only=快速拆除导线只能空手执行。
+crosstie.wire.cancelled_item=因手持物品，已取消导线拆除选择。
+crosstie.wire.first_selected=已选择第1个绝缘子 (%s, %s, %s)。请按住快捷键并右键点击第2个绝缘子。
+crosstie.wire.cancelled=已取消导线拆除选择。
+crosstie.wire.request_sent=已发送导线拆除请求...
+crosstie.wire.removed=已拆除 (%s, %s, %s) ⇔ (%s, %s, %s) 之间的导线。
+crosstie.wire.not_found=所选绝缘子之间未找到导线连接。
+crosstie.wire.disabled=此服务器已禁用快速拆除导线功能。
+crosstie.wire.too_far=目标绝缘子距离过远。
+
+crosstie.mcte.progress=%s 进度: %s%% (%s/%s)
+crosstie.mcte.complete=%s 完成: 100%% (%s/%s)
+crosstie.mcte.blacklist_blocked=已跳过黑名单方块: %s
+crosstie.mcte.undo_done=已撤销上一次 MCTE 操作。
+
+crosstie.discord.preview_btn=[图片: %s (预览)]
+crosstie.discord.preview_hover=点击在游戏画面中央放大预览图片
+crosstie.discord.browser_btn=[在浏览器中打开]
+crosstie.discord.browser_hover=在网页浏览器中打开图片
+crosstie.discord.link_expired=此图片预览链接已过期。
+
+crosstie.config.title=CrossTie 配置
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=快速拆除导线 (两点指定)
@@ -73,7 +114,7 @@ crosstie.config.enableTrainMinimalChunkLoader.tooltip=仅加载列车周围 +3 �
 crosstie.config.enableSoundPreload=声音预缓存
 crosstie.config.enableSoundPreload.tooltip=预缓存车门与提示音以消除首次播放卡顿。
 crosstie.config.enableGlassConnectedTextures=玻璃连接纹理 (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=启用玻璃方块连接纹理(需 F3+T 或重启生效)。
+crosstie.config.enableGlassConnectedTextures.tooltip=启用玻璃方块连接纹理(关闭设置界面时自动生效)。
 
 crosstie.config.farProxyEnabled=DH 远景代理渲染
 crosstie.config.farProxyEnabled.tooltip=在 Distant Horizons 远景轻量渲染 RTM 设施。
@@ -83,6 +124,8 @@ crosstie.config.farProxyRenderRails=DH 远景轨道渲染
 crosstie.config.farProxyRenderRails.tooltip=切换是否在 DH 远景代理中渲染大型轨道。
 crosstie.config.farProxyDebugLogging=DH 远景代理诊断日志
 crosstie.config.farProxyDebugLogging.tooltip=每 5 秒输出 DH 远景代理诊断日志(无需重启)。
+crosstie.config.farProxyDebugOverlay=DH 远景调试覆盖层
+crosstie.config.farProxyDebugOverlay.tooltip=显示 MC/DH 边界环与距离 HUD(无需重启)。
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR 节流
 crosstie.config.railTesrThrottleEnabled.tooltip=按距离自动降低大型轨道的渲染更新频率。
@@ -142,3 +185,6 @@ crosstie.config.fixConnectedTrainClipping=修复连挂车辆穿模
 crosstie.config.fixConnectedTrainClipping.tooltip=通过位置与编组同步修正防止连挂车穿模分离。
 crosstie.config.fixRtmOccludedLighting=改善 RTM 埋没设备变暗
 crosstie.config.fixRtmOccludedLighting.tooltip=改善被方块埋没的 RTM 设备光照过暗问题。
+
+fml.configgui.tooltip.default=[默认值: %s]
+fml.configgui.tooltip.defaultNumeric=[范围: %s ~ %s, 默认值: %s]

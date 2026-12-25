@@ -41,10 +41,13 @@ public abstract class NGTTessellatorOptiFineShaderMixin {
         if (!crosstie$shaderFieldLookupDone) {
             crosstie$shaderFieldLookupDone = true;
             try {
-                Class<?> clazz = Class.forName("shadersmod.client.Shaders");
-                java.lang.reflect.Field field = clazz.getDeclaredField("shaderPackLoaded");
-                field.setAccessible(true);
-                crosstie$shaderPackLoadedField = field;
+                ClassLoader cl = NGTTessellator.class.getClassLoader();
+                if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                    Class<?> clazz = Class.forName("shadersmod.client.Shaders", false, cl);
+                    java.lang.reflect.Field field = clazz.getDeclaredField("shaderPackLoaded");
+                    field.setAccessible(true);
+                    crosstie$shaderPackLoadedField = field;
+                }
             } catch (Throwable ignored) {}
         }
         if (crosstie$shaderPackLoadedField != null) {

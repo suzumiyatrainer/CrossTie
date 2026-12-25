@@ -23,6 +23,7 @@ public final class ScriptUtilFallback {
     private static final boolean DEBUG_MODE = false;
     private static volatile boolean lwjgl3ifyKeyboardCallRedirectLogged;
     private static volatile boolean scriptProbeLogged;
+    private static volatile Boolean lwjgl3ifyPresentCache;
     private static final Pattern LEGACY_KEYBOARD_IS_KEY_DOWN = Pattern
             .compile("(?<![a-zA-Z0-9_$])(?:[a-zA-Z0-9_$]+\\s*\\.\\s*)*Keyboard\\s*\\.\\s*isKeyDown\\s*\\(");
     private static final Pattern LEGACY_MOUSE_IS_BUTTON_DOWN = Pattern
@@ -44,6 +45,7 @@ public final class ScriptUtilFallback {
     public static ScriptEngine doScript(String script, String fileName) {
         debugFirstScript(script);
         script = redirectLwjgl3ifyKeyboardCalls(script);
+        script = net.suzumiya.crosstie.utils.ScriptGlRedirector.transform(script);
         ScriptEngine engine = createScriptEngine();
         try {
             engine.put(ScriptEngine.FILENAME, fileName);
@@ -70,6 +72,10 @@ public final class ScriptUtilFallback {
     @SuppressWarnings("unused")
     public static String redirectLwjgl3ifyKeyboardCalls(String script) {
         if (script == null) {
+            return script;
+        }
+
+        if (script.indexOf("Keyboard") < 0 && script.indexOf("Mouse") < 0) {
             return script;
         }
 
@@ -101,6 +107,10 @@ public final class ScriptUtilFallback {
     }
 
     private static boolean isLwjgl3ifyPresent() {
+        Boolean cached = lwjgl3ifyPresentCache;
+        if (cached != null) {
+            return cached.booleanValue();
+        }
         ClassLoader[] loaders = { Launch.classLoader, Thread.currentThread().getContextClassLoader(),
                 ScriptUtilFallback.class.getClassLoader(), ClassLoader.getSystemClassLoader() };
         for (ClassLoader loader : loaders) {
@@ -109,6 +119,7 @@ public final class ScriptUtilFallback {
             }
             try {
                 Class.forName("org.lwjglx.input.Keyboard", false, loader);
+                lwjgl3ifyPresentCache = Boolean.TRUE;
                 return true;
             } catch (ClassNotFoundException ignored) {
                 // Try the next loader.
@@ -116,6 +127,7 @@ public final class ScriptUtilFallback {
                 // A partially installed lwjgl3ify should not break unrelated scripts.
             }
         }
+        lwjgl3ifyPresentCache = Boolean.FALSE;
         return false;
     }
 

@@ -25,5 +25,7 @@ public class CrossTiePacketHandler {
         INSTANCE.registerMessage(MessageFarTeSyncHandler.class, MessageFarTeSync.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageFarTeStateDelta.Handler.class, MessageFarTeStateDelta.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageRegisterReadSet.Handler.class, MessageRegisterReadSet.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageRequestImagePreview.Handler.class, MessageRequestImagePreview.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageOpenImagePreview.Handler.class, MessageOpenImagePreview.class, packetId++, Side.CLIENT);
     }
 }

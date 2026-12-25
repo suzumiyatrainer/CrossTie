@@ -6,13 +6,54 @@ crosstie.command.undo.player_only=このコマンドはプレイヤーからの�
 crosstie.command.undo.no_mcte=MCTE が導入されていないため実行できません。
 crosstie.command.undo.empty=Undo 可能な直前の MCTE 操作がありません。
 
+crosstie.gui.warning.title=警告
 crosstie.gui.reloadPacks.warn_in_world=現在ワールドまたはサーバーに参加中です。リロードを安全に行うため、一度切断してタイトル画面に戻ってください。
 crosstie.gui.reloadPacks.confirm=RTMの全モデルパックを再読み込みしますか？
+crosstie.gui.reloadPacks.confirm_sub=導入パック数によっては数分かかる場合があります。
 crosstie.gui.reloadPacks.wait=再読込中、これには5分ほどかかります。
 crosstie.gui.reloadPacks.done=再読み込みが完了しました
+crosstie.gui.reloadPacks.error=予期せぬエラーが発生しました。ログをご確認ください。
+crosstie.gui.reloadPacks.calculating=モデル総数を計算中...
+crosstie.gui.reloadPacks.progress=%s / %s (%s%%)
 crosstie.gui.reloadPacks.clearing_caches=キャッシュをクリアしています...
 crosstie.gui.reloadPacks.reloading_fileloader=ファイルローダーを再構成しています...
 crosstie.gui.reloadPacks.recreating_cachedpolygonmodel=ポリゴンモデルのキャッシュを再構築しています...
+
+crosstie.gui.imagePreview.loading=画像を読み込み中...
+crosstie.gui.imagePreview.failed=画像の読み込みに失敗しました
+crosstie.gui.imagePreview.reason=理由: %s
+crosstie.gui.imagePreview.unknown_error=不明なエラー
+crosstie.gui.imagePreview.open_browser_hint=[B] キーまたは「ブラウザ」ボタンで画像を直接開けます。
+crosstie.gui.imagePreview.btn_fit=画面フィット
+crosstie.gui.imagePreview.btn_actual=等倍 (100%)
+crosstie.gui.imagePreview.btn_browser=ブラウザ
+crosstie.gui.imagePreview.btn_copy_url=URLコピー
+crosstie.gui.imagePreview.btn_close=閉じる
+crosstie.gui.imagePreview.copied=コピーしました!
+crosstie.gui.imagePreview.guide=ホイール: 拡大縮小 | ドラッグ: 移動 | Z: フィット/等倍 | B: ブラウザ | ESC: 閉じる
+
+crosstie.wire.hand_only=ワイヤー削除は素手でのみ実行できます。
+crosstie.wire.cancelled_item=手にアイテムを持ったため、ワイヤー削除の選択をキャンセルしました。
+crosstie.wire.first_selected=1点目の碍子 (%s, %s, %s) を選択しました。2点目を同じキー+右クリックしてください。
+crosstie.wire.cancelled=ワイヤー削除の選択をキャンセルしました。
+crosstie.wire.request_sent=ワイヤーの削除要求を送信しました...
+crosstie.wire.removed=ワイヤーを削除しました (%s, %s, %s) ⇔ (%s, %s, %s)。
+crosstie.wire.not_found=選択した碍子間にワイヤー接続が見つかりませんでした。
+crosstie.wire.disabled=このサーバーではワイヤー高速削除が無効です。
+crosstie.wire.too_far=対象の碍子が遠すぎます。
+
+crosstie.mcte.progress=%s 進捗: %s%% (%s/%s)
+crosstie.mcte.complete=%s 完了: 100%% (%s/%s)
+crosstie.mcte.blacklist_blocked=ブラックリスト登録ブロックのため設置をスキップしました: %s
+crosstie.mcte.undo_done=直前の MCTE 操作を Undo しました。
+
+crosstie.discord.preview_btn=[画像: %s (プレビュー)]
+crosstie.discord.preview_hover=クリックしてゲーム画面中央に拡大プレビュー表示します
+crosstie.discord.browser_btn=[ブラウザで開く]
+crosstie.discord.browser_hover=ブラウザで画像を開きます
+crosstie.discord.link_expired=この画像プレビューリンクは期限切れです。
+
+crosstie.config.title=CrossTie 設定
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=ワイヤー削除 (2点指定)
@@ -73,7 +114,7 @@ crosstie.config.enableTrainMinimalChunkLoader.tooltip=車両周囲 +3 ブロッ�
 crosstie.config.enableSoundPreload=サウンド事前キャッシュ
 crosstie.config.enableSoundPreload.tooltip=ドア音やチャイムを事前読込みして初回再生ラグを解消します。
 crosstie.config.enableGlassConnectedTextures=ガラスの隣接結合 (CTM)
-crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロックの隣接結合を有効化します(F3+T か要再起動)。
+crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロックの隣接結合を有効化します(GUI 終了時に自動反映)。
 
 crosstie.config.farProxyEnabled=DH 遠景プロキシ描画
 crosstie.config.farProxyEnabled.tooltip=Distant Horizons 遠景に RTM 設備を軽量プロキシ描画します。
@@ -83,6 +124,8 @@ crosstie.config.farProxyRenderRails=DH 遠景レール描画
 crosstie.config.farProxyRenderRails.tooltip=DH 遠景プロキシで大型レールを描画するか切り替えます。
 crosstie.config.farProxyDebugLogging=DH 遠景プロキシ診断ログ
 crosstie.config.farProxyDebugLogging.tooltip=DH 遠景プロキシの診断ログを 5 秒ごとに出力します(再起動不要)。
+crosstie.config.farProxyDebugOverlay=DH 遠景デバッグオーバーレイ
+crosstie.config.farProxyDebugOverlay.tooltip=MC/DH 境界リングと距離 HUD を表示します(再起動不要)。
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR スロットル
 crosstie.config.railTesrThrottleEnabled.tooltip=距離に応じて大型レールの描画更新頻度を自動で抑えます。

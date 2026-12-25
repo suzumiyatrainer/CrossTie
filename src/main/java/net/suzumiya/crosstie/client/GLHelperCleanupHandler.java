@@ -80,11 +80,14 @@ public final class GLHelperCleanupHandler {
         if (!shaderFieldChecked) {
             shaderFieldChecked = true;
             try {
-                Class<?> shadersClass = Class.forName("shadersmod.client.Shaders");
-                Field f = shadersClass.getDeclaredField("numberResetDisplayList");
-                f.setAccessible(true);
-                optifineResetCounterField = f;
-                lastShaderResetCount = f.getInt(null);
+                ClassLoader cl = GLHelperCleanupHandler.class.getClassLoader();
+                if (cl != null && cl.getResource("shadersmod/client/Shaders.class") != null) {
+                    Class<?> shadersClass = Class.forName("shadersmod.client.Shaders", false, cl);
+                    Field f = shadersClass.getDeclaredField("numberResetDisplayList");
+                    f.setAccessible(true);
+                    optifineResetCounterField = f;
+                    lastShaderResetCount = f.getInt(null);
+                }
             } catch (Throwable ignored) {
                 optifineResetCounterField = null;
             }

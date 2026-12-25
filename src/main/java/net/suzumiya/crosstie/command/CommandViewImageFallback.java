@@ -5,6 +5,8 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.event.ClickEvent;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
+import net.suzumiya.crosstie.discord.DiscordImageLinkRegistry;
 
 /**
  * クライアントに CrossTie が導入されていない環境でチャット内のプレビューリンクをクリックした場合の
@@ -19,7 +21,7 @@ public class CommandViewImageFallback extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/crosstieview <url> [filename]";
+        return "/crosstieview <url|#id> [filename]";
     }
 
     @Override
@@ -39,8 +41,21 @@ public class CommandViewImageFallback extends CommandBase {
         }
 
         String url = args[0];
-        ChatComponentText msg = new ChatComponentText("§9[CrossTie] §eマイクラ画面内プレビューを利用するにはクライアント側に CrossTie が必要です。ブラウザで開くにはこちらをクリック: ");
-        ChatComponentText link = new ChatComponentText("§b§n" + url);
+        if (url.startsWith("#")) {
+            DiscordImageLinkRegistry.ImageLinkEntry entry = DiscordImageLinkRegistry.resolve(url);
+            if (entry == null || entry.url == null || entry.url.isEmpty()) {
+                sender.addChatMessage(new ChatComponentText(
+                        EnumChatFormatting.DARK_AQUA + "[CrossTie] " + EnumChatFormatting.YELLOW
+                                + "Image preview link expired. / この画像プレビューリンクは期限切れです。"));
+                return;
+            }
+            url = entry.url;
+        }
+
+        ChatComponentText msg = new ChatComponentText(
+                EnumChatFormatting.DARK_AQUA + "[CrossTie] " + EnumChatFormatting.YELLOW
+                        + "In-game preview requires CrossTie on client. Open in browser / ブラウザで開く: ");
+        ChatComponentText link = new ChatComponentText(EnumChatFormatting.AQUA + "" + EnumChatFormatting.UNDERLINE + url);
         ChatStyle style = new ChatStyle();
         style.setChatClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url));
         link.setChatStyle(style);
