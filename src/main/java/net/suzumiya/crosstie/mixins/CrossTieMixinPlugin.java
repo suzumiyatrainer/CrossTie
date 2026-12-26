@@ -620,6 +620,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("rtm.RenderMachineCullingMixin");
                 mixins.add("rtm.RailTessellateOptimizationMixin");
                 mixins.add("rtm.RailPartsRendererScriptGuardMixin");
+                mixins.add("rtm.RailSwitchHeightOffsetMixin");
                 mixins.add("rtm.RenderMarkerBlockBaseMixin");
                 // TileEntitySignalNoCullingMixin / TileEntityCrossingGateNoCullingMixin / PartsRendererActionPartsMixin は
                 // mixins.crosstie.json の client 配列に静的登録済みのため重複追加しない
