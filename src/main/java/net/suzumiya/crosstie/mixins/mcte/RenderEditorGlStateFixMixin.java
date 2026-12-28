@@ -4,6 +4,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import jp.ngt.mcte.editor.EntityEditor;
 import jp.ngt.mcte.editor.RenderEditor;
+import net.suzumiya.crosstie.client.McteEditorWorldLastRenderer;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,9 @@ public class RenderEditorGlStateFixMixin {
     @Inject(method = "renderEditor", at = @At("HEAD"), cancellable = true, remap = false)
     private void crosstie$cancelBeforeGlStateWhenNoTarget(
             EntityEditor editor, double par2, double par4, double par6, float par8, float par9, CallbackInfo ci) {
-        if (editor == null || (!editor.isSelectEnd() && editor.getTarget(false) == null)) {
+        if (!McteEditorWorldLastRenderer.isRenderingInWorldLast()
+                || editor == null
+                || (!editor.isSelectEnd() && editor.getTarget(false) == null)) {
             ci.cancel();
         }
     }

@@ -94,6 +94,10 @@ public class CrossTie {
                     .register(net.suzumiya.crosstie.client.dh.DhDebugOverlayRenderer.INSTANCE);
             cpw.mods.fml.common.FMLCommonHandler.instance().bus()
                     .register(net.suzumiya.crosstie.network.MessageMcteLightSyncHandler.ClientSyncTicker.INSTANCE);
+            if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                        .register(net.suzumiya.crosstie.client.McteEditorWorldLastRenderer.INSTANCE);
+            }
         }
     }
 
