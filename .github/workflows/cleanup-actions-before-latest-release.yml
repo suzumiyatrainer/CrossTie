@@ -1,0 +1,114 @@
+name: Cleanup Actions Before Latest Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '削除せず対象のみ表示する (true/false)'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+        default: 'true'
+      keep_current_workflow_runs:
+        description: 'この掃除ワークフロー自体の実行履歴は残す'
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      KEEP_SELF: ${{ inputs.keep_current_workflow_runs }}
+      SELF_RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout (for commit ancestry check)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Purge runs older than latest release (incl. prerelease)
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # 1. Draft を除外し、公開日時順で最新リリース（pre-release 含む）を取得
+          LATEST_RELEASE_JSON=$(gh api "repos/${REPO}/releases?per_page=30" \
+            --jq '[.[] | select(.draft == false)] | sort_by(.published_at) | reverse | .[0]')
+
+          if [ -z "$LATEST_RELEASE_JSON" ] || [ "$LATEST_RELEASE_JSON" = "null" ]; then
+            echo "リリース（pre-release含む）が見つからないため処理を中断します。"
+            exit 0
+          fi
+
+          TAG_NAME=$(echo "$LATEST_RELEASE_JSON" | jq -r '.tag_name')
+          PUBLISHED_AT=$(echo "$LATEST_RELEASE_JSON" | jq -r '.published_at')
+
+          # タグが指すコミットSHAを解決（annotated tag の場合は peel して commit SHA を取得）
+          RELEASE_SHA=$(git rev-list -n 1 "$TAG_NAME" 2>/dev/null || true)
+          if [ -z "$RELEASE_SHA" ]; then
+            RELEASE_SHA=$(gh api "repos/${REPO}/git/ref/tags/${TAG_NAME}" --jq '.object.sha' 2>/dev/null || true)
+          fi
+
+          echo "基準リリース: ${TAG_NAME} (published_at: ${PUBLISHED_AT}, sha: ${RELEASE_SHA:-unknown})"
+
+          # 2. 全 workflow run をページング取得
+          RUNS_JSON=$(gh api --paginate "repos/${REPO}/actions/runs?per_page=100" --jq '.workflow_runs[]')
+
+          DELETED_COUNT=0
+          SKIPPED_COUNT=0
+
+          while IFS= read -r run; do
+            [ -z "$run" ] && continue
+
+            RUN_ID=$(echo "$run" | jq -r '.id')
+            HEAD_SHA=$(echo "$run" | jq -r '.head_sha')
+            CREATED_AT=$(echo "$run" | jq -r '.created_at')
+            STATUS=$(echo "$run" | jq -r '.status')
+
+            if [ "$KEEP_SELF" = "true" ] && [ "$RUN_ID" = "$SELF_RUN_ID" ]; then
+              SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+              continue
+            fi
+
+            # 実行中の run は触らない
+            if [ "$STATUS" != "completed" ]; then
+              SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+              continue
+            fi
+
+            # 判定:
+            # - RELEASE_SHA が履歴にある場合: 最新リリースから見て「祖先（=リリース以前）」または「同一コミットではない」ものを判定
+            #   ※ブランチ分岐や force push がある場合は created_at < PUBLISHED_AT も併用
+            IS_TARGET=false
+            if [ -n "$RELEASE_SHA" ] && git cat-file -e "${HEAD_SHA}^{commit}" 2>/dev/null; then
+              if [ "$HEAD_SHA" != "$RELEASE_SHA" ] && git merge-base --is-ancestor "$HEAD_SHA" "$RELEASE_SHA"; then
+                IS_TARGET=true
+              fi
+            else
+              if [[ "$CREATED_AT" < "$PUBLISHED_AT" ]]; then
+                IS_TARGET=true
+              fi
+            fi
+
+            if [ "$IS_TARGET" = "true" ]; then
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "[DRY-RUN] delete run=${RUN_ID} sha=${HEAD_SHA} created_at=${CREATED_AT}"
+              else
+                echo "[DELETE] run=${RUN_ID} sha=${HEAD_SHA} created_at=${CREATED_AT}"
+                gh api -X DELETE "repos/${REPO}/actions/runs/${RUN_ID}" >/dev/null
+              fi
+              DELETED_COUNT=$((DELETED_COUNT + 1))
+            else
+              SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+            fi
+          done < <(echo "$RUNS_JSON" | jq -c '.')
+
+          echo "完了: target/deleted=${DELETED_COUNT}, kept/skipped=${SKIPPED_COUNT}"
