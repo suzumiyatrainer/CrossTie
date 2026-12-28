@@ -8,6 +8,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.AngelicaShadowCompat;
 import net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer;
 import net.suzumiya.crosstie.client.dh.DhWorldReadSetHook;
 import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
@@ -67,9 +68,9 @@ public abstract class RenderMachineCullingMixin {
         double distSq = AabbCacheHelper.distanceSqToRenderBounds(
                 tileEntity, viewer.posX, viewer.posY, viewer.posZ);
 
-        // シャドウパス時は遠方の小型機械の影描画を早めにカリング
+        // シャドウパス時は Angelica の影の描画距離に連動して遠方の小型機械の影描画をカリング
         if (ActionPartsMathPicker.isShadowPassActive()) {
-            double shadowLimitSq = Math.min(clientMaxDistSq, SHADOW_MAX_DIST_SQ);
+            double shadowLimitSq = Math.min(clientMaxDistSq, AngelicaShadowCompat.getShadowMaxDistSq(SHADOW_MAX_DIST_SQ));
             if (distSq > shadowLimitSq) {
                 ci.cancel();
             }

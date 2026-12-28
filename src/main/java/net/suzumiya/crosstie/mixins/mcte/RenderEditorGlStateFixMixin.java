@@ -48,24 +48,67 @@ public class RenderEditorGlStateFixMixin {
     }
 
     /**
-     * 半透明の選択範囲ボックス描画前にデプス書き込みを無効化し、
-     * 範囲内の RTM オブジェクト等がデプステストで消えるのを防ぐ。
+     * 半透明の選択範囲ボックス描画中はデプステスト・デプス書き込みを共に無効化し、
+     * 水などの液体や RTM オブジェクトに上書き・遮蔽されないようにする。
+     */
+    @Inject(method = "renderBox", at = @At("HEAD"), remap = false)
+    private void crosstie$disableDepthTestForSelectionBox(
+            double minX, double minY, double minZ, double width, double height, double depth,
+            int color, int alpha, CallbackInfo ci) {
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+    }
+
+    /**
+     * {@code renderBox} 内の {@code glDepthMask(true)}（先頭・末尾の両方）を無効化する。
      */
     @Redirect(
             method = "renderBox",
-            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDepthMask(Z)V", ordinal = 0),
+            at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glDepthMask(Z)V"),
             remap = false)
     private void crosstie$disableDepthMaskForSelectionBox(boolean flag) {
         GL11.glDepthMask(false);
     }
 
     /**
-     * {@code renderBox} が変更した加算ブレンド設定を通常のアルファブレンドへ戻す。
+     * {@code renderBox} が変更したブレンド設定とデプステスト設定を復元する。
      */
     @Inject(method = "renderBox", at = @At("TAIL"), remap = false)
     private void crosstie$restoreBlendFuncAfterBox(
             double minX, double minY, double minZ, double width, double height, double depth,
             int color, int alpha, CallbackInfo ci) {
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+    }
+
+    /**
+     * 選択範囲の枠線描画時もデプステスト・デプス書き込みを無効化し、
+     * 水などの液体に上書き・遮蔽されないようにする。
+     */
+    @Inject(method = "renderFrame", at = @At("HEAD"), remap = false)
+    private void crosstie$disableDepthTestForFrame(
+            double minX, double minY, double minZ, double width, double height, double depth,
+            int color, int alpha, CallbackInfo ci) {
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(false);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    }
+
+    @Inject(method = "renderFrame", at = @At("TAIL"), remap = false)
+    private void crosstie$restoreDepthTestAfterFrame(
+            double minX, double minY, double minZ, double width, double height, double depth,
+            int color, int alpha, CallbackInfo ci) {
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+    }
+
+    /**
+     * ペーストプレビュー描画時は前後関係が崩れないようデプステスト・デプス書き込みを有効にする。
+     */
+    @Inject(method = "renderBlocks", at = @At("HEAD"), remap = false)
+    private void crosstie$enableDepthForPastePreview(
+            EntityEditor editor, int x, int y, int z, CallbackInfo ci) {
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
     }
 }

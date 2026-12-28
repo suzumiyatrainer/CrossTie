@@ -5,6 +5,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.accessors.rtm.ISwitchDynamicDisplayListHolder;
+import net.suzumiya.crosstie.client.AngelicaShadowCompat;
 import net.suzumiya.crosstie.client.CrossTieRailLodContext;
 import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import net.suzumiya.crosstie.utils.AabbCacheHelper;
@@ -58,9 +59,9 @@ public abstract class RenderLargeRailOptimizationMixin {
 
         double maxDistSq = crosstie$getMaxRenderDistanceSq();
 
-        // シャドウパス時は遠方レールの影描画を早めにカリング（点滅ゼロでシェーダー負荷軽減）
+        // シャドウパス時は Angelica の影の描画距離に連動して遠方レールの影描画をカリング
         if (CrossTieConfig.railTesrThrottleEnabled && ActionPartsMathPicker.isShadowPassActive()) {
-            double shadowLimitSq = Math.min(maxDistSq, SHADOW_MAX_DIST_SQ);
+            double shadowLimitSq = Math.min(maxDistSq, AngelicaShadowCompat.getShadowMaxDistSq(SHADOW_MAX_DIST_SQ));
             if (distSq > shadowLimitSq) {
                 ci.cancel();
                 return;

@@ -14,6 +14,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.AngelicaShadowCompat;
 import net.suzumiya.crosstie.client.CrossTieBlendStateHelper;
 import net.suzumiya.crosstie.client.dh.DistantHorizonsCompat;
 import net.suzumiya.crosstie.client.RtmLightingHelper;
@@ -51,12 +52,14 @@ public abstract class RenderElectricalWiringOptimizationMixin {
                 ? DistantHorizonsCompat.getEffectiveRenderDistanceSq(0)
                 : NGTUtil.getChunkLoadDistanceSq();
 
-        // シャドウパス時はクライアント描画距離を超えた遠景の架線・碍子の影描画をスキップ
-        if (DistantHorizonsCompat.isDhRenderingActive()
-                && ActionPartsMathPicker.isShadowPassActive()
-                && distSq > DistantHorizonsCompat.getClientRenderDistanceSq(0)) {
-            ci.cancel();
-            return;
+        // シャドウパス時は Angelica の影の描画距離・クライアント描画距離を超えた架線・碍子の影描画をスキップ
+        if (ActionPartsMathPicker.isShadowPassActive()) {
+            double clientDistSq = DistantHorizonsCompat.getClientRenderDistanceSq(0);
+            double shadowLimitSq = Math.min(clientDistSq, AngelicaShadowCompat.getShadowMaxDistSq(clientDistSq));
+            if (distSq > shadowLimitSq) {
+                ci.cancel();
+                return;
+            }
         }
 
         // 視界限界距離外は完全カリング
