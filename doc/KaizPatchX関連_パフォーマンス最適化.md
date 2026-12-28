@@ -17,23 +17,15 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
 - **結果**: 
   サーバー側での列車処理負荷が軽減され、多数の車両がワールドに存在する場合でもTPSの低下を防ぎます。
 
-### 2.2 速度同期処理のパケット間引き
-- **対象ファイル**: `EntityTrainBaseSpeedSyncMixin.java`
-- **問題の背景**: 
-  列車の正確な速度と位置を同期するため、サーバーとクライアント間で頻繁にパケットが送信されていました。しかし、速度に変化がない場合や、微小な変化しかない場合でも同期処理が走り続け、ネットワーク帯域とパケット処理スレッドを圧迫していました。
-- **最適化内容**: 
-  列車の速度変化がない場合や、閾値未満の極めて微細な変化しかない状況において、不要な速度同期パケットの送信をスキップするよう制御を加えました。
-- **結果**: 
-  ネットワークトラフィックが削減され、回線の細いマルチプレイ環境やサーバーのパケット送受信負荷が緩和されます。
+### 2.2 速度同期処理のパケット間引き（※廃止・削除済み）
 
-### 2.3 車両トラッキング（VehicleTracker）の間引き
-- **対象ファイル**: `VehicleTrackerThrottleMixin.java`, `VehicleTrackerEntryMixin.java`
-- **問題の背景**: 
-  バニラのEntityTrackerと同様に、RTMは独自の `VehicleTrackerEntry` を用いて、列車の詳細な移動情報を全クライアントに定期送信（`sendLocationToAllClients`）します。デフォルトの更新頻度では、クライアント側の描画に影響を及ぼさないレベルの極めて頻繁な位置パケットが送信されており、ネットワークトラフィックの主要な原因となっていました。
-- **最適化内容**: 
-  `VehicleTrackerEntry` のパケット送信頻度を `THROTTLED_UPDATE_FREQUENCY`（3 tickに1回）に強制的に間引く処理（スロットリング）を実装しました。
-- **結果**: 
-  ネットワーク負荷が大幅に軽減され、特にマルチプレイ時に列車が動くことで発生する回線ラグ（帯域の圧迫）が顕著に改善されます。
+> [!NOTE]
+> 列車パケット同期の無効化に伴い、`EntityTrainBaseSpeedSyncMixin.java` および設定項目 `trainSpeedSyncEnabled` は削除されました。
+
+### 2.3 車両トラッキング（VehicleTracker）の間引き（※廃止・削除済み）
+
+> [!NOTE]
+> 列車パケット同期の無効化に伴い、`VehicleTrackerThrottleMixin.java` / `VehicleTrackerEntryMixin.java` は削除されました。
 
 ### 2.4 在線検知センサー（EntityTrainDetector）の更新間隔制御
 - **対象ファイル**: `EntityTrainDetectorThrottleMixin.java`
@@ -154,7 +146,7 @@ KaizPatchX（RealTrainMod (RTM)、NGTLib、MCTE 等を含むパッケージ群�
   大規模な鉄道施設・建築物を配置しても、サーバーの Tick 負荷（MSPT）とメモリ消費が大幅に削減されます。
 
 ### 4.4 架線TileEntityのTick/描画更新スロットリング
-- **対象ファイル**: `TileEntityEWThrottleMixin.java`, `TileEntityEWUpdateOptimizationMixin.java`, `TileEntityEWConnectionMixin.java`
+- **対象ファイル**: `TileEntityEWThrottleMixin.java`
 - **問題の背景**:
   電線TileEntity（`TileEntityElectricalWiring`）は周囲のノード接続や信号更新のために定期的な処理を行いますが、全架線が毎Tick一斉に計算を行うとサーバー負荷が集中していました。
 - **最適化内容**:

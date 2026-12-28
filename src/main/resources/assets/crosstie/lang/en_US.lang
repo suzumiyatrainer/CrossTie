@@ -151,8 +151,6 @@ crosstie.config.machineSimplifiedLodChunks.tooltip=Chunk distance to switch mach
 
 crosstie.config.trainDistantCullingEnabled=Distant Train Update Throttling
 crosstie.config.trainDistantCullingEnabled.tooltip=Reduces client updates for trains beyond 256m.
-crosstie.config.trainSpeedSyncEnabled=Train Speed Sync Optimization
-crosstie.config.trainSpeedSyncEnabled.tooltip=Optimizes train speed sync to lower network load.
 crosstie.config.decorativeWireOptimizationEnabled=Decorative Wire Signal Skip
 crosstie.config.decorativeWireOptimizationEnabled.tooltip=Skips unpowered decorative wires in signal checks.
 crosstie.config.detectorThrottlingEnabled=TrainDetector Throttling

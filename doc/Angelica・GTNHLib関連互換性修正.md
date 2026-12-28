@@ -88,9 +88,8 @@ Angelicaは、描画パイプラインを近代的な OpenGL Core Profile ベー
 - **結果**:
   Angelica環境・シェーダー有効環境下でRTM/NGTLibが使用する `NGTTessellator` の頂点データが正しくGPUに転送され、カスタムモデルやレール・架線等の描画が正常に表示されるようになります。
 
-### 2.9 SimpleWorldRenderer における TileEntity 描画ループの Stream API 排除による軽量化（※現在無効化）
-- **対象ファイル**: `SimpleWorldRendererMixin.java`
-- **補足**: 最新の Angelica/Celeritas ではターゲットメソッド構造が変更されたため、クラッシュ回避のため現在は自動適用を無効化しています。
+### 2.9 SimpleWorldRenderer における TileEntity 描画ループの Stream API 排除による軽量化（※廃止・削除済み）
+- **補足**: 最新の Angelica/Celeritas ではターゲットメソッド構造が変更されクラッシュの原因となるため、`SimpleWorldRendererMixin.java` は廃止・削除されました。
 
 ### 2.10 ガラス・板ガラスの隣接結合テクスチャ（CTM）バグ修正とオン/オフ設定・透明階段 X-Ray 修正・擬態ブロック対応
 - **対象ファイル**: `AngelicaCtmTextureGeneratorFixMixin.java`, `AngelicaGlassPaneCtmPropertiesFixMixin.java`, `AngelicaGlassPaneRendererFixMixin.java`, `AngelicaBlockStairsTransparentFixMixin.java`, `AngelicaCtmRecipePlusGlassMixin.java`, `AngelicaBlockOrientationRecipePlusGlassMixin.java`, `AngelicaBlockStateMatcherRecipePlusGlassMixin.java`, `GlassStairsRenderCompat.java`, `MimicBlockCompat.java`
@@ -129,8 +128,7 @@ GTNHLibはパフォーマンス向上用の内部APIを提供しますが、ス�
 
 > [!NOTE]
 > **GTNHLib バージョン別の対応状況**:
-> - **GTNHLib 0.9.x**: `MixinBlock_IconWrapper` クラスを介して `nhlib$getParticleIcon` を CrossTie の `GtnhLibIconCompat` にリダイレクトする ASM パッチが適用されます。
-> - **GTNHLib 0.10.0+**: `MixinBlock_IconWrapper` が廃止され、`BlockIconTransformer` が `Block` クラスに直接 ASM フックを注入する方式に変更されました。CrossTie の対応パッチ（`@Deprecated`）は、クラス自体が存在しないため自動的にスキップされます。
+> - **GTNHLib 0.10.0+**: `MixinBlock_IconWrapper` が廃止され、`BlockIconTransformer` が `Block` クラスに直接 ASM フックを注入する方式に変更されました。これに伴い、旧 GTNHLib 0.9.x 向けの ASM パッチ（`GtnhLibIconCompat` 含む）は削除済みです。
 
 ### 3.1 オブジェクトプール（ObjectPooler）のスレッドセーフ化および GTNHLib 0.10.0+/0.11.12+ 互換対応
 - **対象ファイル**: `ObjectPoolerThreadSafeMixin.java`

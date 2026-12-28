@@ -2,10 +2,6 @@
 
 A comprehensive optimization and compatibility patch mod for RTM (RealTrainMod) related mods on Minecraft 1.7.10.
 
-> ⚠️ **Build & Development Notice**:
-> `src/main/java/jp/kaiz/atsassistmod/block/tileentity/TileEntityIFTTT.java` is a **compile-only dummy class (stub)** used to prevent compilation errors in CI environments (such as GitHub Actions).
-> Since it is automatically excluded from the final production JAR during the build process, it does not affect game execution.
-
 [🇯🇵 日本語](./README.md) | [🇺🇸 English](./README.en.md) | [🇰🇷 한국어](./README.ko.md) | [🇨🇳 简体中文](./README.zh-cn.md) | [🇹🇼 繁體中文](./README.zh-tw.md)
 
 ---
@@ -30,7 +26,7 @@ CrossTie provides **rendering load reduction, update frequency suppression, and 
 | **Gradle** | `9.9.3` |
 | **Required Mod** | `UniMixins 0.3.1+` |
 | **Build System** | RetroFuturaGradle 2.0.4 |
-| **Last Checked** | `2026-12-06` |
+| **Last Checked** | `2026-12-28` |
 
 ### 🔍 Internal Structure Index
 * **Mixin Control**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -47,7 +43,7 @@ Recommended mod versions for a smooth experience.
 
 | Mod Name | Recommended Version | Category |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta1` | **Core** |
+| **CrossTie** | `1.0.0-Beta2` | **Core** |
 | **UniMixins** | `0.3.1+` | **Required** |
 | **KaizPatchX** | `1.10.4` | Recommended |
 | **Angelica** | `2.2.30+` | Recommended |
@@ -99,7 +95,6 @@ Directly rewrites bytecodes at class loading, before the Mixin phase. It complet
 
 | Target Class / Method | Action |
 | --- | --- |
-| **GTNHLib 0.9.x** `MixinBlock_IconWrapper` | Redirects `nhlib$getParticleIcon` to `GtnhLibIconCompat` *(deprecated in GTNHLib 0.10.0+; auto-skipped)* |
 | **Hodgepodge** `StringPooler$GuavaPooler` | Replaces `getString(s)` with `s.intern()` to avoid Guava classloader conflicts |
 | **NGTLib/RTM** `ScriptUtil` | Replaces `doScript(String)` with `ScriptUtilFallback.doScript(String)` (for environments without Nashorn) |
 | **IntelliInput** `IntelliInput$1` | Restricts `GetWindowText` in the `EnumWindows` callback to the current process to prevent startup freezes |

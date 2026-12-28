@@ -151,8 +151,6 @@ crosstie.config.machineSimplifiedLodChunks.tooltip=设置机械切换为远距�
 
 crosstie.config.trainDistantCullingEnabled=远距离列车更新降频
 crosstie.config.trainDistantCullingEnabled.tooltip=降低 256m 以外列车的客户端更新频率。
-crosstie.config.trainSpeedSyncEnabled=列车速度同步优化
-crosstie.config.trainSpeedSyncEnabled.tooltip=优化列车速度 DataWatcher 同步以降低网络负载。
 crosstie.config.decorativeWireOptimizationEnabled=装饰性接触网信号排除
 crosstie.config.decorativeWireOptimizationEnabled.tooltip=从信号传播排除无供电装饰接触网以降低 MSPT。
 crosstie.config.detectorThrottlingEnabled=TrainDetector 节流

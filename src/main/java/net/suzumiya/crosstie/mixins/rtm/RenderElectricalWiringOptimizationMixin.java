@@ -36,9 +36,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "jp.ngt.rtm.electric.RenderElectricalWiring", remap = false)
 public abstract class RenderElectricalWiringOptimizationMixin {
 
-    @Unique
-    private static final double LOD_DISTANCE_SQ = 64.0D * 64.0D; // 64m
-
     /**
      * 遠距離・視界限界外の架線・碍子描画をカリング
      */

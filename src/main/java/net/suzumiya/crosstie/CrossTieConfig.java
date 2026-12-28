@@ -54,7 +54,7 @@ public final class CrossTieConfig {
                         "enableNativeRenderGlobalDisplayLists", "enableDiagnostics", "enableSoundDebug",
                         "config_version",
                         // Performance
-                        "trainDistantCullingEnabled", "trainSpeedSyncEnabled", "railTesrThrottleEnabled",
+                        "trainDistantCullingEnabled", "railTesrThrottleEnabled",
                         "connectionCacheEnabled", "signboardGuiPagingEnabled", "installedObjectCullingEnabled",
                         "machineTesrCullingEnabled", "machineSimplifiedLodChunks", "railLodEnabled",
                         "railLodDistanceChunks", "railLodHysteresisBlocks", "railLodScriptBlacklist",
@@ -153,9 +153,6 @@ public final class CrossTieConfig {
 
         /** 256m以上離れたTrainの更新頻度低減 */
         public static boolean trainDistantCullingEnabled;
-
-        /** Train速度DataWatcher同期の最適化 */
-        public static boolean trainSpeedSyncEnabled;
 
         /** LargeRail TESRの距離別スロットル */
         public static boolean railTesrThrottleEnabled;
@@ -299,7 +296,9 @@ public final class CrossTieConfig {
                         removeUnknownKeys();
 
                         // ---- Config バージョンチェック ---- //
-                        int storedVersion = config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, 0).getInt();
+                        Property versionProp = config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, 0);
+                        versionProp.setShowInGui(false);
+                        int storedVersion = versionProp.getInt();
                         if (storedVersion < 3) {
                                 // v3: fixConnectedTrainClipping の本機能化に伴い、旧環境の false を一度だけ true へ自動移行
                                 net.minecraftforge.common.config.ConfigCategory rtmFixCat = config.getCategory(SUB_FIX_RTM);
@@ -312,8 +311,10 @@ public final class CrossTieConfig {
                                 }
                         }
                         if (storedVersion != CONFIG_VERSION) {
-                                config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, CONFIG_VERSION)
-                                                .set(CONFIG_VERSION);
+                                Property updatedVersionProp = config.get(Configuration.CATEGORY_GENERAL,
+                                                PROP_CONFIG_VERSION, CONFIG_VERSION);
+                                updatedVersionProp.set(CONFIG_VERSION);
+                                updatedVersionProp.setShowInGui(false);
                                 LOGGER.info("Config version updated: {} -> {}", storedVersion, CONFIG_VERSION);
                         }
 
@@ -449,6 +450,9 @@ public final class CrossTieConfig {
                 config.getCategory(SUB_FIX_RTM).setLanguageKey("crosstie.config.category.fixes.rtm");
 
                 // ---- 1. General カテゴリ ---- //
+                Property versionProp = config.get(Configuration.CATEGORY_GENERAL, PROP_CONFIG_VERSION, CONFIG_VERSION);
+                versionProp.setShowInGui(false);
+
                 Property prop = config.get(Configuration.CATEGORY_GENERAL, "enableNativeRenderGlobalDisplayLists",
                                 false);
                 prop.comment = "RenderGlobal.displayList のネイティブ最適化を有効にします。[再起動必須]";
@@ -492,9 +496,6 @@ public final class CrossTieConfig {
                 // ---- 2. Performance カテゴリ（サブカテゴリ分割） ---- //
                 trainDistantCullingEnabled = getBool(SUB_PERF_TRAIN, "trainDistantCullingEnabled", true,
                                 "256m以上離れた列車のクライアント側更新頻度を低減します。");
-
-                trainSpeedSyncEnabled = getBool(SUB_PERF_TRAIN, "trainSpeedSyncEnabled", false,
-                                "列車速度の DataWatcher 同期を最適化し、ネットワーク負荷を低減します。");
 
                 railTesrThrottleEnabled = getBool(SUB_PERF_RAIL, "railTesrThrottleEnabled", true,
                                 "LargeRail TESR の距離に応じた描画頻度スロットルを有効にします。");
@@ -600,7 +601,6 @@ public final class CrossTieConfig {
                 enableSoundPreload = true;
                 enableGlassConnectedTextures = true;
                 trainDistantCullingEnabled = true;
-                trainSpeedSyncEnabled = false;
                 railTesrThrottleEnabled = true;
                 connectionCacheEnabled = true;
                 signboardGuiPagingEnabled = true;
@@ -695,7 +695,6 @@ public final class CrossTieConfig {
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "machineTesrCullingEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_MACHINE, "machineSimplifiedLodChunks");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "trainDistantCullingEnabled");
-                migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "trainSpeedSyncEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "decorativeWireOptimizationEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "detectorThrottlingEnabled");
                 migrateKey(CAT_PERFORMANCE, SUB_PERF_TRAIN, "detectorThrottleInterval");

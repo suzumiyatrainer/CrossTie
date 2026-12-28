@@ -22,19 +22,6 @@ public class CrossTieClassTransformer implements IClassTransformer {
     private static final boolean KEYBOARD_DIAGNOSTICS_ENABLED = false;
 
     /**
-     * GTNHLib 0.9.x で使用されていた {@code MixinBlock_IconWrapper} のクラス名。
-     *
-     * <p>
-     * GTNHLib 0.10.0 ではこの Mixin が廃止され、{@code BlockIconTransformer} が {@code Block}
-     * クラスに直接 ASM でフックを注入する方式に変わりました。 パッチ対象の {@code nhlib$getParticleIcon}
-     * メソッドはもはや存在しないため、 この定数は互換性チェック用に残しています。
-     *
-     * @deprecated GTNHLib 0.10.0 以降は不要
-     */
-    @Deprecated
-    private static final String GTNHLIB_BLOCK_ICON_MIXIN = "com.gtnewhorizon.gtnhlib.mixins.early.models.MixinBlock_IconWrapper";
-
-    /**
      * Hodgepodge の GuavaPooler クラス名。
      *
      * <p>
@@ -99,13 +86,6 @@ public class CrossTieClassTransformer implements IClassTransformer {
         // configs. Patch it in LaunchClassLoader's transformer chain instead.
         if (isKeyboardFacade || isLwjgl3ifyKeyboard) {
             return patchLwjgl3ifyKeyboard(basicClass);
-        }
-
-        // GTNHLib 0.9.x: MixinBlock_IconWrapper へのパッチ
-        // GTNHLib 0.10.0 以降では MixinBlock_IconWrapper が廃止されたため、
-        // クラスが見つからなければ isClass が false を返すので安全にスキップされる。
-        if (isClass(transformedName, name, GTNHLIB_BLOCK_ICON_MIXIN, null)) {
-            return patchGtnhLibBlockIconMixin(basicClass);
         }
 
         // Hodgepodge: GuavaPooler の getString() を String.intern() にリダイレクト
@@ -248,75 +228,6 @@ public class CrossTieClassTransformer implements IClassTransformer {
     }
 
     /**
-     * GTNHLib 0.9.x 向けパッチ: {@code MixinBlock_IconWrapper.nhlib$getParticleIcon} を
-     * {@link net.suzumiya.crosstie.compat.GtnhLibIconCompat#getParticleIcon}
-     * にリダイレクト。
-     *
-     * <p>
-     * GTNHLib 0.10.0 以降ではこのメソッドが呼ばれることはありません ({@code MixinBlock_IconWrapper}
-     * クラス自体が存在しないため)。
-     */
-    private byte[] patchGtnhLibBlockIconMixin(byte[] basicClass) {
-        ClassNode classNode = new ClassNode();
-        new ClassReader(basicClass).accept(classNode, 0);
-
-        boolean changed = false;
-        for (Object methodObject : classNode.methods) {
-            MethodNode method = (MethodNode) methodObject;
-            if ("nhlib$getParticleIcon".equals(method.name)
-                    && "(Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;".equals(method.desc)) {
-                replaceMethodBody(method, gtnhLibParticleIconBody());
-                changed = true;
-            }
-        }
-
-        return changed ? writeClass(classNode) : basicClass;
-    }
-
-    @SuppressWarnings("unused")
-    private byte[] patchAngelicaPaneIconRedirect(byte[] basicClass) {
-        ClassNode classNode = new ClassNode();
-        new ClassReader(basicClass).accept(classNode, 0);
-
-        boolean changed = false;
-        for (Object methodObject : classNode.methods) {
-            MethodNode method = (MethodNode) methodObject;
-            if (("tweakPaneIcons".equals(method.name) || "func_147787_a".equals(method.name)
-                    || "func_147793_a".equals(method.name) || "func_147777_a".equals(method.name))
-                    && ("(Lnet/minecraft/client/renderer/RenderBlocks;Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;"
-                            .equals(method.desc)
-                            || "(Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;".equals(method.desc)
-                            || "(Lnet/minecraft/block/Block;Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;"
-                                    .equals(method.desc)
-                            || "(Lnet/minecraft/block/Block;I)Lnet/minecraft/util/IIcon;".equals(method.desc))) {
-                replaceMethodBody(method, angelicaPaneIconBody(method.name, method.desc));
-                changed = true;
-            }
-        }
-
-        return changed ? writeClass(classNode) : basicClass;
-    }
-
-    @SuppressWarnings("unused")
-    private byte[] patchGlassPaneRenderer(byte[] basicClass) {
-        ClassNode classNode = new ClassNode();
-        new ClassReader(basicClass).accept(classNode, 0);
-
-        boolean changed = false;
-        for (Object methodObject : classNode.methods) {
-            MethodNode method = (MethodNode) methodObject;
-            if ("setupIcons".equals(method.name)
-                    && "(Lnet/minecraft/client/renderer/RenderBlocks;Lnet/minecraft/block/Block;Lnet/minecraft/util/IIcon;III)Z"
-                            .equals(method.desc)) {
-                replaceMethodBody(method, returnFalseBody());
-                changed = true;
-            }
-        }
-
-        return changed ? writeClass(classNode) : basicClass;
-    }
-
-    /**
      * Hodgepodge {@code StringPooler$GuavaPooler} へのパッチ。
      *
      * <p>
@@ -454,68 +365,6 @@ public class CrossTieClassTransformer implements IClassTransformer {
         instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/suzumiya/crosstie/compat/ScriptUtilFallback",
                 "doScript", "(Ljava/lang/String;Ljava/lang/String;)Ljavax/script/ScriptEngine;", false));
         instructions.add(new InsnNode(Opcodes.ARETURN));
-        return instructions;
-    }
-
-    private InsnList gtnhLibParticleIconBody() {
-        InsnList instructions = new InsnList();
-        instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
-        instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-        instructions.add(new VarInsnNode(Opcodes.ILOAD, 2));
-        instructions.add(new VarInsnNode(Opcodes.ILOAD, 3));
-        instructions.add(new VarInsnNode(Opcodes.ILOAD, 4));
-        instructions.add(new VarInsnNode(Opcodes.ILOAD, 5));
-        instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/suzumiya/crosstie/compat/GtnhLibIconCompat",
-                "getParticleIcon",
-                "(Ljava/lang/Object;Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;", false));
-        instructions.add(new InsnNode(Opcodes.ARETURN));
-        return instructions;
-    }
-
-    private InsnList angelicaPaneIconBody(String methodName, String methodDesc) {
-        InsnList instructions = new InsnList();
-        if ("(Lnet/minecraft/client/renderer/RenderBlocks;Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;"
-                .equals(methodDesc)) {
-            instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 3));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 4));
-            instructions
-                    .add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/suzumiya/crosstie/compat/AngelicaPaneIconCompat",
-                            "getPaneIcon", "(Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;", false));
-        } else if ("(Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;".equals(methodDesc)) {
-            instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 2));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 3));
-            instructions
-                    .add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/suzumiya/crosstie/compat/AngelicaPaneIconCompat",
-                            "getPaneIcon", "(Lnet/minecraft/block/Block;II)Lnet/minecraft/util/IIcon;", false));
-        } else if ("(Lnet/minecraft/block/Block;Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;"
-                .equals(methodDesc)) {
-            instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-            instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 3));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 4));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 5));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 6));
-            instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC,
-                    "net/suzumiya/crosstie/compat/AngelicaPaneIconCompat", "getPaneIcon",
-                    "(Lnet/minecraft/block/Block;Lnet/minecraft/world/IBlockAccess;IIII)Lnet/minecraft/util/IIcon;",
-                    false));
-        } else {
-            instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
-            instructions.add(new VarInsnNode(Opcodes.ILOAD, 2));
-            instructions
-                    .add(new MethodInsnNode(Opcodes.INVOKESTATIC, "net/suzumiya/crosstie/compat/AngelicaPaneIconCompat",
-                            "getPaneIcon", "(Lnet/minecraft/block/Block;I)Lnet/minecraft/util/IIcon;", false));
-        }
-        instructions.add(new InsnNode(Opcodes.ARETURN));
-        return instructions;
-    }
-
-    private InsnList returnFalseBody() {
-        InsnList instructions = new InsnList();
-        instructions.add(new InsnNode(Opcodes.ICONST_0));
-        instructions.add(new InsnNode(Opcodes.IRETURN));
         return instructions;
     }
 

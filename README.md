@@ -2,10 +2,6 @@
 
 Minecraft 1.7.10 向けの RTM（RealTrainMod）系総合最適化・互換パッチ Mod です。
 
-> ⚠️ **ビルド・開発時の注意**:
-> `src/main/java/jp/kaiz/atsassistmod/block/tileentity/TileEntityIFTTT.java` は、CI環境（GitHub Actions等）でのコンパイル時エラーを防止するための**コンパイル専用ダミークラス（スタブ）**です。
-> ビルド時に出力される製品JARからは自動的に除外（exclude）されるため、ゲーム実行時には影響しません。
-
 [🇯🇵 日本語](./README.md) | [🇺🇸 English](./README.en.md) | [🇰🇷 한국어](./README.ko.md) | [🇨🇳 简体中文](./README.zh-cn.md) | [🇹🇼 繁體中文](./README.zh-tw.md)
 
 ---
@@ -30,7 +26,7 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 | **Gradle** | `9.9.3` |
 | **必須Mod** | `UniMixins 0.3.1+` |
 | **ビルドシステム** | RetroFuturaGradle 2.0.4 |
-| **最終確認** | `2026-12-06` |
+| **最終確認** | `2026-12-28` |
 
 ### 🔍 内部構造インデックス
 * **Mixin 制御**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -47,7 +43,7 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 
 | Mod名 | 推奨バージョン | 区分 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta1` | **本体** |
+| **CrossTie** | `1.0.0-Beta2` | **本体** |
 | **UniMixins** | `0.3.1+` | **必須** |
 | **KaizPatchX** | `1.10.4` | 推奨 |
 | **Angelica** | `2.2.30+` | 推奨 |
@@ -99,7 +95,6 @@ Mixin フェーズより前にクラスロード時にバイトコードを直�
 
 | 対象クラス / メソッド | 内容 |
 | --- | --- |
-| **GTNHLib 0.9.x** `MixinBlock_IconWrapper` | `nhlib$getParticleIcon` を `GtnhLibIconCompat` にリダイレクト *(GTNHLib 0.10.0+ では廃止済み・自動スキップ)* |
 | **Hodgepodge** `StringPooler$GuavaPooler` | `getString(s)` → `s.intern()` に置換 (Guava クラスローダー競合回避) |
 | **NGTLib/RTM** `ScriptUtil` | `doScript(String)` → `ScriptUtilFallback.doScript(String)` (Nashorn 不在環境対応) |
 | **IntelliInput** `IntelliInput$1` | `EnumWindows` コールバックの `GetWindowText` を自プロセス限定にし、起動時フリーズを回避 |

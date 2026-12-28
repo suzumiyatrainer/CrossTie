@@ -13,26 +13,15 @@ Minecraft 1.7.10 の鉄道系・建築系環境で併用されることが多い
 
 ATSAssistMod（RTM向けのIFTTT信号・ATS制御補助Mod）におけるスクリプト恒久ロックの解除、ブレーキノッチ制御、およびシリアライザの最適化を行います。
 
-### 2.1 JavaScriptエラーによるデッドロック（恒久停止）の修正
-- **対象ファイル**: `ATSAssistJavaScriptUnlockMixin.java`
-- **問題の背景**:
-  ATSAssistModのIFTTTコンテナが抱えるJavaScriptスクリプトに一度でも実行エラーが発生すると、内部の `error` フラグが `true` に設定されてNBTに永続化されます。このフラグが立つと、GUI編集（`setJSText()`）以外にリセットする手段がなく、スクリプトを修正しても再起動しても `doThat()` が実行されない状態（恒久デッドロック）に陥っていました。
-  また、`scriptEngine`（スクリプトエンジン）は一度コンパイルされると使い回され続けますが、`setJSText()` を呼んでも `null` に戻されないため、壊れたスクリプト内容のままのエンジンが焼き付く問題もありました。
-- **修正内容**:
-  `doThat()` の先頭に割り込み、一定間隔（20tick = 約1秒ごと）で `error` フラグと `scriptEngine` を自動リセットするように修正しました。これにより、スクリプトを修正した場合や一時的なエラーが原因の場合に、次の再試行サイクルで正常に再コンパイル・実行されます。
-- **結果**:
-  ATSAssistModのJavaScriptスクリプトが一度エラーになっても自動回復するようになり、スクリプト修正後の反映が即座に行われます。
+### 2.1 JavaScriptエラーによるデッドロック（恒久停止）の修正（※未登録のため削除済み）
 
-### 2.2 ATSAssist TASC 自動定位停止ブレーキ制御の統合
-- **対象ファイル**: `EntityTrainBaseMixin.java`
-- **概要**:
-  ATSAssistModの `TrainController` が `TASCController`（定位停止制御：TASC）を有効化している場合、列車の速度更新処理（`EntityTrainBase.updateSpeed()`）にフックして、現在速度と停止目標距離から必要減速度を計算し、適切なブレーキノッチを自動選択して設定します。
-- **技術的内容**:
-  - リフレクション経由（`ATSAssistReflectionHelper`）で `TrainController` → `TASCController` を取得し、制動中かどうか・停止目標距離を読み取ります。
-  - 列車設定（`TrainConfig.deccelerations`）から各ブレーキノッチの減速度を算出し、目標減速度以上の最小ノッチを選択します（最大常用制動段）。
-  - 停止位置判定時はホールドブレーキ（最小段）に移行します。
-- **結果**:
-  ATSAssistModのTASC機能が有効な場合に、列車が停止目標位置に対して物理的に正確なブレーキング制御を行えるようになります。
+> [!NOTE]
+> `ATSAssistJavaScriptUnlockMixin.java` は未登録・未使用だったため削除されました。
+
+### 2.2 ATSAssist TASC 自動定位停止ブレーキ制御の統合（※未登録のため削除済み）
+
+> [!NOTE]
+> `EntityTrainBaseMixin.java` および `ATSAssistReflectionHelper.java` は未登録・未使用だったため削除されました。
 
 ### 2.3 IFTTTUtil における Jackson ObjectMapper シリアライザの最適化
 - **対象ファイル**: `IFTTTUtilMixin.java`
@@ -78,28 +67,22 @@ CustomNPC+（カスタムNPC追加Mod）において、Java 8 環境での起動
 
 ---
 
-## 5. SignPicture 関連のパッチ
+## 5. SignPicture 関連のパッチ（※削除済み）
 
-### 5.1 看板画像レンダラーの最適化（スタブ）
-- **対象ファイル**: `SignPictureRendererMixin.java`
-- **概要**:
-  SignPicture Mod（`com.kamesuta.mc.signpic`）のカスタム看板画像レンダラー（`CustomTileEntitySignRenderer`）において、未ロード画像や視界外画像の描画を効率化するフックが存在します。
+未登録・未実装（TODOのみ）だった `SignPictureRendererMixin.java` は削除されました。
 
 ---
 
-## 6. ArchitectureCraft 関連のパッチ
+## 6. ArchitectureCraft 関連のパッチ（※削除済み）
 
-### 6.1 ベースモデルレンダラーの最適化（スタブ）
-- **対象ファイル**: `BaseModelRendererMixin.java`
-- **概要**:
-  ArchitectureCraft（`gcewing.architecture`）のベースモデルレンダラー（`BaseModelRenderer`）において、ブロック描画時の不可視面計算のキャッシュおよび`Vector3`/`Trans3`オブジェクトのアロケーション削減を行うフックが存在します。
+未登録・未実装（TODOのみ）だった `BaseModelRendererMixin.java` は削除されました。
 
 ---
 
 ## 7. JourneyMap 関連の互換性修正と最適化
 
 ### 7.1 列車名表示（ターゲットマーカー）の直接描画と競合修正
-- **対象ファイル**: `WaypointBeaconRendererMixin.java`, `DataCacheMixin.java`
+- **対象ファイル**: `WaypointBeaconRendererMixin.java`
 - **問題の背景**:
   一部の環境や古い実装において、JourneyMap 上に列車名（TargetTrainId）を表示させる際、別スレッドから共有リスト（Stringリスト等）を操作してレンダラー側で読み取る方式がとられていました。これにより `ConcurrentModificationException` によるクラッシュや、データの同期ズレ、無駄なリスト確保によるメモリ消費が発生していました。
 - **修正内容**:

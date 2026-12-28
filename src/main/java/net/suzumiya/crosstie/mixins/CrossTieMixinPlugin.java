@@ -13,9 +13,6 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public class CrossTieMixinPlugin implements IMixinConfigPlugin {
 
-    /** Set true to register diagnostic-only mixins. */
-    private static final boolean ENABLE_DIAGNOSTIC_MIXINS = false;
-
     private boolean isClient;
     private ModDetector modDetector;
 
@@ -210,8 +207,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasAngelica = isModPresent("Angelica");
             boolean hasAnyAngelica = hasAngelica || hasAngelicaGlsm;
 
-            if (mixinClassName.endsWith(".WeatherColumnsRainOcclusionMixin")
-                    || mixinClassName.endsWith(".WeatherRendererRainOcclusionMixin")
+            if (mixinClassName.endsWith(".WeatherRendererRainOcclusionMixin")
                     || mixinClassName.endsWith(".WeatherColumnsAccessor")) {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = isClient && hasAnyAngelica && hasRtm;
@@ -269,18 +265,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasRtm = isModPresent("RTM");
             shouldApply = isClient && hasRtm;
             debugReason = "isClient=" + isClient + ", RTM=" + hasRtm;
-        } else if (mixinClassName.endsWith(".EntityTrainBaseRiderPitchCompensationMixin")
-                || mixinClassName.endsWith(".TrainStandingMixin")
-                || mixinClassName.endsWith(".VehicleTrackerEntryMixin")
-                || mixinClassName.endsWith(".VehicleTrackerThrottleMixin")
-                || mixinClassName.endsWith(".EntityVehicleBasePacketSmoothingMixin")
-                || mixinClassName.endsWith(".EntityTrainClientSmoothingMixin")
-                || mixinClassName.endsWith(".EntityTrainBaseSpeedSyncMixin")
-                || mixinClassName.endsWith(".EntityVehicleBaseSeatSyncMixin")
-                || mixinClassName.endsWith(".EntityFloorSyncMixin")) {
-            // 視点追従・列車パケット・立ち乗り系コードの完全無効化
+        } else if (mixinClassName.endsWith(".TrainStandingMixin")) {
+            // [WIP] 立ち乗り追従機能は無効化
             shouldApply = false;
-            debugReason = "disabled: camera/packet/standing features";
+            debugReason = "disabled: WIP standing feature";
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.rtm.")) {
             boolean hasRtm = isModPresent("RTM");
             if (mixinClassName.endsWith(".EntityVehicleBaseModelSetGuardMixin")
@@ -345,7 +333,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = hasRtm;
                 debugReason = "RTM=" + hasRtm;
             } else if (mixinClassName.endsWith(".EntityRendererRainOcclusionMixin")
-                    || mixinClassName.endsWith(".WorldPrecipitationHeightOcclusionMixin")
                     || mixinClassName.endsWith(".TileEntityRendererRtmLightingMixin")) {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = isClient && hasRtm;
@@ -469,9 +456,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             if (isClient) {
                 mixins.add("rtm.TileEntityConnectorWirePosMixin");
             }
-            // EntityTrainBaseSpeedSyncMixin: 列車パケット同期の無効化要請に伴い除外
-            // EntityTrainBasePhysicsMixin / EntityBogiePhysicsMixin:
-            // ForkJoinPool ワーカースレッドからの非スレッドセーフな World 操作（衝突・ダメージ・連結・loadChunk）を回避するため廃止
             mixins.add("rtm.EntityTrainBaseDataWatcherCacheMixin");
             mixins.add("rtm.EntityBogieChunkCacheMixin");
             mixins.add("rtm.EntityBogieErrorLogNullMixin");
@@ -742,21 +726,14 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("minecraft.WorldVehicleIndexMixin");
             mixins.add("rtm.TileEntityElectricalWiringInvalidateMixin");
             mixins.add("rtm.RailMapChunkLoadMixin");
-            if (ENABLE_DIAGNOSTIC_MIXINS) {
-                mixins.add("rtm.TileEntityUnreadSaveDiagnosticMixin");
-                mixins.add("rtm.TileEntityModelNameMutationDiagnosticMixin");
-                mixins.add("rtm.TileEntityRailPropertyMutationDiagnosticMixin");
-            }
             mixins.add("rtm.TileEntityLargeRailCoreInvalidateMixin");
             mixins.add("rtm.TileEntityLargeRailBaseOptimizationMixin");
             mixins.add("rtm.TileEntityLargeRailCoreOptimizationMixin");
             mixins.add("rtm.RailMapCreateListOptimizationMixin");
             mixins.add("rtm.SwitchTypeOptimizationMixin");
             mixins.add("rtm.ElectricalWiringDecorativeMixin");
-            // TileEntityEWConnectionMixin は topologyRevision ベース化により不要のため廃止
             mixins.add("rtm.EntityTrainDetectorThrottleMixin");
             // DataEntryMixin / DataMapMixin は上部 RTM ブロックで登録済みのため重複追加を廃止
-            // VehicleTrackerEntryMixin は無効化済み
             mixins.add("rtm.TileEntityEWThrottleMixin");
             // P-03: EntityBogie/VehiclePart の UUID 線形スキャンを O(1) ルックアップに最適化
             mixins.add("rtm.EntityBogieUUIDLookupMixin");
@@ -802,7 +779,6 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         if (isClient && isModPresent("journeymap")) {
             mixins.add("journeymap.WaypointBeaconRendererMixin");
             mixins.add("journeymap.WaypointDecorationRendererMixin");
-            // mixins.add("journeymap.DataCacheMixin");
             // ScreenEventHandler.onScreenMousePressedEvent NPE修正:
             // RenderBackends.get() が null のまま呼ばれると NPE になるため早期 return を挿入
             mixins.add("journeymap.ScreenEventHandlerMixin");

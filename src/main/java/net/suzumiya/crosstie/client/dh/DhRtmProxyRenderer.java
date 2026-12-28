@@ -635,9 +635,6 @@ public final class DhRtmProxyRenderer {
 
     private static final int MAX_INDIVIDUAL_DISPLAY_LISTS = 384;
     /** 0.2秒 (200ms = 4 tick) 絶対時刻スロット: 外部JSモデルを間引きなしでその時点の状態へ定期照合 */
-    @SuppressWarnings("unused")
-    private static final long DYNAMIC_TIME_SLOT_MS = 200L;
-
     private static final class SignalCacheKey {
         final Object modelSetRef;
         final int signalLevel;
