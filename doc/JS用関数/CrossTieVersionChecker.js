@@ -1,7 +1,18 @@
+/* CrossTieVersionChecker Ver 1.0 */
+
+/* 【以下利用規約】 */
+/* 粗品のため、管理権・所有権以外の全てを放棄します。 */
+/* 自作発言をしない限り、煮るなり焼くなりお好きにどうぞ。 */
+
+/* 制作者：すずみや・Gemini(コード作成サポート) */
+
 // ============================================================
 // CrossTie 連携: 存在確認 & バージョンチェック (グローバル関数)
 // ============================================================
-var CROSSTIE_REQUIRED_VERSION = "1.0.0-Alpha13"; // このスクリプトが要求するCrossTieの最低バージョン(接頭辞なし)
+
+// このスクリプトが要求するCrossTieの最低バージョン(接頭辞なし)
+// ここだけ書き換えればOK。例："1.0.0-Alpha18" "1.0.0-Beta2"
+var CROSSTIE_REQUIRED_VERSION = "1.0.0-Alpha18";
 
 var _crossTieChecked = false;
 var _crossTieAvailable = false;

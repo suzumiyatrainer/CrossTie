@@ -216,6 +216,7 @@ public final class DhFarEntityTracker {
 
     private static final class PlayerCaps {
         boolean enabled;
+        boolean includeVehicles;
         int requestedRangeChunks;
         int clientRenderDistChunks;
         int dimId = Integer.MIN_VALUE;
@@ -277,7 +278,8 @@ public final class DhFarEntityTracker {
     /**
      * クライアントからの Opt-in 能力通知を反映する。
      */
-    public void updatePlayerCaps(EntityPlayerMP player, boolean enabled, int effectiveRangeChunks, int clientRenderDistChunks) {
+    public void updatePlayerCaps(EntityPlayerMP player, boolean enabled, int effectiveRangeChunks,
+            int clientRenderDistChunks, boolean includeVehicles) {
         if (player == null) {
             return;
         }
@@ -288,14 +290,16 @@ public final class DhFarEntityTracker {
             playersCaps.put(uid, caps);
         }
         boolean wasEnabled = caps.enabled;
+        boolean wasIncludeVehicles = caps.includeVehicles;
         caps.enabled = enabled;
+        caps.includeVehicles = enabled && includeVehicles;
         caps.requestedRangeChunks = Math.max(0, effectiveRangeChunks);
         caps.clientRenderDistChunks = Math.max(2, clientRenderDistChunks);
         if (!enabled) {
             caps.knownEntityIds.clear();
             caps.scannedMcaChunks.clear();
             caps.nextScanRing = 0;
-        } else if (!wasEnabled) {
+        } else if (!wasEnabled || wasIncludeVehicles != caps.includeVehicles) {
             caps.knownEntityIds.clear();
             caps.nextScanRing = 0;
         }
@@ -470,7 +474,9 @@ public final class DhFarEntityTracker {
             return;
         }
         // Forge 1.7.10 のチャンクアンロード時は Entity.isDead が false のまま loadedEntityList から外れるため、
-        // ここで liveById / liveUuids から確実に除去してから .mca 仮想エントリへ移行する
+        // ここで liveById / liveUuids から確実に除去し、未変更チャンク（ChunkDataEvent.Save 未発火）でも
+        // 車止め・ATC・検知器・列車が消えないよう、その場で仮想記述子を生成して mcaChunks / mcaByVirtualId へ移行する
+        List<EntityDescriptor> unloadedList = null;
         if (chunk.entityLists != null) {
             for (int i = 0; i < chunk.entityLists.length; i++) {
                 @SuppressWarnings("rawtypes")
@@ -485,12 +491,30 @@ public final class DhFarEntityTracker {
                             dim.liveUuids.remove(Long.valueOf(uuidKey(removed.uuidMost, removed.uuidLeast)));
                             dim.pendingRemoves.add(Integer.valueOf(removed.entityId));
                         }
+                        if (!e.isDead) {
+                            byte kind = resolveEntityKind(e);
+                            if (kind >= 0) {
+                                EntityDescriptor d = buildDescriptorFromLive(e, kind);
+                                if (d != null) {
+                                    d.entityId = computeVirtualEntityId(d.uuidMost, d.uuidLeast);
+                                    d.flags |= MessageFarEntitySync.FLAG_FROM_MCA;
+                                    if (unloadedList == null) {
+                                        unloadedList = new ArrayList<EntityDescriptor>();
+                                    }
+                                    unloadedList.add(d);
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-        // アンロード直前に保存されたチャンクの仮想エントリを mcaByVirtualId へ復元
         long key = packChunkPos(chunk.xPosition, chunk.zPosition);
+        if (unloadedList != null && !unloadedList.isEmpty()) {
+            dim.mcaChunks.put(Long.valueOf(key), unloadedList);
+            dim.cacheDirty = true;
+        }
+        // アンロードされたチャンクの仮想エントリを mcaByVirtualId へ登録
         List<EntityDescriptor> saved = dim.mcaChunks.get(Long.valueOf(key));
         if (saved != null && !saved.isEmpty()) {
             for (int i = 0; i < saved.size(); i++) {
@@ -813,6 +837,10 @@ public final class DhFarEntityTracker {
             int fullEstBytes = 16;
 
             for (TrackedLive tl : dim.liveById.values()) {
+                boolean isInstalled = MessageFarEntitySync.isInstalledKind(tl.kind);
+                if (!caps.includeVehicles && !isInstalled) {
+                    continue;
+                }
                 double dx = tl.entity.posX - player.posX;
                 double dz = tl.entity.posZ - player.posZ;
                 double distSq = dx * dx + dz * dz;
@@ -826,10 +854,6 @@ public final class DhFarEntityTracker {
                     continue;
                 }
                 if (!caps.knownEntityIds.contains(idObj) && fullSent < MAX_FULL_PER_PLAYER_TICK) {
-                    // ロード済み近距離（innerDistSq 以内）でも、設置物以外は境界通過・JS状態引き継ぎのため送る
-                    if (MessageFarEntitySync.isInstalledKind(tl.kind) && distSq < innerDistSq) {
-                        continue;
-                    }
                     EntityDescriptor d = buildDescriptorFromLive(tl.entity, tl.kind);
                     if (d != null) {
                         int est = estimateDescriptorBytes(d);
@@ -852,6 +876,9 @@ public final class DhFarEntityTracker {
             if (fullSent < MAX_FULL_PER_PLAYER_TICK && !dim.mcaByVirtualId.isEmpty()) {
                 for (EntityDescriptor d : dim.mcaByVirtualId.values()) {
                     if (fullSent >= MAX_FULL_PER_PLAYER_TICK) break;
+                    if (!caps.includeVehicles && !MessageFarEntitySync.isInstalledKind(d.kind)) {
+                        continue;
+                    }
                     Integer idObj = Integer.valueOf(d.entityId);
                     double dx = d.x - player.posX;
                     double dz = d.z - player.posZ;
@@ -884,8 +911,8 @@ public final class DhFarEntityTracker {
                 CrossTiePacketHandler.INSTANCE.sendTo(fullMsg, player);
             }
 
-            // DELTA バッチ送信（自動分割）
-            List<EntityDelta> dimDeltas = deltasByDim.get(Integer.valueOf(dimId));
+            // DELTA バッチ送信（自動分割、設置物のみモードでは DELTA 送信不要）
+            List<EntityDelta> dimDeltas = caps.includeVehicles ? deltasByDim.get(Integer.valueOf(dimId)) : null;
             if (dimDeltas != null && !dimDeltas.isEmpty()) {
                 MessageFarEntityDelta dMsg = null;
                 int dEst = 12;
@@ -1316,15 +1343,21 @@ public final class DhFarEntityTracker {
             return (byte) 0xF0;
         }
         int x = MathHelper.floor_double(e.posX);
-        int y = MathHelper.floor_double(e.posY + 1.0D);
+        int y1 = MathHelper.floor_double(e.posY + 1.0D);
         int z = MathHelper.floor_double(e.posZ);
-        if (y < 0) y = 0;
-        if (y > 255) y = 255;
-        if (!w.blockExists(x, y, z)) {
+        if (y1 < 0) y1 = 0;
+        if (y1 > 255) y1 = 255;
+        if (!w.blockExists(x, y1, z)) {
             return (byte) 0xF0;
         }
-        int sky = w.getSavedLightValue(EnumSkyBlock.Sky, x, y, z) & 0xF;
-        int blk = w.getSavedLightValue(EnumSkyBlock.Block, x, y, z) & 0xF;
+        int sky = w.getSavedLightValue(EnumSkyBlock.Sky, x, y1, z) & 0xF;
+        int blk = w.getSavedLightValue(EnumSkyBlock.Block, x, y1, z) & 0xF;
+        // 列車床下がレール・ホーム等に重なって 0 になるのを防ぐため、車体上部 (+2) との最大値を採用
+        int y2 = Math.min(y1 + 1, 255);
+        int sky2 = w.getSavedLightValue(EnumSkyBlock.Sky, x, y2, z) & 0xF;
+        int blk2 = w.getSavedLightValue(EnumSkyBlock.Block, x, y2, z) & 0xF;
+        if (sky2 > sky) sky = sky2;
+        if (blk2 > blk) blk = blk2;
         return (byte) ((sky << 4) | blk);
     }
 

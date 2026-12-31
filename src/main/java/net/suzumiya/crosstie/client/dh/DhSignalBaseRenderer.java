@@ -133,12 +133,19 @@ public final class DhSignalBaseRenderer {
             } catch (Throwable ignored) {
             }
         }
+        boolean isLiveInWorld = (dummySig.getWorldObj() != null
+                && dummySig.getWorldObj().getTileEntity(dummySig.xCoord, dummySig.yCoord, dummySig.zCoord) == dummySig);
+        dummySig.getResourceState().getDataMap().setEntity(null);
         try {
             NBTTagCompound stateTag = (handle != null && handle.signalStateNbt != null)
                     ? handle.signalStateNbt
                     : EMPTY_NBT;
             dummySig.getResourceState().readFromNBT(stateTag);
         } catch (Throwable ignored) {
+        } finally {
+            if (isLiveInWorld) {
+                dummySig.getResourceState().getDataMap().setEntity(dummySig);
+            }
         }
     }
 
@@ -177,6 +184,12 @@ public final class DhSignalBaseRenderer {
             origTe.zCoord = z;
             origTe.blockMetadata = blockMeta;
             origTe.setWorldObj(world);
+            if (origTe instanceof jp.ngt.rtm.modelpack.IModelSelector) {
+                try {
+                    ((jp.ngt.rtm.modelpack.IModelSelector) origTe).getResourceState().getDataMap().setEntity(null);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         NBTTagCompound stateNbt = baseNbt.hasKey(TAG_SIGNAL_STATE)
@@ -228,6 +241,12 @@ public final class DhSignalBaseRenderer {
             origTe.zCoord = sig.zCoord;
             origTe.blockMetadata = blockMeta;
             origTe.setWorldObj(world);
+            if (origTe instanceof jp.ngt.rtm.modelpack.IModelSelector) {
+                try {
+                    ((jp.ngt.rtm.modelpack.IModelSelector) origTe).getResourceState().getDataMap().setEntity(null);
+                } catch (Throwable ignored) {
+                }
+            }
         }
 
         NBTTagCompound stateNbt = null;

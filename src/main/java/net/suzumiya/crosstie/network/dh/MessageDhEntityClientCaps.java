@@ -18,14 +18,17 @@ public class MessageDhEntityClientCaps implements IMessage {
     public boolean enabled;
     public int effectiveRangeChunks;
     public int clientRenderDistanceChunks;
+    public boolean includeVehicles;
 
     public MessageDhEntityClientCaps() {
     }
 
-    public MessageDhEntityClientCaps(boolean enabled, int effectiveRangeChunks, int clientRenderDistanceChunks) {
+    public MessageDhEntityClientCaps(boolean enabled, int effectiveRangeChunks, int clientRenderDistanceChunks,
+            boolean includeVehicles) {
         this.enabled = enabled;
         this.effectiveRangeChunks = effectiveRangeChunks;
         this.clientRenderDistanceChunks = clientRenderDistanceChunks;
+        this.includeVehicles = includeVehicles;
     }
 
     @Override
@@ -33,6 +36,7 @@ public class MessageDhEntityClientCaps implements IMessage {
         this.enabled = buf.readBoolean();
         this.effectiveRangeChunks = buf.readUnsignedShort();
         this.clientRenderDistanceChunks = buf.readUnsignedShort();
+        this.includeVehicles = buf.isReadable() ? buf.readBoolean() : this.enabled;
     }
 
     @Override
@@ -40,6 +44,7 @@ public class MessageDhEntityClientCaps implements IMessage {
         buf.writeBoolean(this.enabled);
         buf.writeShort(Math.max(0, Math.min(this.effectiveRangeChunks, 65535)));
         buf.writeShort(Math.max(0, Math.min(this.clientRenderDistanceChunks, 65535)));
+        buf.writeBoolean(this.includeVehicles);
     }
 
     public static class Handler implements IMessageHandler<MessageDhEntityClientCaps, IMessage> {
@@ -54,7 +59,8 @@ public class MessageDhEntityClientCaps implements IMessage {
                         player,
                         message.enabled,
                         message.effectiveRangeChunks,
-                        message.clientRenderDistanceChunks);
+                        message.clientRenderDistanceChunks,
+                        message.includeVehicles);
             }
             return null;
         }

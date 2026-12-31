@@ -10,6 +10,7 @@ import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.parts.EntityArtillery;
 import jp.ngt.rtm.entity.train.parts.EntityCargoWithModel;
 import jp.ngt.rtm.entity.train.parts.EntityContainer;
+import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.entity.train.util.FormationManager;
@@ -28,9 +29,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
+import net.suzumiya.crosstie.CrossTie;
 import net.suzumiya.crosstie.CrossTieConfig;
 import net.suzumiya.crosstie.network.CrossTiePacketHandler;
 import net.suzumiya.crosstie.network.dh.MessageDhEntityClientCaps;
@@ -41,6 +46,7 @@ import net.suzumiya.crosstie.network.dh.MessageFarEntitySync.EntityDescriptor;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -179,6 +185,8 @@ public final class DhFarEntityManager {
         public DhShadowTrain(World world, int entityId) {
             super(world);
             this.setEntityId(entityId);
+            // シャドウの DataMap から実列車 ID 宛ての偽 PacketDataMap がサーバーへ送信され実体を破壊するのを完全防止
+            this.getResourceState().getDataMap().setEntity(null);
             replaceSoundUpdaterWithNoop(this);
             this.shadowBogies[0] = new DhShadowBogie(world, this, (byte) 0);
             this.shadowBogies[1] = new DhShadowBogie(world, this, (byte) 1);
@@ -312,6 +320,21 @@ public final class DhFarEntityManager {
             return this.getTrainStateData(TrainState.TrainStateType.State_InteriorLight.id) > 0 && lv < 7;
         }
 
+        public void updateShadowBogiePositions() {
+            ModelSetVehicleBase<TrainConfig> ms = this.getModelSet();
+            float[][] bPos = (ms != null && ms.getConfig() != null) ? ms.getConfig().getBogiePos() : null;
+            if (bPos == null) {
+                return;
+            }
+            for (int i = 0; i < 2 && i < bPos.length; i++) {
+                DhShadowBogie b = this.shadowBogies[i];
+                if (b == null || bPos[i] == null || bPos[i].length < 3) continue;
+                jp.ngt.ngtlib.math.Vec3 v = new jp.ngt.ngtlib.math.Vec3(bPos[i][0], bPos[i][1], bPos[i][2]);
+                v = v.rotateAroundX(this.rotationPitch).rotateAroundY(this.rotationYaw);
+                b.setPosition(this.posX + v.getX(), this.posY + v.getY(), this.posZ + v.getZ());
+            }
+        }
+
         @Override
         public int getBrightnessForRender(float par1) {
             if (this.shouldUseInteriorLight()) {
@@ -358,15 +381,16 @@ public final class DhFarEntityManager {
                 this.coastTicks++;
             }
 
-            // 台車 prevRot 更新
+            // 台車 prevRot / 座標・AABB 更新（ホームドア等の EntityBogie AABB 検索にも対応）
+            this.updateShadowBogiePositions();
             for (int i = 0; i < 2; i++) {
                 DhShadowBogie b = this.shadowBogies[i];
                 b.prevRotationYaw = b.rotationYaw;
                 b.prevRotationPitch = b.rotationPitch;
                 b.prevRotationRoll = b.rotationRoll;
-                b.prevPosX = b.posX;
-                b.prevPosY = b.posY;
-                b.prevPosZ = b.posZ;
+                b.lastTickPosX = b.prevPosX = b.posX;
+                b.lastTickPosY = b.prevPosY = b.posY;
+                b.lastTickPosZ = b.prevPosZ = b.posZ;
                 b.ticksExisted = this.ticksExisted;
             }
 
@@ -461,6 +485,7 @@ public final class DhFarEntityManager {
         public DhShadowVehicle(World world, int entityId, byte kind) {
             super(world);
             this.setEntityId(entityId);
+            this.getResourceState().getDataMap().setEntity(null);
             replaceSoundUpdaterWithNoop(this);
             this.defaultName = (kind == MessageFarEntitySync.KIND_SHIP) ? "WoodBoat"
                     : (kind == MessageFarEntitySync.KIND_PLANE ? "NGT-1" : "CV33");
@@ -473,7 +498,7 @@ public final class DhFarEntityManager {
 
         @Override
         public String getDefaultName() {
-            return this.defaultName;
+            return this.defaultName != null ? this.defaultName : "CV33";
         }
 
         @Override
@@ -558,6 +583,7 @@ public final class DhFarEntityManager {
         public DhShadowInstalled(World world, int entityId, byte kind) {
             super(world);
             this.setEntityId(entityId);
+            this.getResourceState().getDataMap().setEntity(null);
             switch (kind) {
                 case MessageFarEntitySync.KIND_ATC:
                     this.defaultName = "ATC_01";
@@ -585,7 +611,7 @@ public final class DhFarEntityManager {
 
         @Override
         protected String getDefaultName() {
-            return this.defaultName;
+            return this.defaultName != null ? this.defaultName : "BumpingPost_Type2";
         }
 
         @Override
@@ -676,6 +702,7 @@ public final class DhFarEntityManager {
         public DhShadowCargo shadowCargo;
         public boolean liveActive;
         public boolean liveHandedOff;
+        public NBTTagCompound latestServerStateNbt;
 
         ShadowEntry(int entityId, byte kind, long uuidMost, long uuidLeast) {
             this.entityId = entityId;
@@ -689,7 +716,9 @@ public final class DhFarEntityManager {
     private final WeakHashMap<Object, float[][]> visibleSeatSlotCache = new WeakHashMap<Object, float[][]>();
     private int currentDimId = Integer.MIN_VALUE;
     private int capsTickCounter = 0;
+    private int pendingChunkReattachTicks = 0;
     private boolean lastSentEnabled = false;
+    private boolean lastSentIncludeVehicles = false;
     private int lastSentRange = -1;
     private int lastSentClientDist = -1;
 
@@ -702,6 +731,43 @@ public final class DhFarEntityManager {
 
     public boolean hasShadow(int entityId) {
         return this.shadows.containsKey(Integer.valueOf(entityId));
+    }
+
+    /**
+     * DH 遠景 TE（ホームドア等の JS スクリプト）が {@code World#getEntitiesWithinAABB} で
+     * 列車・台車を探索した際、アンロード済みチャンク上のシャドウ列車・台車を補完返却する。
+     */
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    public void appendMatchingShadows(Class<?> clazz, AxisAlignedBB aabb, List result) {
+        if (clazz == null || aabb == null || result == null || shadows.isEmpty()) {
+            return;
+        }
+        boolean wantTrain = clazz.isAssignableFrom(DhShadowTrain.class);
+        boolean wantBogie = clazz.isAssignableFrom(DhShadowBogie.class);
+        if (!wantTrain && !wantBogie) {
+            return;
+        }
+        for (ShadowEntry entry : shadows.values()) {
+            if (!(entry.shadowEntity instanceof DhShadowTrain)) {
+                continue;
+            }
+            DhShadowTrain t = (DhShadowTrain) entry.shadowEntity;
+            if (wantTrain && t.boundingBox != null && t.boundingBox.intersectsWith(aabb)) {
+                if (!result.contains(t)) {
+                    result.add(t);
+                }
+            }
+            if (wantBogie) {
+                for (int i = 0; i < 2; i++) {
+                    DhShadowBogie b = t.shadowBogies[i];
+                    if (b != null && b.boundingBox != null && b.boundingBox.intersectsWith(aabb)) {
+                        if (!result.contains(b)) {
+                            result.add(b);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -753,8 +819,89 @@ public final class DhFarEntityManager {
         DhShadowSoundTracker.INSTANCE.clearAll();
         CONNECTED_SENTINEL = null;
         lastSentEnabled = false;
+        lastSentIncludeVehicles = false;
         lastSentRange = -1;
         lastSentClientDist = -1;
+        pendingChunkReattachTicks = 0;
+    }
+
+    /**
+     * Minecraft 1.7.10 の {@code WorldClient} では、描画距離外へ離れてチャンクがアンロードされた際、
+     * {@code RTMEntity.RANGE=1024} の列車・台車・座席が {@code EmptyChunk} 上で {@code addedToChunk=true}
+     * のまま {@code loadedEntityList} へ再投入されるため、再接近して本物のチャンクが再ロードされても
+     * 新チャンクの {@code entityLists} に二度と登録されずクリック判定・当たり判定が永久死亡する。
+     * チャンク再ロード時（および遅延 {@code entitySpawnQueue} 復帰の 3 秒間）に実チャンクへ確実に再登録する。
+     */
+    @SubscribeEvent
+    public void onClientChunkLoad(ChunkEvent.Load event) {
+        if (event.world == null || !event.world.isRemote || event.getChunk() == null || event.getChunk().isEmpty()) {
+            return;
+        }
+        this.pendingChunkReattachTicks = 60;
+        reattachRtmEntitiesToLoadedChunks(event.world);
+    }
+
+    public static boolean isEntityChunkLoaded(World world, Entity e) {
+        if (world == null || e == null) {
+            return false;
+        }
+        int cx = MathHelper.floor_double(e.posX) >> 4;
+        int cz = MathHelper.floor_double(e.posZ) >> 4;
+        Chunk ch = world.getChunkFromChunkCoords(cx, cz);
+        return ch != null && !ch.isEmpty();
+    }
+
+    private static void ensureEntityInLoadedChunk(World world, Entity e) {
+        if (world == null || e == null || e.isDead) {
+            return;
+        }
+        int cx = MathHelper.floor_double(e.posX) >> 4;
+        int cz = MathHelper.floor_double(e.posZ) >> 4;
+        Chunk ch = world.getChunkFromChunkCoords(cx, cz);
+        if (ch == null || ch.isEmpty()) {
+            return;
+        }
+        int cy = MathHelper.floor_double(e.posY / 16.0D);
+        if (cy < 0) cy = 0;
+        if (cy >= ch.entityLists.length) cy = ch.entityLists.length - 1;
+        @SuppressWarnings("rawtypes")
+        List list = ch.entityLists[cy];
+        if (list != null && !list.contains(e)) {
+            ch.addEntity(e);
+        }
+    }
+
+    private static void reattachRtmEntitiesToLoadedChunks(World world) {
+        if (world == null || world.loadedEntityList == null) {
+            return;
+        }
+        @SuppressWarnings("rawtypes")
+        List loaded = world.loadedEntityList;
+        for (int i = 0, n = loaded.size(); i < n; i++) {
+            Object o = loaded.get(i);
+            if (o instanceof EntityVehicleBase || o instanceof EntityBogie
+                    || o instanceof EntityVehiclePart || o instanceof EntityInstalledObject) {
+                ensureEntityInLoadedChunk(world, (Entity) o);
+            }
+        }
+    }
+
+    private static void applyServerStateNbtLocally(EntityVehicleBase<?> live, NBTTagCompound stateNbt) {
+        if (live == null || stateNbt == null || stateNbt.hasNoTags()) {
+            return;
+        }
+        ResourceState rs = live.getResourceState();
+        if (rs == null) {
+            return;
+        }
+        // クライアントローカル適用のみ行い、サーバーへの PacketDataMap 再送信を一切起こさない
+        rs.getDataMap().setEntity(null);
+        try {
+            rs.readFromNBT(stateNbt);
+        } catch (Throwable ignored) {
+        } finally {
+            rs.getDataMap().setEntity(live);
+        }
     }
 
     @SubscribeEvent
@@ -840,9 +987,11 @@ public final class DhFarEntityManager {
                 t.shadowBogies[1].rotationYaw = t.shadowBogies[1].prevRotationYaw = d.bogie1Yaw;
                 t.shadowBogies[1].rotationPitch = t.shadowBogies[1].prevRotationPitch = d.bogie1Pitch;
                 t.shadowBogies[1].rotationRoll = t.shadowBogies[1].prevRotationRoll = d.bogie1Roll;
+                t.updateShadowBogiePositions();
                 if (d.stateNbt != null) {
                     t.getModelSet();
                     t.getResourceState().readFromNBT(d.stateNbt);
+                    entry.latestServerStateNbt = (NBTTagCompound) d.stateNbt.copy();
                 }
                 // 初期状態のドア・方向幕・座席角を即座に合わせる（初回フレームの一瞬ズレ防止）
                 t.seatRotation = (t.getTrainDirection() == 0) ? -EntityVehicleBase.MAX_SEAT_ROTATION : EntityVehicleBase.MAX_SEAT_ROTATION;
@@ -905,7 +1054,11 @@ public final class DhFarEntityManager {
                 entry.shadowCargo = c;
             }
             return entry;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (CrossTieConfig.farProxyDebugLogging) {
+                CrossTie.LOGGER.warn("[CrossTie-DH-Entity] Failed to create shadow kind={} id={} model={}: {}",
+                        d.kind, d.entityId, d.modelName, t.toString());
+            }
             return null;
         }
     }
@@ -938,9 +1091,22 @@ public final class DhFarEntityManager {
                 t.setModelName(d.modelName);
             }
             if ((m & MessageFarEntityDelta.DELTA_STATE_NBT) != 0 && d.stateNbt != null) {
+                entry.latestServerStateNbt = (NBTTagCompound) d.stateNbt.copy();
                 try {
                     t.getResourceState().readFromNBT(d.stateNbt);
                 } catch (Throwable ignored) {
+                }
+                // クライアントに実体 Entity が残っている場合（アンロード直後のホームドア SZ_isFD 参照等）も
+                // ローカルの DataMap を最新化して再開閉・状態ズレを防止
+                if (entry.entityId >= 0) {
+                    Minecraft mc = Minecraft.getMinecraft();
+                    World w = (mc != null) ? mc.theWorld : null;
+                    if (w != null) {
+                        Entity live = w.getEntityByID(entry.entityId);
+                        if (live instanceof EntityVehicleBase && !live.isDead) {
+                            applyServerStateNbtLocally((EntityVehicleBase<?>) live, entry.latestServerStateNbt);
+                        }
+                    }
                 }
             }
             if ((m & MessageFarEntityDelta.DELTA_LIGHT) != 0) {
@@ -1027,12 +1193,20 @@ public final class DhFarEntityManager {
         }
         checkDimension(world);
 
-        // サーバーへの Opt-in 能力通知（有効化時、有効→無効への遷移時、および shadows 空の間の定期リトライ）
-        // 最初から無効 (!active && !lastSentEnabled) の場合はパケットを送信しないことで、
-        // DH 遠景エンティティ未対応の旧 CrossTie サーバー接続時の未登録パケット ID 切断を防ぐ。
-        boolean active = CrossTieConfig.isDHTrainRendererActivated
-                && CrossTieConfig.farProxyEnabled
+        // DH の有無・設定に関わらず、チャンク再ロード後の RTM 車両・台車・座席の Chunk.entityLists 欠落
+        // （クリック判定・当たり判定消失）を常時修復する（通常時は pendingChunkReattachTicks==0 でコスト 0）
+        if (!mc.isGamePaused() && pendingChunkReattachTicks > 0) {
+            if ((pendingChunkReattachTicks % 5) == 0) {
+                reattachRtmEntitiesToLoadedChunks(world);
+            }
+            pendingChunkReattachTicks--;
+        }
+
+        // サーバーへの Opt-in 能力通知（設置物＝車止め/ATC/検知器/地上子は farProxyEnabled で常時有効、
+        // 列車・ビークル・貨車は isDHTrainRendererActivated で制御）
+        boolean active = CrossTieConfig.farProxyEnabled
                 && DistantHorizonsCompat.isDhRenderingActive();
+        boolean includeVehicles = active && CrossTieConfig.isDHTrainRendererActivated;
         if (!active && !lastSentEnabled) {
             if (!shadows.isEmpty()) {
                 shadows.clear();
@@ -1042,22 +1216,34 @@ public final class DhFarEntityManager {
         }
         int effRange = active ? DistantHorizonsCompat.getEffectiveFarProxyRangeChunks() : 0;
         int clientDist = DistantHorizonsCompat.getClientRenderDistanceChunks();
-        boolean capsChanged = (active != lastSentEnabled || effRange != lastSentRange || clientDist != lastSentClientDist);
+        boolean capsChanged = (active != lastSentEnabled || includeVehicles != lastSentIncludeVehicles
+                || effRange != lastSentRange || clientDist != lastSentClientDist);
         boolean periodicRetry = active && shadows.isEmpty() && (++capsTickCounter >= CAPS_RETRY_INTERVAL_TICKS);
         if (capsChanged || periodicRetry) {
             capsTickCounter = 0;
             lastSentEnabled = active;
+            lastSentIncludeVehicles = includeVehicles;
             lastSentRange = effRange;
             lastSentClientDist = clientDist;
             try {
                 CrossTiePacketHandler.INSTANCE.sendToServer(
-                        new MessageDhEntityClientCaps(active, effRange, clientDist));
+                        new MessageDhEntityClientCaps(active, effRange, clientDist, includeVehicles));
             } catch (Throwable ignored) {
             }
             if (!active) {
                 shadows.clear();
                 DhShadowSoundTracker.INSTANCE.clearAll();
                 return;
+            }
+            if (!includeVehicles && !shadows.isEmpty()) {
+                java.util.Iterator<Map.Entry<Integer, ShadowEntry>> sit = shadows.entrySet().iterator();
+                while (sit.hasNext()) {
+                    ShadowEntry se = sit.next().getValue();
+                    if (se == null || !MessageFarEntitySync.isInstalledKind(se.kind)) {
+                        sit.remove();
+                    }
+                }
+                DhShadowSoundTracker.INSTANCE.clearAll();
             }
         }
 
@@ -1069,13 +1255,22 @@ public final class DhFarEntityManager {
         for (ShadowEntry entry : shadows.values()) {
             if (entry.entityId >= 0) {
                 Entity live = world.getEntityByID(entry.entityId);
-                if (live instanceof EntityTrainBase && !live.isDead) {
+                if (live instanceof EntityTrainBase && !live.isDead && isEntityChunkLoaded(world, live)) {
                     EntityTrainBase liveTrain = (EntityTrainBase) live;
                     boolean ready = isLiveTrainReady(liveTrain);
                     if (ready) {
                         if (!entry.liveActive && entry.shadowEntity instanceof DhShadowTrain) {
                             // シャドウ → 実 Entity 引き継ぎ（初回 / TP・境界進入）
                             copyTrainStateToLive((DhShadowTrain) entry.shadowEntity, liveTrain);
+                            if (entry.latestServerStateNbt != null) {
+                                applyServerStateNbtLocally(liveTrain, entry.latestServerStateNbt);
+                            }
+                            ensureEntityInLoadedChunk(world, liveTrain);
+                            EntityBogie b0 = liveTrain.getBogie(0);
+                            EntityBogie b1 = liveTrain.getBogie(1);
+                            if (b0 != null) ensureEntityInLoadedChunk(world, b0);
+                            if (b1 != null) ensureEntityInLoadedChunk(world, b1);
+                            pendingChunkReattachTicks = Math.max(pendingChunkReattachTicks, 40);
                             DhShadowSoundTracker.INSTANCE.handoffToLiveTrain(liveTrain);
                             entry.liveHandedOff = true;
                         } else if (entry.shadowEntity instanceof DhShadowTrain) {
@@ -1085,7 +1280,11 @@ public final class DhFarEntityManager {
                         entry.liveActive = true;
                         continue;
                     }
-                } else if (live != null && !live.isDead && !(entry.shadowEntity instanceof DhShadowTrain)) {
+                } else if (live != null && !live.isDead && !(entry.shadowEntity instanceof DhShadowTrain)
+                        && isEntityChunkLoaded(world, live)) {
+                    if (!entry.liveActive) {
+                        ensureEntityInLoadedChunk(world, live);
+                    }
                     entry.liveActive = true;
                     continue;
                 }
@@ -1143,9 +1342,7 @@ public final class DhFarEntityManager {
         dst.brakeCount = src.brakeCount;
         dst.brakeAirCount = src.brakeAirCount;
         dst.complessorActive = src.complessorActive;
-        dst.posX = src.posX;
-        dst.posY = src.posY;
-        dst.posZ = src.posZ;
+        dst.setPosition(src.posX, src.posY, src.posZ);
         dst.prevPosX = src.prevPosX;
         dst.prevPosY = src.prevPosY;
         dst.prevPosZ = src.prevPosZ;
@@ -1158,5 +1355,6 @@ public final class DhFarEntityManager {
         dst.prevRotationYaw = src.prevRotationYaw;
         dst.prevRotationPitch = src.prevRotationPitch;
         dst.prevRotationRoll = src.prevRotationRoll;
+        dst.updateShadowBogiePositions();
     }
 }

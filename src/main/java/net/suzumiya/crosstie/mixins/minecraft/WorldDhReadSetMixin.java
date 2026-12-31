@@ -2,12 +2,17 @@ package net.suzumiya.crosstie.mixins.minecraft;
 
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
+import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.client.dh.DhFarEntityManager;
 import net.suzumiya.crosstie.client.dh.DhWorldReadSetHook;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.List;
 
 /**
  * DH 遠景の動的 JS モデル向けに、{@link World#getBlock} / {@link World#getBlockMetadata} /
@@ -49,6 +54,29 @@ public abstract class WorldDhReadSetMixin {
         TileEntity override = DhWorldReadSetHook.interceptGetTileEntity(x, y, z);
         if (override != null) {
             cir.setReturnValue(override);
+        }
+    }
+
+    /**
+     * DH 遠景のホームドア等（例: {@code Render_SuzuDoor.js}）が {@code World#getEntitiesWithinAABB}
+     * で車両・台車を検索する際、アンロード済みチャンク上のシャドウ列車・台車を補完して
+     * 遠景での勝手な閉扉および再接近時の再開閉を防止する。
+     */
+    @SuppressWarnings("rawtypes")
+    @Inject(method = { "getEntitiesWithinAABB", "func_72872_a" }, at = @At("RETURN"), require = 0, remap = false)
+    private void crosstie$dhAppendShadowEntitiesInAabb(Class clazz, AxisAlignedBB aabb,
+            CallbackInfoReturnable<List> cir) {
+        World self = (World) (Object) this;
+        if (!self.isRemote) {
+            return;
+        }
+        List result = cir.getReturnValue();
+        if (result == null) {
+            return;
+        }
+        if (DhWorldReadSetHook.getActiveContext() != null
+                || (result.isEmpty() && CrossTieConfig.isDHTrainRendererActivated && CrossTieConfig.farProxyEnabled)) {
+            DhFarEntityManager.INSTANCE.appendMatchingShadows(clazz, aabb, result);
         }
     }
 }

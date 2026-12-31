@@ -247,6 +247,27 @@ public final class DhRtmProxyRenderer {
     private int frameRailFailed = 0;
 
     private DhRtmProxyRenderer() {
+        // ダミー TE の DataMap から実座標宛ての偽 PacketDataMap がサーバーへ送信され
+        // 本物の TE の DataMap を破壊するのを完全防止する
+        isolateDummyTeDataMap(dummyMachineTe);
+        isolateDummyTeDataMap(dummyLightTe);
+        isolateDummyTeDataMap(dummyCrossingGateTe);
+        isolateDummyTeDataMap(dummyTurnstileTe);
+        isolateDummyTeDataMap(dummyPointTe);
+        isolateDummyTeDataMap(dummySignalTe);
+        isolateDummyTeDataMap(dummyPoleTe);
+    }
+
+    private static void isolateDummyTeDataMap(jp.ngt.rtm.modelpack.IModelSelector te) {
+        if (te == null) {
+            return;
+        }
+        try {
+            if (te.getResourceState() != null) {
+                te.getResourceState().getDataMap().setEntity(null);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static long packChunkPos(int cx, int cz) {
@@ -1186,22 +1207,20 @@ public final class DhRtmProxyRenderer {
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
             GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            float restoreBias = inDhFbo ? (reverseZ ? 4.0F : -4.0F) : -2.0F;
-            GL11.glPolygonOffset(restoreBias, restoreBias);
+            float restoreUnits = inDhFbo ? (reverseZ ? 4.0F : -4.0F) : -2.0F;
+            GL11.glPolygonOffset(0.0F, restoreUnits);
         } else {
             GL11.glDepthMask(false);
             GL11.glEnable(GL11.GL_BLEND);
             if (inDhFbo) {
                 GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE,
                         GL11.GL_ONE_MINUS_SRC_ALPHA);
-                float restoreBias = reverseZ ? 2.0F : -2.0F;
-                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(restoreBias, restoreBias);
             } else {
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(-1.0F, -1.0F);
             }
+            // pass == 1 へポリゴンオフセットを掛けるとホームドア戸袋内部の半透明ガラスが外板を突き抜けるため無効化
+            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+            GL11.glPolygonOffset(0.0F, 0.0F);
         }
     }
 
@@ -1967,25 +1986,25 @@ public final class DhRtmProxyRenderer {
                 }
             }
 
-            // Pass 2: 発光 (pass > 1, 通常パスと完全分離・RTM 準拠の BLEND OFF / 深度書き込み ON + バイアス)
+            // Pass 2: 発光 (pass > 1, 通常パスと完全分離・RTM 準拠の BLEND OFF / 深度書き込み ON + 定数バイアスのみ)
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glDepthMask(true);
             GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            float lightBias = isReverseZ ? 4.0F : -4.0F;
-            GL11.glPolygonOffset(lightBias, lightBias);
+            float lightUnits = isReverseZ ? 4.0F : -4.0F;
+            GL11.glPolygonOffset(0.0F, lightUnits);
             for (int i = 0; i < dhDrawList.size(); i++) {
                 renderProxy(dhDrawList.get(i), camX, camY, camZ, pt, 2);
             }
 
             // Pass 1: 半透明 (pass == 1, 深度書き込み OFF、glBlendFuncSeparate で空背景上でも alpha を保持)
+            // DH FBO は DEPTH32F Reverse-Z で高精度のためポリゴンオフセットは無効化し、戸袋内部ガラスの突き抜けを防止
             if (dhPass1List != null && !dhPass1List.isEmpty()) {
                 GL11.glDepthMask(false);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE,
                         GL11.GL_ONE_MINUS_SRC_ALPHA);
-                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                float polyBias = isReverseZ ? 2.0F : -2.0F;
-                GL11.glPolygonOffset(polyBias, polyBias);
+                GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(0.0F, 0.0F);
                 for (int i = 0; i < dhPass1List.size(); i++) {
                     renderProxy(dhPass1List.get(i), camX, camY, camZ, pt, 1);
                 }
@@ -2237,11 +2256,13 @@ public final class DhRtmProxyRenderer {
                     DhRailProxyRenderer.beginFrame();
                     GL11.glDisable(GL11.GL_BLEND);
                     GL11.glDepthMask(true);
+                    // factor=0.0F（純粋な定数 1 ULP バイアスのみ）で同一モデル内の奥のかすめ角ポリゴンが
+                    // 外板を追い越して 1px 水平線になる現象を物理的に防止する
                     GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                    GL11.glPolygonOffset(-0.5F, -0.5F);
+                    GL11.glPolygonOffset(0.0F, -1.0F);
                     for (int i = 0; i < loadedPassList.size(); i++) {
                         GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                        GL11.glPolygonOffset(-0.5F, -0.5F);
+                        GL11.glPolygonOffset(0.0F, -1.0F);
                         renderProxy(loadedPassList.get(i), camX, camY, camZ, pt, 0);
                     }
                     GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
@@ -2250,7 +2271,7 @@ public final class DhRtmProxyRenderer {
                     GL11.glDisable(GL11.GL_BLEND);
                     GL11.glDepthMask(true);
                     GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                    GL11.glPolygonOffset(-2.0F, -2.0F);
+                    GL11.glPolygonOffset(0.0F, -2.0F);
                     for (int i = 0; i < loadedPassList.size(); i++) {
                         renderProxy(loadedPassList.get(i), camX, camY, camZ, pt, 2);
                     }
@@ -2259,8 +2280,8 @@ public final class DhRtmProxyRenderer {
                     GL11.glDepthMask(false);
                     GL11.glEnable(GL11.GL_BLEND);
                     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                    GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                    GL11.glPolygonOffset(-1.0F, -1.0F);
+                    GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                    GL11.glPolygonOffset(0.0F, 0.0F);
                     for (int i = 0; i < loadedPass1List.size(); i++) {
                         renderProxy(loadedPass1List.get(i), camX, camY, camZ, pt, 1);
                     }
@@ -2283,15 +2304,15 @@ public final class DhRtmProxyRenderer {
                 GL11.glDisable(GL11.GL_BLEND);
                 GL11.glDepthMask(true);
                 GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(-2.0F, -2.0F);
+                GL11.glPolygonOffset(0.0F, -2.0F);
                 for (int i = 0; i < farPassList.size(); i++) {
                     renderProxy(farPassList.get(i), camX, camY, camZ, pt, 2);
                 }
                 GL11.glDepthMask(false);
                 GL11.glEnable(GL11.GL_BLEND);
                 GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(-1.0F, -1.0F);
+                GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(0.0F, 0.0F);
                 for (int i = 0; i < farPassList.size(); i++) {
                     renderProxy(farPassList.get(i), camX, camY, camZ, pt, 1);
                 }
@@ -2412,9 +2433,12 @@ public final class DhRtmProxyRenderer {
                         orn.setModelNameNoSync(cfg.getName());
                         applyPlaceableTransformFromProxy(orn, proxy);
                         if (proxy.ornamentStateNbt != null && !proxy.ornamentStateNbt.hasNoTags()) {
+                            orn.getResourceState().getDataMap().setEntity(null);
                             try {
                                 orn.getResourceState().readFromNBT(proxy.ornamentStateNbt);
                             } catch (Throwable ignored) {
+                            } finally {
+                                orn.getResourceState().getDataMap().setEntity(orn);
                             }
                         }
                     }

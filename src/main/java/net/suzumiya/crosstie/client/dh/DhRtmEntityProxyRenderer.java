@@ -10,6 +10,7 @@ import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.ngtlib.renderer.model.IModelNGT;
 import jp.ngt.ngtlib.util.NGTUtilClient;
 import jp.ngt.rtm.RTMConfig;
+import jp.ngt.rtm.entity.EntityInstalledObject;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
 import jp.ngt.rtm.entity.train.parts.ModelCrossSeat;
@@ -98,6 +99,61 @@ public final class DhRtmEntityProxyRenderer {
 
     private static boolean renderingFarEntity = false;
     private volatile long lastDhPassRenderNs = 0L;
+
+    /**
+     * DH FBO へ早期切替してバニラ MC 描画（24-bit 深度バッファ）を止める安全な開始距離（ブロック）を返す。
+     * {@code farPassStartDist = max(clientChunks - 1, 2) * 16} を基本とし、
+     * DH の {@code nearClipPlane + 8} より手前になってクリップされるのを防ぐ。
+     */
+    private static double getSafeDhVehicleHandoffDist() {
+        int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
+        double farPassStartDist = (double) Math.max(clientChunks - 1, 2) * 16.0D;
+        double dhNear = DistantHorizonsCompat.getDhNearClipPlaneInBlocks();
+        if (dhNear > 0.0D) {
+            return Math.max(farPassStartDist, dhNear + 8.0D);
+        }
+        return farPassStartDist;
+    }
+
+    /**
+     * バニラ {@code RenderVehicleBase#doRender} の描画をキャンセルして DH FBO 側へ完全移譲すべきかを判定する。
+     *
+     * <p>未ロードチャンク（EmptyChunk ライトマップ 0 による真っ黒描画防止）および、
+     * DH パス実稼働中の {@code safeHandoffDist} 以遠（MC 24-bit 深度バッファ精度限界による
+     * 戸袋・引き戸の Z ファイティング解消＋フェード帯以遠の冗長描画カット）で {@code true} を返す。</p>
+     */
+    public boolean shouldCancelVanillaVehicleRender(Entity entity, double rx, double rz) {
+        if (!CrossTieConfig.isDHTrainRendererActivated || !CrossTieConfig.farProxyEnabled) {
+            return false;
+        }
+        if (renderingFarEntity || entity == null || entity.worldObj == null || !entity.worldObj.isRemote) {
+            return false;
+        }
+        if (!DistantHorizonsCompat.isDhRenderingActive()) {
+            return false;
+        }
+        if (!DhFarEntityManager.INSTANCE.hasShadow(entity.getEntityId())) {
+            return false;
+        }
+        if (!DhFarEntityManager.isEntityChunkLoaded(entity.worldObj, entity)) {
+            return true;
+        }
+        long nowNs = System.nanoTime();
+        if (nowNs - lastDhPassRenderNs >= 500_000_000L) {
+            return false;
+        }
+        int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
+        if (rangeChunks <= 0) {
+            return false;
+        }
+        double distSq = rx * rx + rz * rz;
+        double maxDist = (double) rangeChunks * 16.0D;
+        if (distSq > maxDist * maxDist) {
+            return false;
+        }
+        double handoffDist = getSafeDhVehicleHandoffDist();
+        return distSq >= handoffDist * handoffDist;
+    }
     private long lastDhOpaqueCallNs = 0L;
     private long lastDebugLogNs = 0L;
     private int frameFrustumCulled = 0;
@@ -287,7 +343,7 @@ public final class DhRtmEntityProxyRenderer {
      * DH 3.5.0 {@code GlDhMetaRenderer#copyToMcTexture} HEAD から呼ばれるメイン遠景描画フック。
      */
     public void renderInDhPass(Object dhRenderParamObj, int dhFramebufferId) {
-        if (!CrossTieConfig.isDHTrainRendererActivated || !CrossTieConfig.farProxyEnabled || dhRenderParamObj == null) {
+        if (!CrossTieConfig.farProxyEnabled || dhRenderParamObj == null) {
             return;
         }
         int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
@@ -369,27 +425,25 @@ public final class DhRtmEntityProxyRenderer {
         double maxDist = (double) rangeChunks * 16.0D;
         double maxDistSq = maxDist * maxDist;
         int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
-        double dhFadeStart = DistantHorizonsCompat.getDhVanillaFadeStartBlocks();
-        double opaqueFadeGuardDist = (double) Math.max(clientChunks - 3, 1) * 16.0D;
-        if (dhFadeStart > 0.0D) {
-            opaqueFadeGuardDist = Math.max(Math.min(opaqueFadeGuardDist, dhFadeStart - 4.0D), 32.0D);
-        }
-        double opaqueFadeGuardDistSq = opaqueFadeGuardDist * opaqueFadeGuardDist;
+        // TE (DhRtmProxyRenderer#renderInDhPass) と同一基準: farPassStartDist (clientChunks - 1) 以遠または未ロードチャンクのみ DH FBO へ描画
+        int farPassStartChunks = Math.max(clientChunks - 1, 2);
+        double farPassStartDist = (double) farPassStartChunks * 16.0D;
+        double farPassStartDistSq = farPassStartDist * farPassStartDist;
 
         opaqueList.clear();
         transList.clear();
         frameFrustumCulled = 0;
         frameNearSkipped = 0;
         for (ShadowEntry entry : shadows.values()) {
-            collectRenderCandidate(world, entry, camX, camY, camZ, pt, maxDistSq, opaqueFadeGuardDistSq,
+            collectRenderCandidate(world, entry, camX, camY, camZ, pt, maxDistSq, farPassStartDistSq,
                     hasFrustum, true);
         }
         if (CrossTieConfig.farProxyDebugLogging && nowNs - lastDebugLogNs >= 5_000_000_000L) {
             lastDebugLogNs = nowNs;
             CrossTie.LOGGER.info(
-                    "[CrossTie-DH-Entity] shadows={} opaque={} trans={} nearSkip={} frustumCull={} dhRevZ={} fadeGuard={}",
+                    "[CrossTie-DH-Entity] shadows={} opaque={} trans={} nearSkip={} frustumCull={} dhRevZ={} farStart={}",
                     shadows.size(), opaqueList.size(), transList.size(), frameNearSkipped, frameFrustumCulled,
-                    reverseZ, (int) opaqueFadeGuardDist);
+                    reverseZ, (int) farPassStartDist);
         }
         if (opaqueList.isEmpty() && transList.isEmpty()) {
             return;
@@ -423,7 +477,16 @@ public final class DhRtmEntityProxyRenderer {
         GL11.glDisable(GL11.GL_FOG);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthFunc(reverseZ ? GL11.GL_GEQUAL : GL11.GL_LEQUAL);
+        GL11.glDepthMask(true);
+        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+        GL11.glPolygonOffset(0.0F, 0.0F);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+        GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+        GL11.glDisable(GL11.GL_BLEND);
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         RenderHelper.enableStandardItemLighting();
 
         inDhFboPass = true;
@@ -459,7 +522,7 @@ public final class DhRtmEntityProxyRenderer {
      */
     @SubscribeEvent
     public void onRenderWorldLast(RenderWorldLastEvent event) {
-        if (!CrossTieConfig.isDHTrainRendererActivated || !CrossTieConfig.farProxyEnabled) {
+        if (!CrossTieConfig.farProxyEnabled) {
             return;
         }
         int rangeChunks = DistantHorizonsCompat.getEffectiveFarProxyRangeChunks();
@@ -500,33 +563,69 @@ public final class DhRtmEntityProxyRenderer {
         }
         double opaqueFadeGuardDistSq = opaqueFadeGuardDist * opaqueFadeGuardDist;
 
-        // DH パス稼働時はロード済み境界帯の pass == 1 のみ補完（二重描画・二重ブレンド防止）
+        // DH パス稼働時は TE (DhRtmProxyRenderer) と完全同一ルールでロード済み境界帯の pass == 1 のみ補完
+        // （pass1FadeGuardDist = dhFadeStart 実値以内では実 Entity と二重合成しない）
         if (dhPassActive) {
             boundaryPass1List.clear();
-            int farStartChunks = Math.max(clientChunks - 1, 2);
-            double farStartDistSq = (double) (farStartChunks * 16) * (double) (farStartChunks * 16);
+            int baseVanillaInnerChunks = Math.max(clientChunks - 2, 1);
+            double baseVanillaInnerDist = (double) baseVanillaInnerChunks * 16.0D;
+            double pass1FadeGuardDist = (dhFadeStart > 0.0D) ? Math.max(dhFadeStart, 32.0D) : baseVanillaInnerDist;
+            double pass1FadeGuardDistSq = pass1FadeGuardDist * pass1FadeGuardDist;
+
+            PROJ_BUF.clear();
+            GL11.glGetFloat(GL11.GL_PROJECTION_MATRIX, PROJ_BUF);
+            float pm10 = PROJ_BUF.get(10);
+            float pm14 = PROJ_BUF.get(14);
+            float vanillaFar = (float) Math.max((double) clientChunks * 32.0D, 128.0D);
+            if (pm10 < -1.000001F && pm14 < 0.0F) {
+                float parsedFar = pm14 / (pm10 + 1.0F);
+                if (Float.isFinite(parsedFar) && parsedFar > 16.0F) {
+                    vanillaFar = parsedFar;
+                }
+            }
+            double farExtendThreshold = Math.max((double) vanillaFar - 16.0D, (double) clientChunks * 16.0D);
+            double farExtendThresholdSq = farExtendThreshold * farExtendThreshold;
+
+            boolean includeVehicles = CrossTieConfig.isDHTrainRendererActivated;
             for (ShadowEntry entry : shadows.values()) {
-                if (entry.shadowEntity instanceof EntityVehicleBase) {
+                boolean isInstalled = MessageFarEntitySync.isInstalledKind(entry.kind);
+                if (!includeVehicles && !isInstalled) {
+                    continue;
+                }
+                if (entry.shadowEntity instanceof EntityVehicleBase || entry.shadowEntity instanceof EntityInstalledObject) {
                     Entity e = entry.liveActive ? world.getEntityByID(entry.entityId) : entry.shadowEntity;
-                    if (e == null) e = entry.shadowEntity;
-                    double rx = (e.lastTickPosX + (e.posX - e.lastTickPosX) * pt) - camX;
-                    double ry = (e.lastTickPosY + (e.posY - e.lastTickPosY) * pt) - camY;
-                    double rz = (e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt) - camZ;
+                    if (e == null || e.isDead) e = entry.shadowEntity;
+                    if (!DhFarEntityManager.isEntityChunkLoaded(world, e)) {
+                        // 未ロード遠景は DH FBO 側で pass == 1 を描画済みのためスキップ
+                        continue;
+                    }
+                    double rx, ry, rz;
+                    float yaw, pitch, roll;
+                    if (e instanceof EntityInstalledObject) {
+                        EntityInstalledObject io = (EntityInstalledObject) e;
+                        rx = io.getPreciseRenderPosX() - camX;
+                        ry = io.getPreciseRenderPosY() - camY;
+                        rz = io.getPreciseRenderPosZ() - camZ;
+                        yaw = io.getPreciseRenderYaw();
+                        pitch = io.getPreciseRenderPitch();
+                        roll = io.rotationRoll;
+                    } else {
+                        rx = (e.lastTickPosX + (e.posX - e.lastTickPosX) * pt) - camX;
+                        ry = (e.lastTickPosY + (e.posY - e.lastTickPosY) * pt) - camY;
+                        rz = (e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt) - camZ;
+                        yaw = e.prevRotationYaw + MathHelper.wrapAngleTo180_float(e.rotationYaw - e.prevRotationYaw) * pt;
+                        pitch = e.prevRotationPitch + (e.rotationPitch - e.prevRotationPitch) * pt;
+                        roll = (e instanceof EntityVehicleBase)
+                                ? (((EntityVehicleBase<?>) e).prevRotationRoll + (((EntityVehicleBase<?>) e).rotationRoll - ((EntityVehicleBase<?>) e).prevRotationRoll) * pt)
+                                : 0.0F;
+                    }
                     double distSq = rx * rx + rz * rz;
-                    if (distSq >= farStartDistSq && distSq <= maxDistSq) {
-                        int cx = MathHelper.floor_double(e.posX) >> 4;
-                        int cz = MathHelper.floor_double(e.posZ) >> 4;
-                        if (world.getChunkProvider().chunkExists(cx, cz)) {
-                            Chunk ch = world.getChunkFromChunkCoords(cx, cz);
-                            if (ch != null && !ch.isEmpty()) {
-                                float yaw = e.prevRotationYaw + MathHelper.wrapAngleTo180_float(e.rotationYaw - e.prevRotationYaw) * pt;
-                                float pitch = e.prevRotationPitch + (e.rotationPitch - e.prevRotationPitch) * pt;
-                                float roll = (e instanceof EntityVehicleBase)
-                                        ? (((EntityVehicleBase<?>) e).prevRotationRoll + (((EntityVehicleBase<?>) e).rotationRoll - ((EntityVehicleBase<?>) e).prevRotationRoll) * pt)
-                                        : 0.0F;
-                                boundaryPass1List.add(new RenderCandidate(entry, e, rx, ry, rz, yaw, pitch, roll, distSq));
-                            }
-                        }
+                    // DH 側へ早期移譲済みの車両は pass == 1 も DH FBO 側で描画するため二重合成を防止
+                    if (e instanceof EntityVehicleBase && shouldCancelVanillaVehicleRender(e, rx, rz)) {
+                        continue;
+                    }
+                    if (distSq > pass1FadeGuardDistSq && distSq < farExtendThresholdSq && distSq <= maxDistSq) {
+                        boundaryPass1List.add(new RenderCandidate(entry, e, rx, ry, rz, yaw, pitch, roll, distSq));
                     }
                 }
             }
@@ -536,12 +635,18 @@ public final class DhRtmEntityProxyRenderer {
             GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
             mc.entityRenderer.enableLightmap(pt);
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
             renderingFarEntity = true;
             inDhFboPass = false;
             try {
                 Collections.sort(boundaryPass1List, FAR_TO_NEAR);
                 for (int i = 0; i < boundaryPass1List.size(); i++) {
-                    renderVehiclePass1(boundaryPass1List.get(i), pt, false, false);
+                    RenderCandidate rc = boundaryPass1List.get(i);
+                    if (rc.renderEntity instanceof EntityInstalledObject) {
+                        renderInstalledObject(rc, 1, pt, false, false);
+                    } else if (rc.renderEntity instanceof EntityVehicleBase) {
+                        renderVehiclePass1(rc, pt, false, false);
+                    }
                 }
             } finally {
                 renderingFarEntity = false;
@@ -632,6 +737,9 @@ public final class DhRtmEntityProxyRenderer {
 
     private void collectRenderCandidate(World world, ShadowEntry entry, double camX, double camY, double camZ,
             float pt, double maxDistSq, double opaqueFadeGuardDistSq, boolean hasFrustum, boolean inDhPass) {
+        if (!CrossTieConfig.isDHTrainRendererActivated && !MessageFarEntitySync.isInstalledKind(entry.kind)) {
+            return;
+        }
         if (entry.shadowCargo != null) {
             DhShadowCargo c = entry.shadowCargo;
             double wx = c.x, wy = c.y, wz = c.z;
@@ -675,28 +783,56 @@ public final class DhRtmEntityProxyRenderer {
             return;
         }
         // R-06/R-10: ロード済みかつ準備完了の近距離実体が存在すればスキップ
+        boolean chunkLoaded = DhFarEntityManager.isEntityChunkLoaded(world, e);
         if (entry.liveActive && entry.entityId >= 0) {
             Entity live = world.getEntityByID(entry.entityId);
-            if (live != null && !live.isDead) {
+            if (live != null && !live.isDead && DhFarEntityManager.isEntityChunkLoaded(world, live)) {
+                chunkLoaded = true;
                 double lrx = (live.lastTickPosX + (live.posX - live.lastTickPosX) * pt) - camX;
                 double lrz = (live.lastTickPosZ + (live.posZ - live.lastTickPosZ) * pt) - camZ;
-                if (lrx * lrx + lrz * lrz <= opaqueFadeGuardDistSq) {
+                if (lrx * lrx + lrz * lrz < opaqueFadeGuardDistSq) {
                     frameNearSkipped++;
                     return;
                 }
-                // フェード遷移帯（opaqueFadeGuard 以遠）では実体を直接描画して 0 フレーム切替
+                // フェード遷移帯（farPassStartDist 以遠）では実体を直接描画して 0 フレーム切替
                 e = live;
             }
         }
 
-        double rx = (e.lastTickPosX + (e.posX - e.lastTickPosX) * pt) - camX;
-        double ry = (e.lastTickPosY + (e.posY - e.lastTickPosY) * pt) - camY;
-        double rz = (e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt) - camZ;
+        double rx, ry, rz;
+        float yaw, pitch, roll;
+        if (e instanceof EntityInstalledObject) {
+            EntityInstalledObject io = (EntityInstalledObject) e;
+            rx = io.getPreciseRenderPosX() - camX;
+            ry = io.getPreciseRenderPosY() - camY;
+            rz = io.getPreciseRenderPosZ() - camZ;
+            yaw = io.getPreciseRenderYaw();
+            pitch = io.getPreciseRenderPitch();
+            roll = io.rotationRoll;
+        } else {
+            rx = (e.lastTickPosX + (e.posX - e.lastTickPosX) * pt) - camX;
+            ry = (e.lastTickPosY + (e.posY - e.lastTickPosY) * pt) - camY;
+            rz = (e.lastTickPosZ + (e.posZ - e.lastTickPosZ) * pt) - camZ;
+            yaw = e.prevRotationYaw + MathHelper.wrapAngleTo180_float(e.rotationYaw - e.prevRotationYaw) * pt;
+            pitch = e.prevRotationPitch + (e.rotationPitch - e.prevRotationPitch) * pt;
+            roll = (e instanceof EntityVehicleBase)
+                    ? (((EntityVehicleBase<?>) e).prevRotationRoll + (((EntityVehicleBase<?>) e).rotationRoll - ((EntityVehicleBase<?>) e).prevRotationRoll) * pt)
+                    : 0.0F;
+        }
         double distSq = rx * rx + rz * rz;
         if (distSq > maxDistSq) {
             return;
         }
-        if (entry.shadowEntity instanceof DhShadowInstalled && distSq <= opaqueFadeGuardDistSq) {
+        // TE (DhRtmProxyRenderer#renderInDhPass) と同一: chunkLoaded かつ境界手前は DH FBO へ描画しない。
+        // ただし EntityInstalledObject（車止め・ATC・検知器・地上子）は RTM の追跡距離が 160m 固定のため、
+        // 描画距離 12c+ で実体がデスポーン済み (!entry.liveActive) の場合は nearSkip せず即座に引き継ぐ。
+        boolean installedDespawned = (entry.shadowEntity instanceof EntityInstalledObject) && !entry.liveActive;
+        if (inDhPass && chunkLoaded && !installedDespawned && distSq < opaqueFadeGuardDistSq) {
+            frameNearSkipped++;
+            return;
+        }
+        if (chunkLoaded && entry.shadowEntity instanceof EntityInstalledObject && !installedDespawned
+                && distSq < opaqueFadeGuardDistSq) {
             frameNearSkipped++;
             return;
         }
@@ -716,12 +852,6 @@ public final class DhRtmEntityProxyRenderer {
             return;
         }
 
-        float yaw = e.prevRotationYaw + MathHelper.wrapAngleTo180_float(e.rotationYaw - e.prevRotationYaw) * pt;
-        float pitch = e.prevRotationPitch + (e.rotationPitch - e.prevRotationPitch) * pt;
-        float roll = (e instanceof EntityVehicleBase)
-                ? (((EntityVehicleBase<?>) e).prevRotationRoll + (((EntityVehicleBase<?>) e).rotationRoll - ((EntityVehicleBase<?>) e).prevRotationRoll) * pt)
-                : (e instanceof DhShadowInstalled ? ((DhShadowInstalled) e).rotationRoll : 0.0F);
-
         RenderCandidate rc = new RenderCandidate(entry, e, rx, ry, rz, yaw, pitch, roll, distSq);
         opaqueList.add(rc);
         if (e instanceof EntityVehicleBase) {
@@ -731,13 +861,26 @@ public final class DhRtmEntityProxyRenderer {
                     ModelSetVehicleBaseClient<?> ms = (ModelSetVehicleBaseClient<?>) raw;
                     if (!ms.isDummy() && ms.vehicleModel != null
                             && (ms.vehicleModel.alphaBlend || ms.getConfig().headLights != null || ms.getConfig().tailLights != null)) {
-                        // ロード済み境界帯の pass == 1 は RenderWorldLastEvent に一本化
-                        if (inDhPass && entry.liveActive) {
-                            int cx = MathHelper.floor_double(e.posX) >> 4;
-                            int cz = MathHelper.floor_double(e.posZ) >> 4;
-                            if (world.getChunkProvider().chunkExists(cx, cz)) {
-                                return;
-                            }
+                        // TE (DhRtmProxyRenderer#renderInDhPass) と同一:
+                        // chunkLoaded な境界帯のうちバニラ MC 描画が残る距離帯の pass == 1 は onRenderWorldLast 側へ一本化。
+                        // ただし safeHandoffDist 以遠はバニラ車両描画をキャンセル済みのため DH FBO 側で pass == 1 を描画する。
+                        double handoffDist = getSafeDhVehicleHandoffDist();
+                        if (inDhPass && chunkLoaded && distSq < handoffDist * handoffDist) {
+                            return;
+                        }
+                        transList.add(rc);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        } else if (e instanceof EntityInstalledObject) {
+            try {
+                Object raw = ((EntityInstalledObject) e).getModelSet();
+                if (raw instanceof ModelSetMachineClient) {
+                    ModelSetMachineClient ms = (ModelSetMachineClient) raw;
+                    if (!ms.isDummy() && ms.modelObj != null && ms.modelObj.alphaBlend) {
+                        if (inDhPass && chunkLoaded && !installedDespawned) {
+                            return;
                         }
                         transList.add(rc);
                     }
@@ -757,7 +900,7 @@ public final class DhRtmEntityProxyRenderer {
             RenderCandidate rc = opaqueList.get(i);
             if (rc.entry.shadowCargo != null) {
                 renderCargoPass0(rc);
-            } else if (rc.renderEntity instanceof DhShadowInstalled) {
+            } else if (rc.renderEntity instanceof EntityInstalledObject) {
                 renderInstalledObject(rc, 0, pt, inDhFbo, reverseZ);
             } else if (rc.renderEntity instanceof EntityVehicleBase) {
                 renderVehiclePass0(rc, pt, inDhFbo, reverseZ);
@@ -768,28 +911,33 @@ public final class DhRtmEntityProxyRenderer {
         // 2. Pass > 1: 発光部 (pass = 2: 消灯 / 3: 前照灯 / 4: 尾灯 + 設置物・台車の発光)
         for (int i = 0; i < opaqueList.size(); i++) {
             RenderCandidate rc = opaqueList.get(i);
-            if (rc.renderEntity instanceof DhShadowInstalled) {
+            if (rc.renderEntity instanceof EntityInstalledObject) {
                 renderInstalledObject(rc, 2, pt, inDhFbo, reverseZ);
             } else if (rc.renderEntity instanceof EntityVehicleBase) {
                 renderVehicleLights(rc, pt, inDhFbo, reverseZ);
             }
         }
 
-        // 3. Pass 1: 半透明（窓ガラス・ライトエフェクト）遠→近ソート
+        // 3. Pass 1: 半透明（窓ガラス・ライトエフェクト・設置物半透明）遠→近ソート
         if (!transList.isEmpty()) {
             Collections.sort(transList, FAR_TO_NEAR);
             for (int i = 0; i < transList.size(); i++) {
                 RenderCandidate rc = transList.get(i);
-                renderVehiclePass1(rc, pt, inDhFbo, reverseZ);
-                if (!skipLightEffect && !NGTUtilClient.usingShader() && rc.distSq <= LIGHT_EFFECT_MAX_DIST_SQ) {
-                    renderVehicleLightEffect(rc, inDhFbo);
+                if (rc.renderEntity instanceof EntityInstalledObject) {
+                    renderInstalledObject(rc, 1, pt, inDhFbo, reverseZ);
+                } else {
+                    renderVehiclePass1(rc, pt, inDhFbo, reverseZ);
+                    if (!skipLightEffect && !NGTUtilClient.usingShader() && rc.distSq <= LIGHT_EFFECT_MAX_DIST_SQ) {
+                        renderVehicleLightEffect(rc, inDhFbo);
+                    }
                 }
             }
         }
     }
 
-    private void applyEntityLightmap(Entity e) {
-        int packed = 0x00F00000;
+    private void applyEntityLightmap(RenderCandidate rc) {
+        Entity e = rc.renderEntity;
+        int packed = 0;
         if (e instanceof DhShadowTrain) {
             packed = e.getBrightnessForRender(0.0F);
         } else if (e instanceof DhShadowVehicle) {
@@ -798,8 +946,27 @@ public final class DhRtmEntityProxyRenderer {
         } else if (e instanceof DhShadowInstalled) {
             byte pl = ((DhShadowInstalled) e).shadowPackedLight;
             packed = (((pl >>> 4) & 0xF) << 20) | ((pl & 0xF) << 4);
-        } else {
-            packed = e.getBrightnessForRender(0.0F);
+        } else if (e != null) {
+            // 実 Entity でもチャンクがアンロード済み (EmptyChunk) だと getBrightnessForRender が 0（真っ黒）を返すため
+            // 実チャンクが存在する場合のみ参照し、未ロードまたは 0 の場合はサーバー同期済みシャドウ光量へフォールバックする
+            if (DhFarEntityManager.isEntityChunkLoaded(e.worldObj, e)) {
+                packed = e.getBrightnessForRender(0.0F);
+            }
+            if (packed == 0 && rc.entry != null && rc.entry.shadowEntity != null) {
+                Entity se = rc.entry.shadowEntity;
+                if (se instanceof DhShadowTrain) {
+                    packed = se.getBrightnessForRender(0.0F);
+                } else if (se instanceof DhShadowVehicle) {
+                    byte pl = ((DhShadowVehicle) se).shadowPackedLight;
+                    packed = (((pl >>> 4) & 0xF) << 20) | ((pl & 0xF) << 4);
+                } else if (se instanceof DhShadowInstalled) {
+                    byte pl = ((DhShadowInstalled) se).shadowPackedLight;
+                    packed = (((pl >>> 4) & 0xF) << 20) | ((pl & 0xF) << 4);
+                }
+            }
+        }
+        if (packed == 0) {
+            packed = 0x00F00000;
         }
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, (float) (packed & 0xFFFF),
                 (float) ((packed >>> 16) & 0xFFFF));
@@ -817,7 +984,7 @@ public final class DhRtmEntityProxyRenderer {
             return;
         }
         VehicleBaseConfig cfg = modelSet.getConfig();
-        applyEntityLightmap(vehicle);
+        applyEntityLightmap(rc);
 
         GL11.glPushMatrix();
         GL11.glTranslated(rc.x, rc.y, rc.z);
@@ -845,7 +1012,7 @@ public final class DhRtmEntityProxyRenderer {
             // 方向幕 (非 Stream 実装)
             if (modelSet.rollsignTexture != null && cfg.rollsigns != null && cfg.rollsignNames != null
                     && cfg.rollsignNames.length > 0) {
-                renderRollsign(vehicle, modelSet);
+                renderRollsign(vehicle, modelSet, inDhFbo, reverseZ);
             }
 
             // 座席インライン描画 (EntityFloor 0 バイト・0 Entity)
@@ -862,6 +1029,7 @@ public final class DhRtmEntityProxyRenderer {
 
         // 台車描画 (RenderBogie 同一変換：親補間座標 + 回転済み bogiePos)
         if (vehicle instanceof EntityTrainBase && modelSet instanceof ModelSetTrainClient) {
+            applyEntityLightmap(rc);
             renderBogies((EntityTrainBase) vehicle, (ModelSetTrainClient) modelSet, rc, pt, inDhFbo, reverseZ);
         }
     }
@@ -929,46 +1097,60 @@ public final class DhRtmEntityProxyRenderer {
         }
     }
 
-    private void renderRollsign(EntityVehicleBase<?> vehicle, ModelSetVehicleBaseClient<?> modelSet) {
+    private void renderRollsign(EntityVehicleBase<?> vehicle, ModelSetVehicleBaseClient<?> modelSet,
+            boolean inDhFbo, boolean reverseZ) {
         Rollsign[] rollsigns = modelSet.getConfig().rollsigns;
         int nameCount = modelSet.getConfig().rollsignNames.length;
         if (rollsigns == null || nameCount <= 0) {
             return;
         }
         GL11.glPushMatrix();
-        NGTUtilClient.bindTexture(modelSet.rollsignTexture);
-        Tessellator tess = Tessellator.instance;
-        for (int i = 0; i < rollsigns.length; i++) {
-            Rollsign rs = rollsigns[i];
-            if (rs == null || rs.uv == null || rs.pos == null) continue;
-            if (!rs.disableLighting) {
-                GLHelper.disableLighting();
-                GLHelper.setLightmapMaxBrightness();
-            }
-            float f0 = (rs.uv[3] - rs.uv[2]) / nameCount;
-            float uMin = rs.uv[0];
-            float uMax = rs.uv[1];
-            float f1 = 0.0F;
-            if (vehicle instanceof EntityTrainBase) {
-                EntityTrainBase train = (EntityTrainBase) vehicle;
-                f1 = rs.doAnimation ? train.getRollsignAnimation() : train.getTrainStateData(8);
-            }
-            float vMin = rs.uv[2] + f0 * f1;
-            float vMax = rs.uv[2] + f0 * (f1 + 1.0F);
-            tess.startDrawingQuads();
-            for (int p = 0; p < rs.pos.length; p++) {
-                float[][] pos = rs.pos[p];
-                tess.addVertexWithUV(pos[3][0], pos[3][1], pos[3][2], uMin, vMin);
-                tess.addVertexWithUV(pos[2][0], pos[2][1], pos[2][2], uMin, vMax);
-                tess.addVertexWithUV(pos[1][0], pos[1][1], pos[1][2], uMax, vMax);
-                tess.addVertexWithUV(pos[0][0], pos[0][1], pos[0][2], uMax, vMin);
-            }
-            tess.draw();
-            if (!rs.disableLighting) {
-                GLHelper.enableLighting();
-            }
+        if (inDhFbo) {
+            // factor=0.0F（定数バイアスのみ）でかすめ角ポリゴンの外板突き抜けを物理的に防止
+            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+            float units = reverseZ ? 2.0F : -2.0F;
+            GL11.glPolygonOffset(0.0F, units);
         }
-        GL11.glPopMatrix();
+        try {
+            NGTUtilClient.bindTexture(modelSet.rollsignTexture);
+            Tessellator tess = Tessellator.instance;
+            for (int i = 0; i < rollsigns.length; i++) {
+                Rollsign rs = rollsigns[i];
+                if (rs == null || rs.uv == null || rs.pos == null) continue;
+                if (!rs.disableLighting) {
+                    GLHelper.disableLighting();
+                    GLHelper.setLightmapMaxBrightness();
+                }
+                float f0 = (rs.uv[3] - rs.uv[2]) / nameCount;
+                float uMin = rs.uv[0];
+                float uMax = rs.uv[1];
+                float f1 = 0.0F;
+                if (vehicle instanceof EntityTrainBase) {
+                    EntityTrainBase train = (EntityTrainBase) vehicle;
+                    f1 = rs.doAnimation ? train.getRollsignAnimation() : train.getTrainStateData(8);
+                }
+                float vMin = rs.uv[2] + f0 * f1;
+                float vMax = rs.uv[2] + f0 * (f1 + 1.0F);
+                tess.startDrawingQuads();
+                for (int p = 0; p < rs.pos.length; p++) {
+                    float[][] pos = rs.pos[p];
+                    tess.addVertexWithUV(pos[3][0], pos[3][1], pos[3][2], uMin, vMin);
+                    tess.addVertexWithUV(pos[2][0], pos[2][1], pos[2][2], uMin, vMax);
+                    tess.addVertexWithUV(pos[1][0], pos[1][1], pos[1][2], uMax, vMax);
+                    tess.addVertexWithUV(pos[0][0], pos[0][1], pos[0][2], uMax, vMin);
+                }
+                tess.draw();
+                if (!rs.disableLighting) {
+                    GLHelper.enableLighting();
+                }
+            }
+        } finally {
+            if (inDhFbo) {
+                GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(0.0F, 0.0F);
+            }
+            GL11.glPopMatrix();
+        }
     }
 
     /**
@@ -1000,7 +1182,7 @@ public final class DhRtmEntityProxyRenderer {
         }
         boolean single = isTrain && (cfg instanceof TrainConfig) && ((TrainConfig) cfg).isSingleTrain && b0 && b1;
 
-        applyEntityLightmap(vehicle);
+        applyEntityLightmap(rc);
         GL11.glPushMatrix();
         GL11.glTranslated(rc.x, rc.y, rc.z);
         GL11.glRotatef(rc.yaw, 0.0F, 1.0F, 0.0F);
@@ -1012,9 +1194,6 @@ public final class DhRtmEntityProxyRenderer {
         try {
             if (!cfg.doCulling) GL11.glDisable(GL11.GL_CULL_FACE);
             if (cfg.smoothing) CrossTieShadeModelTracker.applyShadeModel(GL11.GL_SMOOTH);
-            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            float bias = (inDhFbo && reverseZ) ? 4.0F : -4.0F;
-            GL11.glPolygonOffset(bias, bias);
 
             for (int i = 0; i < 3; i++) {
                 boolean doRender;
@@ -1027,10 +1206,17 @@ public final class DhRtmEntityProxyRenderer {
                 }
                 if (!doRender) continue;
                 if (i == 0) {
+                    // pass == 2 は車内照明・ドア上部内装を含むためポリゴンオフセットを掛けず内壁浮きを防止
+                    GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                    GL11.glPolygonOffset(0.0F, 0.0F);
                     GL11.glDisable(GL11.GL_BLEND);
                     GL11.glDepthMask(true);
                     modelSet.vehicleModel.renderWithTexture(vehicle, 2, pt);
                 } else {
+                    // RenderVehicleBase と完全同一: pass == 3, 4 にもポリゴンオフセットを掛けない
+                    // （slope-scaled factor が掛かると車内ドア枠のかすめ角ポリゴンが外壁を突き抜けて白いコの字線になる）
+                    GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                    GL11.glPolygonOffset(0.0F, 0.0F);
                     GLHelper.disableLighting();
                     GLHelper.setLightmapMaxBrightness();
                     GL11.glDepthMask(false);
@@ -1047,9 +1233,11 @@ public final class DhRtmEntityProxyRenderer {
             }
         } catch (Throwable ignored) {
         } finally {
+            if (inDhFbo) {
+                GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+                GL11.glPolygonOffset(0.0F, 0.0F);
+            }
             CrossTiePartsRenderContext.setCurrentVehicle(null);
-            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-            GL11.glPolygonOffset(0.0F, 0.0F);
             restoreEntityPassGlState(2, inDhFbo, reverseZ);
             GL11.glPopMatrix();
         }
@@ -1067,7 +1255,7 @@ public final class DhRtmEntityProxyRenderer {
             return;
         }
         VehicleBaseConfig cfg = modelSet.getConfig();
-        applyEntityLightmap(vehicle);
+        applyEntityLightmap(rc);
 
         GL11.glPushMatrix();
         GL11.glTranslated(rc.x, rc.y, rc.z);
@@ -1090,16 +1278,11 @@ public final class DhRtmEntityProxyRenderer {
             }
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glAlphaFunc(GL11.GL_LESS, 1.0F);
-            GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-            float bias = (inDhFbo && reverseZ) ? 2.0F : -2.0F;
-            GL11.glPolygonOffset(bias, bias);
 
             modelSet.vehicleModel.renderWithTexture(vehicle, 1, pt);
         } catch (Throwable ignored) {
         } finally {
             CrossTiePartsRenderContext.setCurrentVehicle(null);
-            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-            GL11.glPolygonOffset(0.0F, 0.0F);
             restoreEntityPassGlState(1, inDhFbo, reverseZ);
             GL11.glPopMatrix();
         }
@@ -1261,19 +1444,20 @@ public final class DhRtmEntityProxyRenderer {
     }
 
     private void renderInstalledObject(RenderCandidate rc, int pass, float pt, boolean inDhFbo, boolean reverseZ) {
-        DhShadowInstalled io = (DhShadowInstalled) rc.renderEntity;
+        EntityInstalledObject io = (EntityInstalledObject) rc.renderEntity;
         ModelSetMachineClient ms;
         try {
             Object raw = io.getModelSet();
             if (!(raw instanceof ModelSetMachineClient)) return;
             ms = (ModelSetMachineClient) raw;
             if (ms.isDummy() || ms.modelObj == null) return;
+            if (pass == 1 && !ms.modelObj.alphaBlend) return;
             if (pass >= 2 && !ms.modelObj.light) return;
         } catch (Throwable t) {
             return;
         }
         MachineConfig cfg = ms.getConfig();
-        applyEntityLightmap(io);
+        applyEntityLightmap(rc);
         GL11.glPushMatrix();
         try {
             GL11.glTranslated(rc.x, rc.y, rc.z);
@@ -1282,22 +1466,28 @@ public final class DhRtmEntityProxyRenderer {
                 GL11.glRotatef(rc.pitch, 1.0F, 0.0F, 0.0F);
                 GL11.glRotatef(rc.roll, 0.0F, 0.0F, 1.0F);
             }
-            if (pass >= 2) {
+            if (pass == 1) {
+                GL11.glDepthMask(false);
+                GL11.glEnable(GL11.GL_BLEND);
+                if (inDhFbo) {
+                    GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,
+                            GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                } else {
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+                ms.modelObj.render(io, cfg, 1, pt);
+            } else if (pass >= 2) {
                 GLHelper.disableLighting();
                 GLHelper.setLightmapMaxBrightness();
-                GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                float bias = (inDhFbo && reverseZ) ? 4.0F : -4.0F;
-                GL11.glPolygonOffset(bias, bias);
-                ms.modelObj.renderWithTexture(io, 2, pt);
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+                ms.modelObj.render(io, cfg, 2, pt);
             } else {
+                GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
                 ms.modelObj.render(io, cfg, 0, pt);
             }
         } catch (Throwable ignored) {
         } finally {
-            if (pass >= 2) {
-                GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-                GL11.glPolygonOffset(0.0F, 0.0F);
-            }
             restoreEntityPassGlState(pass, inDhFbo, reverseZ);
             GL11.glPopMatrix();
         }

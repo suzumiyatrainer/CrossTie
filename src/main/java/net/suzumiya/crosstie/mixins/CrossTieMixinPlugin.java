@@ -302,6 +302,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".SoundUpdaterVehicleOptimizationMixin")
                     || mixinClassName.endsWith(".PartsRendererOptimizationMixin")
                     || mixinClassName.endsWith(".RenderVehicleBaseOptimizationMixin")
+                    || mixinClassName.endsWith(".RenderSeatOptimizationMixin")
+                    || mixinClassName.endsWith(".RenderBogieOptimizationMixin")
                     || mixinClassName.endsWith(".BasicVehiclePartsRendererOptimizationMixin")
                     || mixinClassName.endsWith(".RenderFlagOptimizationMixin")
                     || mixinClassName.endsWith(".RenderItemWithModelCacheMixin")
@@ -349,6 +351,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = hasRtm;
                 debugReason = "RTM=" + hasRtm;
             } else if (mixinClassName.endsWith(".EntityRendererRainOcclusionMixin")
+                    || mixinClassName.endsWith(".EntityRendererAdaptiveNearClipMixin")
                     || mixinClassName.endsWith(".TileEntityRendererRtmLightingMixin")) {
                 boolean hasRtm = isModPresent("RTM");
                 shouldApply = isClient && hasRtm;
@@ -617,6 +620,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             // RTM client
             if (isModPresent("RTM")) {
                 mixins.add("minecraft.EntityRendererRainOcclusionMixin");
+                mixins.add("minecraft.EntityRendererAdaptiveNearClipMixin");
                 mixins.add("minecraft.TileEntityRendererRtmLightingMixin");
                 mixins.add("rtm.RenderElectricalWiringOptimizationMixin");
                 mixins.add("rtm.BlockLinePoleConnectionCacheMixin");
@@ -639,6 +643,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("rtm.SoundUpdaterVehicleOptimizationMixin");
                 mixins.add("rtm.PartsRendererOptimizationMixin");
                 mixins.add("rtm.RenderVehicleBaseOptimizationMixin");
+                mixins.add("rtm.RenderSeatOptimizationMixin");
+                mixins.add("rtm.RenderBogieOptimizationMixin");
                 mixins.add("rtm.RenderFlagOptimizationMixin");
                 mixins.add("rtm.RenderItemWithModelCacheMixin");
                 mixins.add("rtm.ItemWithModelNbtSyncGuardMixin");
