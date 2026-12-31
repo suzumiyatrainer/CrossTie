@@ -16,6 +16,7 @@
         "angelica.IdMapOrderFixMixin",
         "angelica.AngelicaBlockMaterialMappingCaseFixMixin",
         "angelica.AngelicaItemMaterialHelperCaseFixMixin",
+        "angelica.AngelicaProgramVclCompatMixin",
         "optifine.WireColorShaderFixMixin",
         "rtm.EntityVehicleBaseModelSetGuardMixin",
         "rtm.RenderVehicleBaseContextMixin",

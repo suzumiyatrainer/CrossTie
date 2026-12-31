@@ -126,6 +126,8 @@ crosstie.config.farProxyDebugLogging=DH 원거리 프록시 진단 로그
 crosstie.config.farProxyDebugLogging.tooltip=DH 프록시 진단 로그를 5초마다 출력합니다(재시작 불필요).
 crosstie.config.farProxyDebugOverlay=DH 원거리 디버그 오버레이
 crosstie.config.farProxyDebugOverlay.tooltip=MC/DH 경계 링과 거리 HUD를 표시합니다(재시작 불필요).
+crosstie.config.isDHTrainRendererActivated=[WIP] DH 원거리 열차·엔티티 렌더링
+crosstie.config.isDHTrainRendererActivated.tooltip=[WIP] Distant Horizons 원거리에서 RTM 열차·차량·설치물을 전체 패스 및 JS 지원으로 경량 렌더링합니다.
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR 스로틀
 crosstie.config.railTesrThrottleEnabled.tooltip=거리에 따라 대형 레일 렌더링 갱신 빈도를 조절합니다.

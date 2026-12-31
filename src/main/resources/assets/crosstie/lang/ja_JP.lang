@@ -126,6 +126,8 @@ crosstie.config.farProxyDebugLogging=DH 遠景プロキシ診断ログ
 crosstie.config.farProxyDebugLogging.tooltip=DH 遠景プロキシの診断ログを 5 秒ごとに出力します(再起動不要)。
 crosstie.config.farProxyDebugOverlay=DH 遠景デバッグオーバーレイ
 crosstie.config.farProxyDebugOverlay.tooltip=MC/DH 境界リングと距離 HUD を表示します(再起動不要)。
+crosstie.config.isDHTrainRendererActivated=[WIP] DH 遠景列車・エンティティ描画
+crosstie.config.isDHTrainRendererActivated.tooltip=[WIP] Distant Horizons 遠景で RTM の列車・車両・設置物を全パス・車両 JS 対応で軽量描画します。
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR スロットル
 crosstie.config.railTesrThrottleEnabled.tooltip=距離に応じて大型レールの描画更新頻度を自動で抑えます。

@@ -64,11 +64,12 @@ public class ModelObjectMixin {
                         continue;
                     }
                 } else {
-                    if (texture.subTextures != null) {
-                        targetLoc = texture.subTextures[pass - 2];
+                    int subIdx = pass - 2;
+                    if (texture.subTextures != null && subIdx >= 0 && subIdx < texture.subTextures.length) {
+                        targetLoc = texture.subTextures[subIdx];
                         shouldBind = true;
                     } else {
-                        // 元のModelObject: pass>=2でsubTexturesがない場合はcontinue
+                        // 元のModelObject: pass>=2でsubTexturesがない/範囲外の場合はcontinue
                         continue;
                     }
                 }

@@ -126,6 +126,8 @@ crosstie.config.farProxyDebugLogging=DH Far Proxy Debug Log
 crosstie.config.farProxyDebugLogging.tooltip=Logs DH proxy diagnostics every 5s (no restart).
 crosstie.config.farProxyDebugOverlay=DH Far Proxy Debug Overlay
 crosstie.config.farProxyDebugOverlay.tooltip=Shows MC/DH boundary ring and distance HUD (no restart).
+crosstie.config.isDHTrainRendererActivated=[WIP] DH Far Train & Entity Renderer
+crosstie.config.isDHTrainRendererActivated.tooltip=[WIP] Renders distant RTM trains, vehicles, and objects in DH view with full pass and JS support.
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR Throttling
 crosstie.config.railTesrThrottleEnabled.tooltip=Throttles LargeRail render updates by distance.

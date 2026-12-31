@@ -63,6 +63,10 @@ public abstract class EntityTrainBaseOptimizationMixin {
         double distSq = dx * dx + dz * dz;
 
         if (DistantHorizonsCompat.isDhRenderingActive()) {
+            if (CrossTieConfig.isDHTrainRendererActivated && CrossTieConfig.farProxyEnabled) {
+                this.crosstie$distantSkipCounter = 0;
+                return;
+            }
             double clientDistSq = DistantHorizonsCompat.getClientRenderDistanceSq(0);
             if (distSq <= clientDistSq) {
                 this.crosstie$distantSkipCounter = 0;

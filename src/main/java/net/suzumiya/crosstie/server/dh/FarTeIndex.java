@@ -652,6 +652,9 @@ public final class FarTeIndex {
                 return Collections.emptyList();
             }
             NBTTagCompound level = root.getCompoundTag("Level");
+            if (ws.provider != null) {
+                DhFarEntityTracker.INSTANCE.onUnloadedLevelNbt(ws.provider.dimensionId, cx, cz, level);
+            }
             if (!level.hasKey("TileEntities")) {
                 return Collections.emptyList();
             }

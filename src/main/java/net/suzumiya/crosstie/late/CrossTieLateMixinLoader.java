@@ -3,6 +3,9 @@ package net.suzumiya.crosstie.late;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import net.suzumiya.crosstie.asm.CrossTieCorePlugin;
+import net.suzumiya.crosstie.utils.ModDetector;
+import net.suzumiya.crosstie.utils.WebCtcDirtyTracker;
 
 @com.gtnewhorizon.gtnhmixins.LateMixin
 @io.github.tox1cozz.mixinbooterlegacy.LateMixin
@@ -27,10 +30,12 @@ public class CrossTieLateMixinLoader
         if (loadedMods.contains("ATSAssistMod")) {
             mixins.add("atsassist.IFTTTUtilMixin");
         }
-        if (loadedMods.contains("webctc") || loadedMods.contains("WebCTC")) {
+        if ((loadedMods.contains("webctc") || loadedMods.contains("WebCTC")) && isLegacyWebCtcPresent()) {
+            WebCtcDirtyTracker.setEnabled(true);
             mixins.add("webctc.RailCacheDataUpdateOptimizationMixin");
             mixins.add("webctc.SignalCacheDataUpdateOptimizationMixin");
             mixins.add("webctc.SignalRouterReflectionMixin");
+            mixins.add("webctc.RailRouterTurningOptimizationMixin");
             mixins.add("webctc.RailGroupUtilsSignalLevelMixin");
         }
         if (loadedMods.contains("RecipePlusMod")) {
@@ -45,5 +50,13 @@ public class CrossTieLateMixinLoader
             mixins.add("dh.DhNonFullBlockModelBakeMixin");
         }
         return mixins;
+    }
+
+    private static boolean isLegacyWebCtcPresent() {
+        ModDetector detector = CrossTieCorePlugin.getModDetector();
+        if (detector == null) {
+            detector = new ModDetector(null);
+        }
+        return detector.isLegacyWebCtcPresent();
     }
 }

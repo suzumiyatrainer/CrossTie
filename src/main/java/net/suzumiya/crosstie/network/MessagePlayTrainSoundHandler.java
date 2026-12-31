@@ -27,6 +27,10 @@ public class MessagePlayTrainSoundHandler implements IMessageHandler<MessagePlay
                     );
                 if (net.suzumiya.crosstie.CrossTieConfig.enableSoundDebug) System.out.println("[CrossTie-Debug] Playing sound object: " + sound);
                 mc.getSoundHandler().playSound(sound);
+            } else if (entity == null && net.suzumiya.crosstie.CrossTieConfig.isDHTrainRendererActivated) {
+                // R-04: 遠景列車不在時に放送パケットを破棄せず時刻付き保持し、TP/接近時に途中進捗からシーク再生
+                net.suzumiya.crosstie.client.dh.DhShadowSoundTracker.INSTANCE.recordFarBroadcast(
+                        message.entityId, message.length, message.maxRadius, message.soundName, message.type);
             }
         } else {
             if (net.suzumiya.crosstie.CrossTieConfig.enableSoundDebug) System.out.println("[CrossTie-Debug] Client world is null.");

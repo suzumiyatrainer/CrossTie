@@ -99,5 +99,7 @@ public class ModelPackManagerReloadMixin {
     private void onReloadStart(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
         net.suzumiya.crosstie.utils.texture.CrossTieTextureOverrideManager.clearAll();
         net.suzumiya.crosstie.client.weather.VehicleModelHeightMap.clearCache();
+        net.suzumiya.crosstie.client.dh.DhFarEntityManager.INSTANCE.clearAll();
+        net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer.INSTANCE.clearGlResources();
     }
 }

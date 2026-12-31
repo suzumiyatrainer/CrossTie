@@ -71,7 +71,7 @@ public final class CrossTieConfig {
                         "enableServerMemoryOptimizer", "dormantChunkCacheLimit",
                         // Distant Horizons Far Proxy
                         "farProxyEnabled", "farProxyRangeChunks", "farProxyDebugLogging", "farProxyRenderRails",
-            "farProxyDebugOverlay"));
+                        "farProxyDebugOverlay", "isDHTrainRendererActivated"));
 
         /** config_version プロパティの名前 */
         private static final String PROP_CONFIG_VERSION = "config_version";
@@ -221,6 +221,9 @@ public final class CrossTieConfig {
 
         /** DH 遠景プロキシで大型レールも描画するかどうか（原因切り分け用、既定: false）。 */
         public static boolean farProxyRenderRails = true;
+
+        /** [WIP] Distant Horizons 遠景で RTM の列車・車両・設置物エンティティを描画するかどうか（既定: false）。 */
+        public static boolean isDHTrainRendererActivated = false;
 
         // ---- 設定項目 (Fixes) ---- //
 
@@ -556,6 +559,9 @@ public final class CrossTieConfig {
                 farProxyDebugOverlay = getBool(SUB_PERF_DH, "farProxyDebugOverlay", false,
                                 "DH デバッグオーバーレイ：MC標準描画距離とDH領域の境目に赤い線を描画し、ホットバー上に描画距離と視線先ブロックまでの実距離を表示します（既定: false、再起動不要）。");
 
+                isDHTrainRendererActivated = getBool(SUB_PERF_DH, "isDHTrainRendererActivated", false,
+                                "[WIP] Distant Horizons 遠景で RTM の列車・車両・設置物を全パス・車両 JS 対応で軽量描画します（既定: false）。");
+
                 // ---- 3. Fixes カテゴリ（サブカテゴリ分割） ---- //
                 fixAngelicaCloudRendering = getBool(SUB_FIX_ANGELICA, "fixAngelicaCloudRendering", true,
                                 "Angelica シェーダー有効時のバニラ雲の二重描画を修正します。");
@@ -621,6 +627,7 @@ public final class CrossTieConfig {
                 farProxyDebugLogging = false;
         farProxyDebugOverlay = false;
                 farProxyRenderRails = true;
+                isDHTrainRendererActivated = false;
                 fixAngelicaCloudRendering = true;
                 fixAngelicaRebuildSync = true;
                 fixAngelicaWaterRenderDistance = true;

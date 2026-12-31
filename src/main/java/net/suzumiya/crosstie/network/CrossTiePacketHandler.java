@@ -4,6 +4,11 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import net.suzumiya.crosstie.Tags;
+import net.suzumiya.crosstie.network.dh.MessageDhEntityClientCaps;
+import net.suzumiya.crosstie.network.dh.MessageFarEntityDelta;
+import net.suzumiya.crosstie.network.dh.MessageFarEntityDeltaHandler;
+import net.suzumiya.crosstie.network.dh.MessageFarEntitySync;
+import net.suzumiya.crosstie.network.dh.MessageFarEntitySyncHandler;
 import net.suzumiya.crosstie.network.dh.MessageFarTeStateDelta;
 import net.suzumiya.crosstie.network.dh.MessageFarTeSync;
 import net.suzumiya.crosstie.network.dh.MessageFarTeSyncHandler;
@@ -27,5 +32,8 @@ public class CrossTiePacketHandler {
         INSTANCE.registerMessage(MessageRegisterReadSet.Handler.class, MessageRegisterReadSet.class, packetId++, Side.SERVER);
         INSTANCE.registerMessage(MessageRequestImagePreview.Handler.class, MessageRequestImagePreview.class, packetId++, Side.SERVER);
         INSTANCE.registerMessage(MessageOpenImagePreview.Handler.class, MessageOpenImagePreview.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageDhEntityClientCaps.Handler.class, MessageDhEntityClientCaps.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageFarEntitySyncHandler.class, MessageFarEntitySync.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageFarEntityDeltaHandler.class, MessageFarEntityDelta.class, packetId++, Side.CLIENT);
     }
 }

@@ -41,8 +41,9 @@ public class MessageOpenImagePreview implements IMessage {
 
     public static class Handler implements IMessageHandler<MessageOpenImagePreview, IMessage> {
         @Override
-        public IMessage onMessage(MessageOpenImagePreview message, MessageContext ctx) {
-            if (FMLCommonHandler.instance().getSide().isClient()) {
+        @SideOnly(Side.CLIENT)
+        public IMessage onMessage(final MessageOpenImagePreview message, MessageContext ctx) {
+            if (message != null && FMLCommonHandler.instance().getSide().isClient()) {
                 openClientPreview(message.url, message.filename);
             }
             return null;
@@ -50,8 +51,13 @@ public class MessageOpenImagePreview implements IMessage {
 
         @SideOnly(Side.CLIENT)
         private static void openClientPreview(final String url, final String filename) {
-            Minecraft.getMinecraft().func_152344_a(() -> {
-                Minecraft.getMinecraft().displayGuiScreen(new GuiImagePreview(url, filename));
+            // ラムダ式は @SideOnly(Side.CLIENT) が引き継がれない合成メソッドを同クラスに生成し、
+            // 専用サーバーでのクラス検証時に GuiScreen の NoClassDefFoundError を引き起こすため匿名クラスを使用する。
+            Minecraft.getMinecraft().func_152344_a(new Runnable() {
+                @Override
+                public void run() {
+                    Minecraft.getMinecraft().displayGuiScreen(new GuiImagePreview(url, filename));
+                }
             });
         }
     }

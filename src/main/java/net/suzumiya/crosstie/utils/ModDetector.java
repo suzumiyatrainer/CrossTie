@@ -85,10 +85,22 @@ public class ModDetector {
 
         // Distant Horizons
         MOD_PATTERNS.put("DistantHorizons", new String[] { "distanthorizons", "distant-horizons" });
+
+        // VariableColorLight (BBCL)
+        MOD_PATTERNS.put("variablecolorlight", new String[] { "variablecolorlight", "bbcl" });
     }
+
+    private static final String WEBCTC_LEGACY_CLASS = "org/webctc/cache/rail/RailCacheData.class";
+    private static final String WEBCTC_MODERN_CLASS = "org/webctc/bootstrap/ServerLifecycle.class";
+    private static final java.util.regex.Pattern SEMVER_PREFIX_PATTERN =
+            java.util.regex.Pattern.compile("^v?(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?");
+    private static final java.util.regex.Pattern MCMOD_VERSION_PATTERN =
+            java.util.regex.Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"");
 
     private final File mcDataDir;
     private final Map<String, Boolean> cache = new HashMap<>();
+    private Boolean legacyWebCtcFileScanCache;
+    private Boolean legacyWebCtcFmlCache;
 
     public ModDetector(File mcDataDir) {
         this.mcDataDir = mcDataDir;
@@ -347,6 +359,270 @@ public class ModDetector {
             System.out.println("[CrossTie] resolveLocationToFile failed for " + location + ": " + e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * WebCTC 1.2.0 以前（旧アーキテクチャ）が導入されているかを判定する。
+     *
+     * <p>
+     * WebCTC 1.2.1 以降はパッケージ構造および内部実装が全面刷新されており、
+     * 1.2.0 以前向けの CrossTie Mixin 群と競合するため、バージョン番号（{@code <= 1.2.0}）と
+     * 旧クラス構造（{@code org.webctc.cache.rail.RailCacheData} の存在および
+     * 1.2.1+ の {@code org.webctc.bootstrap.ServerLifecycle} の非存在）の両面で判定する。
+     * </p>
+     *
+     * @return WebCTC 1.2.0 以前と判定された場合のみ {@code true}
+     */
+    public boolean isLegacyWebCtcPresent() {
+        // 1. Late Mixin 等で FML の ModContainer が参照できる場合はそちらを優先（JAR リネームにも対応）
+        if (legacyWebCtcFmlCache != null) {
+            return legacyWebCtcFmlCache;
+        }
+        try {
+            cpw.mods.fml.common.Loader loader = cpw.mods.fml.common.Loader.instance();
+            if (loader != null) {
+                Map<String, cpw.mods.fml.common.ModContainer> indexed = loader.getIndexedModList();
+                if (indexed != null && !indexed.isEmpty()) {
+                    cpw.mods.fml.common.ModContainer container = indexed.get("webctc");
+                    if (container == null) {
+                        container = indexed.get("WebCTC");
+                    }
+                    if (container == null) {
+                        legacyWebCtcFmlCache = Boolean.FALSE;
+                        return false;
+                    }
+                    boolean result = evaluateWebCtcModContainer(container);
+                    legacyWebCtcFmlCache = result;
+                    return result;
+                }
+            }
+        } catch (Throwable ignored) {
+            // Coremod / Early Mixin 段階では FML Loader 未初期化のためファイルスキャンへフォールバック
+        }
+
+        // 2. Early / 通常 Mixin 段階: mods フォルダ内の WebCTC JAR とクラスパスを検査
+        if (legacyWebCtcFileScanCache != null) {
+            return legacyWebCtcFileScanCache;
+        }
+        boolean result = detectLegacyWebCtcFromFilesAndClasspath();
+        legacyWebCtcFileScanCache = result;
+        return result;
+    }
+
+    /**
+     * バージョン文字列が WebCTC 1.2.0 以下かどうかを判定する。
+     *
+     * @return {@code Boolean.TRUE} = 1.2.0 以下、{@code Boolean.FALSE} = 1.2.1 以上、
+     *         {@code null} = 数値バージョンを解釈できない（例: {@code dev}, {@code ${modVersion}}）
+     */
+    public static Boolean parseLegacyWebCtcVersion(String version) {
+        if (version == null) {
+            return null;
+        }
+        String trimmed = version.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        java.util.regex.Matcher m = SEMVER_PREFIX_PATTERN.matcher(trimmed);
+        if (!m.find()) {
+            return null;
+        }
+        try {
+            int major = Integer.parseInt(m.group(1));
+            int minor = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
+            int patch = m.group(3) != null ? Integer.parseInt(m.group(3)) : 0;
+            if (major != 1) {
+                return major < 1;
+            }
+            if (minor != 2) {
+                return minor < 2;
+            }
+            return patch <= 0;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private boolean evaluateWebCtcModContainer(cpw.mods.fml.common.ModContainer container) {
+        String version = container.getVersion();
+        Boolean verLegacy = parseLegacyWebCtcVersion(version);
+        if (Boolean.FALSE.equals(verLegacy)) {
+            System.out.println("[CrossTie] WebCTC detected via FML (version=" + version
+                    + "): >= 1.2.1 -> skipping legacy WebCTC mixins.");
+            return false;
+        }
+
+        // クラスローダーまたは JAR 実体で旧構造クラスを検証（dev ビルドやバージョン未設定への安全網）
+        Boolean classLoaderLegacy = inspectWebCtcFromClassLoader();
+        if (classLoaderLegacy != null) {
+            System.out.println("[CrossTie] WebCTC detected via FML (version=" + version
+                    + ", legacyStructure=" + classLoaderLegacy + ") -> "
+                    + (classLoaderLegacy ? "APPLY" : "SKIP") + " legacy WebCTC mixins.");
+            return classLoaderLegacy;
+        }
+
+        File source = container.getSource();
+        if (source != null && source.isFile()) {
+            Boolean archiveLegacy = inspectWebCtcArchive(source);
+            if (archiveLegacy != null) {
+                System.out.println("[CrossTie] WebCTC detected via FML source JAR (" + source.getName()
+                        + ", version=" + version + ", legacy=" + archiveLegacy + ").");
+                return archiveLegacy;
+            }
+        }
+
+        // 構造確認できなかった場合はバージョン判定に従う
+        boolean fallback = Boolean.TRUE.equals(verLegacy);
+        System.out.println("[CrossTie] WebCTC detected via FML (version=" + version
+                + ", structure=unknown) -> fallback=" + fallback);
+        return fallback;
+    }
+
+    private boolean detectLegacyWebCtcFromFilesAndClasspath() {
+        File[] modDirs = collectModDirectories();
+        boolean foundWebCtcJar = false;
+
+        for (File dir : modDirs) {
+            if (dir == null || !dir.isDirectory()) {
+                continue;
+            }
+            Boolean dirResult = scanDirectoryForLegacyWebCtc(dir.toPath());
+            if (dirResult != null) {
+                foundWebCtcJar = true;
+                if (Boolean.FALSE.equals(dirResult)) {
+                    return false;
+                }
+                if (Boolean.TRUE.equals(dirResult)) {
+                    return true;
+                }
+            }
+
+            try (DirectoryStream<Path> subDirs = Files.newDirectoryStream(dir.toPath())) {
+                for (Path sub : subDirs) {
+                    if (Files.isDirectory(sub)) {
+                        String subName = sub.getFileName() != null ? sub.getFileName().toString() : "";
+                        if ("modelpacks".equalsIgnoreCase(subName)) {
+                            continue;
+                        }
+                        Boolean subResult = scanDirectoryForLegacyWebCtc(sub);
+                        if (subResult != null) {
+                            foundWebCtcJar = true;
+                            if (Boolean.FALSE.equals(subResult)) {
+                                return false;
+                            }
+                            if (Boolean.TRUE.equals(subResult)) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+
+        if (!foundWebCtcJar) {
+            // 開発環境等でクラスパス上に WebCTC が直接配置されている場合のフォールバック
+            Boolean clResult = inspectWebCtcFromClassLoader();
+            if (clResult != null) {
+                return clResult;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @return {@code Boolean.TRUE} = 1.2.0 以前の WebCTC JAR を検出、
+     *         {@code Boolean.FALSE} = 1.2.1 以降の WebCTC JAR を検出、
+     *         {@code null} = このディレクトリに WebCTC JAR なし
+     */
+    private Boolean scanDirectoryForLegacyWebCtc(Path dirPath) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dirPath, "*.{jar,zip}")) {
+            for (Path entry : stream) {
+                String fileName = entry.getFileName().toString().toLowerCase();
+                if (!fileName.contains("webctc")) {
+                    continue;
+                }
+                if (fileName.endsWith(".zip") && isModelPackZipOnly(entry)) {
+                    continue;
+                }
+                Boolean archiveResult = inspectWebCtcArchive(entry.toFile());
+                if (archiveResult != null) {
+                    System.out.println("[CrossTie] WebCTC JAR inspected (" + entry.getFileName()
+                            + "): legacy(<=1.2.0)=" + archiveResult);
+                    return archiveResult;
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return null;
+    }
+
+    private static Boolean inspectWebCtcFromClassLoader() {
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            if (loader == null) {
+                return null;
+            }
+            if (loader.getResource(WEBCTC_MODERN_CLASS) != null) {
+                return Boolean.FALSE;
+            }
+            if (loader.getResource(WEBCTC_LEGACY_CLASS) != null) {
+                return Boolean.TRUE;
+            }
+            return null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Boolean inspectWebCtcArchive(File archiveFile) {
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(archiveFile)) {
+            boolean hasModern = zip.getEntry(WEBCTC_MODERN_CLASS) != null;
+            if (hasModern) {
+                return Boolean.FALSE;
+            }
+
+            String mcmodVersion = readMcmodVersion(zip);
+            Boolean verLegacy = parseLegacyWebCtcVersion(mcmodVersion);
+            if (Boolean.FALSE.equals(verLegacy)) {
+                return Boolean.FALSE;
+            }
+
+            boolean hasLegacy = zip.getEntry(WEBCTC_LEGACY_CLASS) != null;
+            if (hasLegacy) {
+                return Boolean.TRUE;
+            }
+
+            // WebCTC JAR だが旧構造クラスが存在しない場合は安全のためスキップ
+            if (zip.getEntry("org/webctc/WebCTCCore.class") != null) {
+                return Boolean.FALSE;
+            }
+            return null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String readMcmodVersion(java.util.zip.ZipFile zip) {
+        java.util.zip.ZipEntry entry = zip.getEntry("mcmod.info");
+        if (entry == null) {
+            return null;
+        }
+        try (java.io.InputStream is = zip.getInputStream(entry)) {
+            byte[] buf = new byte[4096];
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            int len;
+            while ((len = is.read(buf)) != -1 && out.size() < 65536) {
+                out.write(buf, 0, len);
+            }
+            String text = out.toString("UTF-8");
+            java.util.regex.Matcher m = MCMOD_VERSION_PATTERN.matcher(text);
+            if (m.find()) {
+                return m.group(1);
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     /**

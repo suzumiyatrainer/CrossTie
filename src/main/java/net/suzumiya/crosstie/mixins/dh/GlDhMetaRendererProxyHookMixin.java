@@ -2,6 +2,7 @@ package net.suzumiya.crosstie.mixins.dh;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer;
 import net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,5 +28,6 @@ public abstract class GlDhMetaRendererProxyHookMixin {
     @Inject(method = "copyToMcTexture", at = @At("HEAD"), require = 0, remap = false)
     private void crosstie$renderFarProxiesInDhFbo(@Coerce Object renderParams, CallbackInfo ci) {
         DhRtmProxyRenderer.INSTANCE.renderInDhPass(renderParams, this.activeFramebufferId);
+        DhRtmEntityProxyRenderer.INSTANCE.renderInDhPass(renderParams, this.activeFramebufferId);
     }
 }

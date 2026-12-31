@@ -1,5 +1,8 @@
 package net.suzumiya.crosstie.late;
 
+import net.suzumiya.crosstie.asm.CrossTieCorePlugin;
+import net.suzumiya.crosstie.utils.ModDetector;
+import net.suzumiya.crosstie.utils.WebCtcDirtyTracker;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.lib.tree.ClassNode;
@@ -24,7 +27,20 @@ public class CrossTieLateMixinPlugin implements IMixinConfigPlugin {
             return cpw.mods.fml.common.Loader.isModLoaded("ATSAssistMod");
         }
         if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.webctc.")) {
-            return cpw.mods.fml.common.Loader.isModLoaded("webctc") || cpw.mods.fml.common.Loader.isModLoaded("WebCTC");
+            boolean hasWebCtc = cpw.mods.fml.common.Loader.isModLoaded("webctc")
+                    || cpw.mods.fml.common.Loader.isModLoaded("WebCTC");
+            if (!hasWebCtc) {
+                return false;
+            }
+            ModDetector detector = CrossTieCorePlugin.getModDetector();
+            if (detector == null) {
+                detector = new ModDetector(null);
+            }
+            boolean isLegacy = detector.isLegacyWebCtcPresent();
+            if (isLegacy) {
+                WebCtcDirtyTracker.setEnabled(true);
+            }
+            return isLegacy;
         }
         if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.recipeplus.")) {
             return cpw.mods.fml.common.Loader.isModLoaded("RecipePlusMod");

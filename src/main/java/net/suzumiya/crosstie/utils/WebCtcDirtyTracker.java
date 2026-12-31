@@ -17,6 +17,9 @@ import jp.ngt.rtm.rail.TileEntityLargeRailCore;
  */
 public class WebCtcDirtyTracker {
 
+    /** WebCTC 1.2.0 以前向けフックが有効かどうか（1.2.1+ や未導入時は false にして蓄積を防ぐ） */
+    private static volatile boolean enabled = false;
+
     /** 変化があった LargeRailCore の集合 */
     private static final Set<TileEntityLargeRailCore> dirtyRails = Collections.newSetFromMap(new ConcurrentHashMap<TileEntityLargeRailCore, Boolean>());
 
@@ -61,15 +64,32 @@ public class WebCtcDirtyTracker {
         return (int) z;
     }
 
+    public static void setEnabled(boolean enabled) {
+        WebCtcDirtyTracker.enabled = enabled;
+        if (!enabled) {
+            reset();
+        }
+    }
+
+    public static boolean isEnabled() {
+        return enabled;
+    }
+
     // ---- レール関連 ---- //
 
     public static void markRailDirty(TileEntityLargeRailCore core) {
+        if (!enabled) {
+            return;
+        }
         if (core != null && !core.isInvalid()) {
             dirtyRails.add(core);
         }
     }
 
     public static void markRailRemoved(int x, int y, int z) {
+        if (!enabled) {
+            return;
+        }
         removedRails.add(packPos(x, y, z));
     }
 
@@ -118,12 +138,18 @@ public class WebCtcDirtyTracker {
     // ---- 信号機関連 ---- //
 
     public static void markSignalDirty(TileEntitySignal signal) {
+        if (!enabled) {
+            return;
+        }
         if (signal != null && !signal.isInvalid()) {
             dirtySignals.add(signal);
         }
     }
 
     public static void markSignalRemoved(int x, int y, int z) {
+        if (!enabled) {
+            return;
+        }
         removedSignals.add(packPos(x, y, z));
     }
 

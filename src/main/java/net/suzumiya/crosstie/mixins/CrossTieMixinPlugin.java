@@ -115,6 +115,16 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         return modDetector.isModPresent(modName);
     }
 
+    private boolean isLegacyWebCtcPresent() {
+        if (modDetector == null) {
+            modDetector = CrossTieCorePlugin.getModDetector();
+            if (modDetector == null) {
+                modDetector = new ModDetector(null);
+            }
+        }
+        return modDetector.isLegacyWebCtcPresent();
+    }
+
     public static boolean hasOptiFineLikeEnv() {
         ModDetector detector = CrossTieCorePlugin.getModDetector();
         if (detector == null) {
@@ -224,6 +234,12 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".AngelicaItemMaterialHelperCaseFixMixin")) {
                 shouldApply = isClient && hasAnyAngelica;
                 debugReason = "isClient=" + isClient + ", Angelica(GLSM)?=" + hasAnyAngelica;
+            } else if (mixinClassName.endsWith(".AngelicaProgramVclCompatMixin")) {
+                boolean hasVcl = isClient && isVariableColorLightPresent();
+                boolean needsBridge = hasVcl && hasAnyAngelica && isAngelicaProgramVclBridgeNeeded();
+                shouldApply = isClient && hasAnyAngelica && hasVcl && needsBridge;
+                debugReason = "isClient=" + isClient + ", Angelica(GLSM)?=" + hasAnyAngelica
+                        + ", VariableColorLight=" + hasVcl + ", needsBridge=" + needsBridge;
             } else {
                 shouldApply = isClient && hasAnyAngelica;
                 debugReason = "isClient=" + isClient + ", Angelica(GLSM)?=" + hasAnyAngelica;
@@ -359,9 +375,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             shouldApply = hasCustomNpc;
             debugReason = "CustomNpc=" + hasCustomNpc;
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.webctc.")) {
-            boolean hasWebCtc = isModPresent("WebCTC") && isModPresent("RTM");
-            shouldApply = hasWebCtc;
-            debugReason = "WebCTC=" + isModPresent("WebCTC") + ", RTM=" + isModPresent("RTM");
+            boolean hasLegacyWebCtc = isLegacyWebCtcPresent();
+            boolean hasRtm = isModPresent("RTM");
+            shouldApply = hasLegacyWebCtc && hasRtm;
+            if (shouldApply) {
+                net.suzumiya.crosstie.utils.WebCtcDirtyTracker.setEnabled(true);
+            }
+            debugReason = "WebCTC_Legacy(<=1.2.0)=" + hasLegacyWebCtc + ", RTM=" + hasRtm;
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.dimensionalanchors.")) {
             // "dimensionalanchors" is typical FML Mod ID, also check jar file name patterns
             boolean hasDA = isModPresent("DimensionalAnchors") || isModPresent("dimensionalanchors") || isModPresent("dimensional-anchor");
@@ -410,12 +430,14 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 + ", Hodgepodge=" + isModPresent("Hodgepodge") + ", UniMixins=" + isModPresent("UniMixins")
                 + ", MinFo=" + isModPresent("MinFo") + ", LiteLoader=" + isModPresent("LiteLoader") + ", MacroMod="
                 + isModPresent("MacroMod") + ", OptiFine=" + isModPresent("OptiFine") + ", FastCraft="
-                + isModPresent("FastCraft") + ", WebCTC=" + isModPresent("WebCTC") + ", JourneyMap="
+                + isModPresent("FastCraft") + ", WebCTC=" + isModPresent("WebCTC")
+                + ", WebCTC_Legacy(<=1.2.0)=" + isLegacyWebCtcPresent() + ", JourneyMap="
                 + isModPresent("journeymap") + ", PanoramaMaker=" + isModPresent("PanoramaMaker")
                 + ", RecipePlusMod=" + isModPresent("RecipePlusMod")
                 + ", BambooMod=" + isModPresent("BambooMod")
                 + ", h10bm=" + isModPresent("h10bm")
                 + ", lwjgl3ify=" + isModPresent("lwjgl3ify")
+                + ", VariableColorLight=" + isVariableColorLightPresent()
                 + ", nativeRenderGlobalDisplayLists=" + isNativeRenderGlobalDisplayListsEnabled());
     }
 
@@ -763,7 +785,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         }
 
         // WebCTC (RTM-side hooks are registered here; WebCTC-target mixins are registered in CrossTieLateMixinLoader)
-        if (isModPresent("WebCTC") && isModPresent("RTM")) {
+        // WebCTC 1.2.1+ は全面刷新されているため 1.2.0 以前のみ適用する
+        if (isLegacyWebCtcPresent() && isModPresent("RTM")) {
+            net.suzumiya.crosstie.utils.WebCtcDirtyTracker.setEnabled(true);
             mixins.add("webctc.TileEntityLargeRailCoreWebCtcHookMixin");
             mixins.add("webctc.TileEntitySignalWebCtcHookMixin");
         }
@@ -820,6 +844,70 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             return loader != null && loader.getResource("dev/whitejpn/wechat/ChatBridge.class") != null;
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    private boolean isVariableColorLightPresent() {
+        if (isModPresent("variablecolorlight")) {
+            return true;
+        }
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            return loader != null
+                    && loader.getResource("jp/example/variablecolorlight/ShaderLightRegistry.class") != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Angelica の {@code Program#use()} が直接 {@code GLStateManager.glUseProgram(I)V} を
+     * 呼んでいない場合（例: Angelica 2.2.30 / 2.2.61+ の {@code bindManaged(int)} 経由）に
+     * {@code true} を返す。
+     *
+     * <p>旧 Angelica では VariableColorLight 自身の {@code ShaderBindTransformer} がフックに
+     * 成功するため、重複アップロードを防ぐ目的で {@code false} を返す。
+     * クラスバイトコードを参照できない場合は安全側（{@code true}）に倒す。
+     */
+    private boolean isAngelicaProgramVclBridgeNeeded() {
+        if (!isClient) {
+            return false;
+        }
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            if (loader == null) {
+                return true;
+            }
+            try (java.io.InputStream is = loader.getResourceAsStream("net/coderbot/iris/gl/program/Program.class")) {
+                if (is == null) {
+                    return true;
+                }
+                final boolean[] hasDirectGlsmUseProgram = { false };
+                org.spongepowered.asm.lib.ClassReader cr = new org.spongepowered.asm.lib.ClassReader(is);
+                cr.accept(new org.spongepowered.asm.lib.ClassVisitor(org.spongepowered.asm.lib.Opcodes.ASM5) {
+                    @Override
+                    public org.spongepowered.asm.lib.MethodVisitor visitMethod(
+                            int access, String name, String desc, String signature, String[] exceptions) {
+                        if (!"use".equals(name) || !"()V".equals(desc)) {
+                            return null;
+                        }
+                        return new org.spongepowered.asm.lib.MethodVisitor(org.spongepowered.asm.lib.Opcodes.ASM5) {
+                            @Override
+                            public void visitMethodInsn(int opcode, String owner, String mName, String mDesc, boolean itf) {
+                                if (opcode == org.spongepowered.asm.lib.Opcodes.INVOKESTATIC
+                                        && "com/gtnewhorizons/angelica/glsm/GLStateManager".equals(owner)
+                                        && "glUseProgram".equals(mName)
+                                        && "(I)V".equals(mDesc)) {
+                                    hasDirectGlsmUseProgram[0] = true;
+                                }
+                            }
+                        };
+                    }
+                }, org.spongepowered.asm.lib.ClassReader.SKIP_DEBUG | org.spongepowered.asm.lib.ClassReader.SKIP_FRAMES);
+                return !hasDirectGlsmUseProgram[0];
+            }
+        } catch (Throwable ignored) {
+            return true;
         }
     }
 

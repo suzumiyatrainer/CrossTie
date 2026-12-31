@@ -64,7 +64,8 @@ public abstract class PartsRendererPickPassGuardMixin<T, MS> {
             return;
         }
 
-        if (net.suzumiya.crosstie.utils.ActionPartsMathPicker.isShadowPassActive()) {
+        if (net.suzumiya.crosstie.utils.ActionPartsMathPicker.isShadowPassActive()
+                || net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer.isRenderingFarEntity()) {
             ci.cancel();
             return;
         }
