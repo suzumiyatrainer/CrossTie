@@ -680,7 +680,7 @@ public final class DhFarEntityTracker {
             return;
         }
         // サーバー側は farProxyEnabled を全体スイッチとし、実処理はクライアント Opt-in 時のみ実行する
-        // （全クライアント既定 isDHTrainRendererActivated=false の間は anyOptIn=false で 0 コスト即帰還）
+        // （Opt-in プレイヤーが 0 人の間は anyOptIn=false で 0 コスト即帰還）
         if (!CrossTieConfig.farProxyEnabled) {
             return;
         }

@@ -23,17 +23,16 @@ CrossTie provides **rendering load reduction, update frequency suppression, and 
 | **Minecraft** | `1.7.10` |
 | **Forge** | `10.13.4.1614` |
 | **Java** | `25(mod:8)` |
-| **Gradle** | `9.9.3` |
+| **Gradle** | `9.9.4` |
 | **Required Mod** | `UniMixins 0.3.1+` |
 | **Build System** | RetroFuturaGradle 2.0.4 |
-| **Last Checked** | `2026-12-28` |
+| **Last Checked** | `2026-12-31` |
 
 ### 🔍 Internal Structure Index
 * **Mixin Control**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
 * **Late Mixin Control**: [`CrossTieLateMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/late/CrossTieLateMixinPlugin.java)
 * **ASM CoreMod**: [`CrossTieCorePlugin.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieCorePlugin.java)
-* **ASM Transformer**: [`CrossTieClassTransformer.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieClassTransformer.java)
-* **Detectable Mods**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `Bamboo`, `h10bm (Ha10gen's BuildingMaterialMod)`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `lwjgl3ify`, `White-Chat`
+* **Detectable Mods**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `DistantHorizons`, `Bamboo`, `h10bm (Ha10gen's BuildingMaterialMod)`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `VariableColorLight`, `lwjgl3ify`, `White-Chat`
 
 ---
 
@@ -67,7 +66,8 @@ CrossTie collectively solves and provides the following **4 core features** rega
    * Details: [`doc/KaizPatchX関連_パフォーマンス最適化.md`](./doc/KaizPatchX関連_パフォーマンス最適化.md)
 
 3. **🤝 Compatibility & Rendering Bug Fixes**
-   * RTM/MCTE rendering and lighting fixes under Angelica or OptiFine (dynamic lighting, occluded/embedded object lighting improvement, wire lighting, 1.12.2 manifest marker modernization), MCTE editor white-screen and depth-occlusion fix when aiming at air, connected train clipping prevention (experimental) and `Formation` synchronization recovery, bogie errorLog NPE crash fix, dedicated server crash fix, transparent glass / glass pane / seamless glass stair / grass block rendering and Angelica CTM fixes for RecipePlusMod / Bamboo / H10BM, White-Chat Japanese IME compatibility under LWJGL3ify, IntelliInput startup freeze workaround, JourneyMap × GTNHLib (DFU) compatibility fix, shader water effects for Bamboo Spa Water, and compatibility fixes for other surrounding mods.
+   * **Full Distant Horizons 3.5.0 distant RTM proxy support** (TileEntities, large rails, signals, bumping posts/ATC/detectors/transponders, and trains/vehicles with full pass & vehicle JS support, persistent cache, delta sync, and silent sound progress tracking), **adaptive near-clip plane eliminating mid/far Z-fighting**, suppression of purple "?" missing-model boxes on vehicle/seat/bogie reload, and chunk-reload hitbox & `DataMap` preservation.
+   * RTM/MCTE rendering and lighting fixes under Angelica or OptiFine (dynamic lighting, occluded/embedded object lighting improvement, wire lighting, 1.12.2 manifest marker modernization), VariableColorLight (bbcl) / Angelica compatibility bridge, WebCTC 1.2.1+ crash avoidance, MCTE editor white-screen / depth-occlusion / overlay fix, connected train clipping prevention and `Formation` synchronization recovery, switch rail height offset fix, bogie errorLog NPE crash fix, dedicated server crash fix, transparent glass / glass pane / seamless glass stair / grass block rendering and Angelica CTM fixes for RecipePlusMod / Bamboo / H10BM, White-Chat Japanese IME compatibility under LWJGL3ify, IntelliInput startup freeze workaround, JourneyMap × GTNHLib (DFU) compatibility fix, shader water effects for Bamboo Spa Water, and compatibility fixes for other surrounding mods.
    * Details:
      * [`doc/Angelica・GTNHLib関連互換性修正.md`](./doc/Angelica・GTNHLib関連互換性修正.md)
      * [`doc/OptiFine・FastCraft関連互換性修正.md`](./doc/OptiFine・FastCraft関連互換性修正.md)
@@ -75,9 +75,9 @@ CrossTie collectively solves and provides the following **4 core features** rega
      * [`doc/その他周辺Mod互換性修正.md`](./doc/その他周辺Mod互換性修正.md)
 
 4. **✨ New Features & Changelog**
-   * Vehicle occlusion of rain, snow, and rain splash particles inside cabins (preserving rain sound), hot-reload of model packs without restart, 2-point wire removal feature, sound API for in-car announcements, glass CTM toggle configuration, etc.
+   * Vehicle occlusion of rain, snow, and rain splash particles inside cabins (preserving rain sound), hot-reload of model packs without restart, 2-point wire removal feature, sound API for in-car announcements, TASC control utilities, Discord image preview UI, glass CTM toggle configuration, etc.
    * *Note (`standingRoomEnabled` / Roof Standing Follow)*: `standingRoomEnabled` in the config (default: `false`) is currently **WIP (not implemented)** and has no effect even when enabled.
-   * Details: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
+   * Details: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴/変更履歴_1.0.0-Beta2.md`](./doc/変更履歴/変更履歴_1.0.0-Beta2.md)
 
 ---
 

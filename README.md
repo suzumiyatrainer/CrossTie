@@ -23,17 +23,16 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 | **Minecraft** | `1.7.10` |
 | **Forge** | `10.13.4.1614` |
 | **Java** | `25(mod:8)` |
-| **Gradle** | `9.9.3` |
+| **Gradle** | `9.9.4` |
 | **必須Mod** | `UniMixins 0.3.1+` |
 | **ビルドシステム** | RetroFuturaGradle 2.0.4 |
-| **最終確認** | `2026-12-28` |
+| **最終確認** | `2026-12-31` |
 
 ### 🔍 内部構造インデックス
 * **Mixin 制御**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
 * **Late Mixin 制御**: [`CrossTieLateMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/late/CrossTieLateMixinPlugin.java)
 * **ASM CoreMod**: [`CrossTieCorePlugin.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieCorePlugin.java)
-* **ASM Transformer**: [`CrossTieClassTransformer.java`](./src/main/java/net/suzumiya/crosstie/asm/CrossTieClassTransformer.java)
-* **検出可能Mod**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `Bamboo`, `h10bm (Ha10gen's BuildingMaterialMod)`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `lwjgl3ify`, `White-Chat`
+* **検出可能Mod**: `RealTrainMod`, `NGTLib`, `MCTE`, `Angelica`, `DistantHorizons`, `Bamboo`, `h10bm (Ha10gen's BuildingMaterialMod)`, `IntelliInput`, `GTNHLib`, `Hodgepodge`, `LiteLoader`, `MacroMod`, `Keybind Mod`, `RailMapCustom`, `MinFo`, `ProjectRed`, `CustomNPC+`, `JourneyMap`, `ATSAssist`, `SignPicture`, `ArchitectureCraft`, `WebCTC`, `RecipePlusMod`, `VariableColorLight`, `lwjgl3ify`, `White-Chat`
 
 ---
 
@@ -67,7 +66,8 @@ CrossTie は、RTM 関連の Mod 群（KaizPatchX）とパフォーマンス系 
    * 詳細: [`doc/KaizPatchX関連_パフォーマンス最適化.md`](./doc/KaizPatchX関連_パフォーマンス最適化.md)
 
 3. **🤝 互換性・描画バグ修正**
-   * Angelica / OptiFine 環境下での RTM/MCTE 描画・ライティング修正（動的光源・埋没/遮蔽オブジェクトの光源改善・架線ライティング・1.12.2マニフェストマーカー現代化）、MCTE エディタ空中照準時の画面白化・デプス遮蔽修正、連結車両走行時のめり込み防止および編成 (`Formation`) 同期修復、台車エラーログ NPE クラッシュ修正、専用サーバークラッシュ修正、RecipePlusMod / 竹Mod / H10BM の透過ガラス・板ガラス・シームレスガラス階段・草ブロック描画および Angelica CTM 修正、LWJGL3ify 環境での White-Chat Japanese IME 互換、IntelliInput 起動時フリーズ回避、JourneyMap × GTNHLib (DFU) 互換性修正、竹Mod温泉水へのシェーダー水面効果適用、その他周辺Modの競合修正。
+   * **Distant Horizons 3.5.0 遠景 RTM プロキシ完全対応**（TileEntity・大型レール・信号機・車止め/ATC/検知器/地上子・列車/車両エンティティの全パス & 車両 JS 対応、永続キャッシュ・差分同期・無音サウンド進捗追跡）、**適応的 Near クリップによる中〜遠距離 Z ファイティング解消**、エンティティ読み込み直し時の車両・座席・台車の紫「？」抑止およびチャンク再ロード時の当たり判定・`DataMap` 保護。
+   * Angelica / OptiFine 環境下での RTM/MCTE 描画・ライティング修正（動的光源・埋没/遮蔽オブジェクトの光源改善・架線ライティング・1.12.2マニフェストマーカー現代化）、VariableColorLight (bbcl) / Angelica 互換ブリッジ、WebCTC 1.2.1+ クラッシュ回避、MCTE エディタ空中照準時の画面白化・デプス遮蔽・オーバーレイ修正、連結車両走行時のめり込み防止および編成 (`Formation`) 同期修復、分岐レール高さオフセット修正、台車エラーログ NPE クラッシュ修正、専用サーバークラッシュ修正、RecipePlusMod / 竹Mod / H10BM の透過ガラス・板ガラス・シームレスガラス階段・草ブロック描画および Angelica CTM 修正、LWJGL3ify 環境での White-Chat Japanese IME 互換、IntelliInput 起動時フリーズ回避、JourneyMap × GTNHLib (DFU) 互換性修正、竹Mod温泉水へのシェーダー水面効果適用、その他周辺Modの競合修正。
    * 詳細:
      * [`doc/Angelica・GTNHLib関連互換性修正.md`](./doc/Angelica・GTNHLib関連互換性修正.md)
      * [`doc/OptiFine・FastCraft関連互換性修正.md`](./doc/OptiFine・FastCraft関連互換性修正.md)
@@ -75,9 +75,9 @@ CrossTie は、RTM 関連の Mod 群（KaizPatchX）とパフォーマンス系 
      * [`doc/その他周辺Mod互換性修正.md`](./doc/その他周辺Mod互換性修正.md)
 
 4. **✨ 新機能の追加・変更履歴**
-   * 車両による雨・雪・雨粒パーティクルの車内進入防止（雨音は維持）、再起動不要のモデルパック再読み込み機能、2点間ワイヤ削除機能、車内放送用サウンドAPI、ガラス CTM の有効化/無効化設定など。
+   * 車両による雨・雪・雨粒パーティクルの車内進入防止（雨音は維持）、再起動不要のモデルパック再読み込み機能、2点間ワイヤ削除機能、車内放送用サウンドAPI、TASC 制御ユーティリティ、Discord 画像プレビュー UI、ガラス CTM の有効化/無効化設定など。
    * *注記 (`standingRoomEnabled` / 立ち乗り機能)*: Config 上に存在する `standingRoomEnabled`（デフォルト: `false`）は現在 **WIP（未実装）** であり、有効化しても機能しません。
-   * 詳細: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴_1.0.0-Beta1.md`](./doc/変更履歴_1.0.0-Beta1.md)
+   * 詳細: [`doc/新規機能の使い方/`](./doc/新規機能の使い方/) / [`doc/変更履歴/変更履歴_1.0.0-Beta2.md`](./doc/変更履歴/変更履歴_1.0.0-Beta2.md)
 
 ---
 

@@ -126,8 +126,8 @@ crosstie.config.farProxyDebugLogging=DH 遠景代理診斷日誌
 crosstie.config.farProxyDebugLogging.tooltip=每 5 秒輸出 DH 遠景代理診斷日誌(無需重啟)。
 crosstie.config.farProxyDebugOverlay=DH 遠景除錯覆蓋層
 crosstie.config.farProxyDebugOverlay.tooltip=顯示 MC/DH 邊界環與距離 HUD(無需重啟)。
-crosstie.config.isDHTrainRendererActivated=[WIP] DH 遠景列車與實體渲染
-crosstie.config.isDHTrainRendererActivated.tooltip=[WIP] 在 Distant Horizons 遠景以全渲染通道和車輛 JS 支援輕量化渲染 RTM 列車、車輛與設施。
+crosstie.config.isDHTrainRendererActivated=DH 遠景列車與實體渲染
+crosstie.config.isDHTrainRendererActivated.tooltip=在 Distant Horizons 遠景以全渲染通道和車輛 JS 支援輕量化渲染 RTM 列車、車輛與設施。
 
 crosstie.config.railTesrThrottleEnabled=LargeRail TESR 節流
 crosstie.config.railTesrThrottleEnabled.tooltip=依距離自動降低大型軌道的渲染更新頻率。
