@@ -33,9 +33,19 @@ public abstract class NGTTessellatorOptiFineShaderMixin {
     private static volatile java.lang.reflect.Field crosstie$shaderPackLoadedField = null;
     @Unique
     private static volatile boolean crosstie$shaderFieldLookupDone = false;
+    @Unique
+    private static int crosstie$shaderCheckFrame = -1;
+    @Unique
+    private static boolean crosstie$cachedShaderEnabled = false;
 
     private boolean crosstie$isShaderEnabled() {
+        int frame = net.suzumiya.crosstie.client.CrossTieRenderFrameTracker.getRenderFrame();
+        if (frame == crosstie$shaderCheckFrame) {
+            return crosstie$cachedShaderEnabled;
+        }
+        crosstie$shaderCheckFrame = frame;
         if (jp.ngt.ngtlib.util.NGTUtilClient.usingShader()) {
+            crosstie$cachedShaderEnabled = true;
             return true;
         }
         if (!crosstie$shaderFieldLookupDone) {
@@ -52,11 +62,14 @@ public abstract class NGTTessellatorOptiFineShaderMixin {
         }
         if (crosstie$shaderPackLoadedField != null) {
             try {
-                return crosstie$shaderPackLoadedField.getBoolean(null);
+                crosstie$cachedShaderEnabled = crosstie$shaderPackLoadedField.getBoolean(null);
+                return crosstie$cachedShaderEnabled;
             } catch (Throwable t) {
+                crosstie$cachedShaderEnabled = false;
                 return false;
             }
         }
+        crosstie$cachedShaderEnabled = false;
         return false;
     }
 

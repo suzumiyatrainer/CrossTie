@@ -23,7 +23,6 @@ import jp.ngt.rtm.entity.train.util.FormationEntry;
 import jp.ngt.rtm.entity.vehicle.EntityCar;
 import jp.ngt.rtm.entity.vehicle.EntityPlane;
 import jp.ngt.rtm.entity.vehicle.EntityShip;
-import jp.ngt.rtm.entity.vehicle.EntityVehicle;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
@@ -82,11 +81,11 @@ import java.util.zip.GZIPOutputStream;
  *
  * <ul>
  * <li><b>DH Mod 非依存</b>・Client クラス参照ゼロのため専用サーバーで安全に動作する。</li>
- * <li>クライアントからの Opt-in 能力通知（{@code MessageDhEntityClientCaps}）に基づき、
- * DH 未導入・機能 OFF のプレイヤーへは 1 バイトも送信しない。</li>
- * <li>稼働中エンティティは {@link EntityJoinWorldEvent} ベースで O(対象数) 追跡し、
- * 未ロード {@code .mca} の停車列車・設置物は {@link FarTeIndex} からの相乗り＋
- * 2ms/tick 予算補完＋サーバー永続 {@code .gz} キャッシュで極軽量に抽出する。</li>
+ * <li>クライアントからの Opt-in 能力通知（{@code MessageDhEntityClientCaps}）に基づき、 DH 未導入・機能
+ * OFF のプレイヤーへは 1 バイトも送信しない。</li>
+ * <li>稼働中エンティティは {@link EntityJoinWorldEvent} ベースで O(対象数) 追跡し、 未ロード
+ * {@code .mca} の停車列車・設置物は {@link FarTeIndex} からの相乗り＋ 2ms/tick 予算補完＋サーバー永続
+ * {@code .gz} キャッシュで極軽量に抽出する。</li>
  * <li>{@code EntityFloor}（座席）は親車両の config からクライアント側でインライン描画するため完全除外。</li>
  * <li>{@code EntityBogie}（台車）は親車両から位置・回転を同期するため独立 Entity としては追跡しない。</li>
  * </ul>
@@ -137,7 +136,8 @@ public final class DhFarEntityTracker {
         registerClassId(map, EntityTie.class, MessageFarEntitySync.KIND_TIE, "RTM.E.Tie");
         registerClassId(map, EntityBumpingPost.class, MessageFarEntitySync.KIND_BUMPING_POST, "RTM.E.BumpingPost");
         registerClassId(map, EntityATC.class, MessageFarEntitySync.KIND_ATC, "RTM.E.ATC");
-        registerClassId(map, EntityTrainDetector.class, MessageFarEntitySync.KIND_TRAIN_DETECTOR, "RTM.E.TrainDetector");
+        registerClassId(map, EntityTrainDetector.class, MessageFarEntitySync.KIND_TRAIN_DETECTOR,
+                "RTM.E.TrainDetector");
         registerClassId(map, EntityTransponder.class, MessageFarEntitySync.KIND_TRANSPONDER, "RTM.E.Transponder");
         resolvedEntityIdToKind = map;
     }
@@ -156,20 +156,34 @@ public final class DhFarEntityTracker {
     }
 
     private static byte resolveEntityKind(Entity e) {
-        if (e == null) return -1;
-        if (e instanceof EntityFreightCar) return MessageFarEntitySync.KIND_FREIGHT_CAR;
-        if (e instanceof EntityTanker) return MessageFarEntitySync.KIND_TANKER;
-        if (e instanceof EntityTrain) return MessageFarEntitySync.KIND_TRAIN;
-        if (e instanceof EntityCar) return MessageFarEntitySync.KIND_CAR;
-        if (e instanceof EntityShip) return MessageFarEntitySync.KIND_SHIP;
-        if (e instanceof EntityPlane) return MessageFarEntitySync.KIND_PLANE;
-        if (e instanceof EntityContainer) return MessageFarEntitySync.KIND_CONTAINER;
-        if (e instanceof EntityArtillery) return MessageFarEntitySync.KIND_ARTILLERY;
-        if (e instanceof EntityTie) return MessageFarEntitySync.KIND_TIE;
-        if (e instanceof EntityBumpingPost) return MessageFarEntitySync.KIND_BUMPING_POST;
-        if (e instanceof EntityATC) return MessageFarEntitySync.KIND_ATC;
-        if (e instanceof EntityTrainDetector) return MessageFarEntitySync.KIND_TRAIN_DETECTOR;
-        if (e instanceof EntityTransponder) return MessageFarEntitySync.KIND_TRANSPONDER;
+        if (e == null)
+            return -1;
+        if (e instanceof EntityFreightCar)
+            return MessageFarEntitySync.KIND_FREIGHT_CAR;
+        if (e instanceof EntityTanker)
+            return MessageFarEntitySync.KIND_TANKER;
+        if (e instanceof EntityTrain)
+            return MessageFarEntitySync.KIND_TRAIN;
+        if (e instanceof EntityCar)
+            return MessageFarEntitySync.KIND_CAR;
+        if (e instanceof EntityShip)
+            return MessageFarEntitySync.KIND_SHIP;
+        if (e instanceof EntityPlane)
+            return MessageFarEntitySync.KIND_PLANE;
+        if (e instanceof EntityContainer)
+            return MessageFarEntitySync.KIND_CONTAINER;
+        if (e instanceof EntityArtillery)
+            return MessageFarEntitySync.KIND_ARTILLERY;
+        if (e instanceof EntityTie)
+            return MessageFarEntitySync.KIND_TIE;
+        if (e instanceof EntityBumpingPost)
+            return MessageFarEntitySync.KIND_BUMPING_POST;
+        if (e instanceof EntityATC)
+            return MessageFarEntitySync.KIND_ATC;
+        if (e instanceof EntityTrainDetector)
+            return MessageFarEntitySync.KIND_TRAIN_DETECTOR;
+        if (e instanceof EntityTransponder)
+            return MessageFarEntitySync.KIND_TRANSPONDER;
         return -1;
     }
 
@@ -396,7 +410,8 @@ public final class DhFarEntityTracker {
             for (int i = 0; i < chunk.entityLists.length; i++) {
                 @SuppressWarnings("rawtypes")
                 List el = chunk.entityLists[i];
-                if (el == null) continue;
+                if (el == null)
+                    continue;
                 for (int j = 0; j < el.size(); j++) {
                     Object o = el.get(j);
                     if (o instanceof Entity) {
@@ -429,14 +444,17 @@ public final class DhFarEntityTracker {
             for (int i = 0; i < chunk.entityLists.length; i++) {
                 @SuppressWarnings("rawtypes")
                 List el = chunk.entityLists[i];
-                if (el == null) continue;
+                if (el == null)
+                    continue;
                 for (int j = 0; j < el.size(); j++) {
                     Object o = el.get(j);
                     if (o instanceof Entity) {
                         Entity e = (Entity) o;
-                        if (e.isDead) continue;
+                        if (e.isDead)
+                            continue;
                         byte kind = resolveEntityKind(e);
-                        if (kind < 0) continue;
+                        if (kind < 0)
+                            continue;
                         EntityDescriptor d = buildDescriptorFromLive(e, kind);
                         if (d != null) {
                             d.entityId = computeVirtualEntityId(d.uuidMost, d.uuidLeast);
@@ -481,7 +499,8 @@ public final class DhFarEntityTracker {
             for (int i = 0; i < chunk.entityLists.length; i++) {
                 @SuppressWarnings("rawtypes")
                 List el = chunk.entityLists[i];
-                if (el == null) continue;
+                if (el == null)
+                    continue;
                 for (int j = 0; j < el.size(); j++) {
                     Object o = el.get(j);
                     if (o instanceof Entity) {
@@ -529,8 +548,8 @@ public final class DhFarEntityTracker {
     }
 
     /**
-     * {@link FarTeIndex} の {@code scanUnloadedChunkNbt} から 1 行相乗りで呼ばれる。
-     * 二重 ZLIB 解凍・二重ディスク I/O ゼロで未ロードチャンクの {@code Level.Entities} を抽出する。
+     * {@link FarTeIndex} の {@code scanUnloadedChunkNbt} から 1 行相乗りで呼ばれる。 二重 ZLIB
+     * 解凍・二重ディスク I/O ゼロで未ロードチャンクの {@code Level.Entities} を抽出する。
      */
     public void onUnloadedLevelNbt(int dimId, int cx, int cz, NBTTagCompound level) {
         if (!CrossTieConfig.farProxyEnabled || level == null) {
@@ -669,6 +688,10 @@ public final class DhFarEntityTracker {
         }
     }
 
+    // P1-11: 毎 Tick の Map 生成を回避する再利用フィールド（サーバーメインスレッド専用）
+    private final Map<Integer, List<EntityDelta>> reusableDeltasByDim = new HashMap<Integer, List<EntityDelta>>();
+    private final Map<Integer, List<Integer>> reusableRemovesByDim = new HashMap<Integer, List<Integer>>();
+
     public void clear() {
         dims.clear();
         playersCaps.clear();
@@ -715,9 +738,11 @@ public final class DhFarEntityTracker {
         int serverViewDist = server.getConfigurationManager().getViewDistance();
         int cfgMaxRange = Math.max(CrossTieConfig.farProxyRangeChunks, 1);
 
-        // 1. ディメンションごとのライブ Entity 状態更新 & 差分収集
-        Map<Integer, List<EntityDelta>> deltasByDim = new HashMap<Integer, List<EntityDelta>>();
-        Map<Integer, List<Integer>> removesByDim = new HashMap<Integer, List<Integer>>();
+        // 1. ディメンションごとのライブ Entity 状態更新 & 差分収集（Map 再利用）
+        Map<Integer, List<EntityDelta>> deltasByDim = this.reusableDeltasByDim;
+        Map<Integer, List<Integer>> removesByDim = this.reusableRemovesByDim;
+        deltasByDim.clear();
+        removesByDim.clear();
 
         for (Map.Entry<Integer, DimState> de : dims.entrySet()) {
             int dimId = de.getKey().intValue();
@@ -787,7 +812,8 @@ public final class DhFarEntityTracker {
                         Object o = loaded.get(li);
                         if (o instanceof Entity) {
                             Entity le = (Entity) o;
-                            if (le.isDead) continue;
+                            if (le.isDead)
+                                continue;
                             byte kind = resolveEntityKind(le);
                             if (kind >= 0 && !dim.liveById.containsKey(Integer.valueOf(le.getEntityId()))) {
                                 TrackedLive tl = new TrackedLive(le, kind);
@@ -848,7 +874,8 @@ public final class DhFarEntityTracker {
 
                 if (distSq > maxDistSq) {
                     if (caps.knownEntityIds.remove(idObj)) {
-                        if (fullMsg == null) fullMsg = new MessageFarEntitySync(dimId);
+                        if (fullMsg == null)
+                            fullMsg = new MessageFarEntitySync(dimId);
                         fullMsg.removes.add(idObj);
                     }
                     continue;
@@ -863,7 +890,8 @@ public final class DhFarEntityTracker {
                             fullMsg = null;
                             fullEstBytes = 16;
                         }
-                        if (fullMsg == null) fullMsg = new MessageFarEntitySync(dimId);
+                        if (fullMsg == null)
+                            fullMsg = new MessageFarEntitySync(dimId);
                         fullMsg.adds.add(d);
                         fullEstBytes += est;
                         caps.knownEntityIds.add(idObj);
@@ -875,7 +903,8 @@ public final class DhFarEntityTracker {
             // .mca 仮想エンティティの新規 FULL 送信
             if (fullSent < MAX_FULL_PER_PLAYER_TICK && !dim.mcaByVirtualId.isEmpty()) {
                 for (EntityDescriptor d : dim.mcaByVirtualId.values()) {
-                    if (fullSent >= MAX_FULL_PER_PLAYER_TICK) break;
+                    if (fullSent >= MAX_FULL_PER_PLAYER_TICK)
+                        break;
                     if (!caps.includeVehicles && !MessageFarEntitySync.isInstalledKind(d.kind)) {
                         continue;
                     }
@@ -885,7 +914,8 @@ public final class DhFarEntityTracker {
                     double distSq = dx * dx + dz * dz;
                     if (distSq > maxDistSq) {
                         if (caps.knownEntityIds.remove(idObj)) {
-                            if (fullMsg == null) fullMsg = new MessageFarEntitySync(dimId);
+                            if (fullMsg == null)
+                                fullMsg = new MessageFarEntitySync(dimId);
                             fullMsg.removes.add(idObj);
                         }
                         continue;
@@ -898,7 +928,8 @@ public final class DhFarEntityTracker {
                             fullMsg = null;
                             fullEstBytes = 16;
                         }
-                        if (fullMsg == null) fullMsg = new MessageFarEntitySync(dimId);
+                        if (fullMsg == null)
+                            fullMsg = new MessageFarEntitySync(dimId);
                         fullMsg.adds.add(d);
                         fullEstBytes += est;
                         caps.knownEntityIds.add(idObj);
@@ -922,13 +953,14 @@ public final class DhFarEntityTracker {
                         continue;
                     }
                     int est = estimateDeltaBytes(ed);
-                    if (dMsg != null && (dMsg.entries.size() >= MAX_DELTA_PER_PACKET
-                            || dEst + est > MAX_EST_BYTES_PER_PACKET)) {
+                    if (dMsg != null
+                            && (dMsg.entries.size() >= MAX_DELTA_PER_PACKET || dEst + est > MAX_EST_BYTES_PER_PACKET)) {
                         CrossTiePacketHandler.INSTANCE.sendTo(dMsg, player);
                         dMsg = null;
                         dEst = 12;
                     }
-                    if (dMsg == null) dMsg = new MessageFarEntityDelta(dimId);
+                    if (dMsg == null)
+                        dMsg = new MessageFarEntityDelta(dimId);
                     dMsg.entries.add(ed);
                     dEst += est;
                 }
@@ -939,7 +971,8 @@ public final class DhFarEntityTracker {
         }
     }
 
-    private void scanMissingMcaChunksForPlayer(WorldServer ws, DimState dim, EntityPlayerMP player, PlayerCaps caps, int range) {
+    private void scanMissingMcaChunksForPlayer(WorldServer ws, DimState dim, EntityPlayerMP player, PlayerCaps caps,
+            int range) {
         int pcx = ((int) Math.floor(player.posX)) >> 4;
         int pcz = ((int) Math.floor(player.posZ)) >> 4;
         if (caps.pcx != pcx || caps.pcz != pcz) {
@@ -1065,12 +1098,10 @@ public final class DhFarEntityTracker {
         double dx = e.posX - tl.lastX;
         double dy = e.posY - tl.lastY;
         double dz = e.posZ - tl.lastZ;
-        boolean poseChanged = !tl.initialized
-                || (dx * dx + dy * dy + dz * dz) > MIN_POSE_DIFF_SQ
+        boolean poseChanged = !tl.initialized || (dx * dx + dy * dy + dz * dz) > MIN_POSE_DIFF_SQ
                 || Math.abs(e.rotationYaw - tl.lastYaw) > MIN_ANGLE_DIFF
                 || Math.abs(e.rotationPitch - tl.lastPitch) > MIN_ANGLE_DIFF
-                || Math.abs(roll - tl.lastRoll) > MIN_ANGLE_DIFF
-                || Math.abs(speed - tl.lastSpeed) > MIN_SPEED_DIFF;
+                || Math.abs(roll - tl.lastRoll) > MIN_ANGLE_DIFF || Math.abs(speed - tl.lastSpeed) > MIN_SPEED_DIFF;
         if (poseChanged) {
             tl.poseDirty = true;
         }
@@ -1131,9 +1162,8 @@ public final class DhFarEntityTracker {
             b1y = MessageFarEntityDelta.packAngle(b1 != null ? b1.rotationYaw : t.rotationYaw);
             b1p = MessageFarEntityDelta.packAngle(b1 != null ? b1.rotationPitch : -t.rotationPitch);
             b1r = MessageFarEntityDelta.packAngle(b1 != null ? b1.rotationRoll : t.rotationRoll);
-            boolean bogieChanged = !tl.initialized
-                    || b0y != tl.lastB0Yaw || b0p != tl.lastB0Pitch || b0r != tl.lastB0Roll
-                    || b1y != tl.lastB1Yaw || b1p != tl.lastB1Pitch || b1r != tl.lastB1Roll;
+            boolean bogieChanged = !tl.initialized || b0y != tl.lastB0Yaw || b0p != tl.lastB0Pitch
+                    || b0r != tl.lastB0Roll || b1y != tl.lastB1Yaw || b1p != tl.lastB1Pitch || b1r != tl.lastB1Roll;
             if (bogieChanged && (poseTick || !tl.initialized)) {
                 mask |= MessageFarEntityDelta.DELTA_BOGIE_ROT;
             }
@@ -1278,8 +1308,7 @@ public final class DhFarEntityTracker {
                     d.flags |= MessageFarEntitySync.FLAG_INDEPENDENT;
                 }
                 try {
-                    Vec3 pv = Vec3.createVectorHelper(
-                            c.getDataWatcher().getWatchableObjectFloat(21),
+                    Vec3 pv = Vec3.createVectorHelper(c.getDataWatcher().getWatchableObjectFloat(21),
                             c.getDataWatcher().getWatchableObjectFloat(22),
                             c.getDataWatcher().getWatchableObjectFloat(23));
                     d.partX = (float) pv.xCoord;
@@ -1345,8 +1374,10 @@ public final class DhFarEntityTracker {
         int x = MathHelper.floor_double(e.posX);
         int y1 = MathHelper.floor_double(e.posY + 1.0D);
         int z = MathHelper.floor_double(e.posZ);
-        if (y1 < 0) y1 = 0;
-        if (y1 > 255) y1 = 255;
+        if (y1 < 0)
+            y1 = 0;
+        if (y1 > 255)
+            y1 = 255;
         if (!w.blockExists(x, y1, z)) {
             return (byte) 0xF0;
         }
@@ -1356,8 +1387,10 @@ public final class DhFarEntityTracker {
         int y2 = Math.min(y1 + 1, 255);
         int sky2 = w.getSavedLightValue(EnumSkyBlock.Sky, x, y2, z) & 0xF;
         int blk2 = w.getSavedLightValue(EnumSkyBlock.Block, x, y2, z) & 0xF;
-        if (sky2 > sky) sky = sky2;
-        if (blk2 > blk) blk = blk2;
+        if (sky2 > sky)
+            sky = sky2;
+        if (blk2 > blk)
+            blk = blk2;
         return (byte) ((sky << 4) | blk);
     }
 
@@ -1400,8 +1433,10 @@ public final class DhFarEntityTracker {
 
     private static int estimateDescriptorBytes(EntityDescriptor d) {
         int b = 80 + (d.modelName != null ? d.modelName.length() * 2 : 0);
-        if ((d.flags & MessageFarEntitySync.FLAG_HAS_TRAIN) != 0) b += 60;
-        if ((d.flags & MessageFarEntitySync.FLAG_HAS_CARGO) != 0) b += 20;
+        if ((d.flags & MessageFarEntitySync.FLAG_HAS_TRAIN) != 0)
+            b += 60;
+        if ((d.flags & MessageFarEntitySync.FLAG_HAS_CARGO) != 0)
+            b += 20;
         if ((d.flags & MessageFarEntitySync.FLAG_HAS_STATE_NBT) != 0 && d.stateNbt != null) {
             b += Math.min(2048, d.stateNbt.toString().length() * 2);
         }
@@ -1411,16 +1446,23 @@ public final class DhFarEntityTracker {
     private static int estimateDeltaBytes(EntityDelta d) {
         int m = d.mask & 0xFF;
         int b = 8;
-        if ((m & MessageFarEntityDelta.DELTA_POSE) != 0) b += 34;
-        if ((m & MessageFarEntityDelta.DELTA_TRAIN_STATE) != 0) b += 17;
-        if ((m & MessageFarEntityDelta.DELTA_FORMATION) != 0) b += 12;
-        if ((m & MessageFarEntityDelta.DELTA_MODEL) != 0 && d.modelName != null) b += 4 + d.modelName.length() * 2;
+        if ((m & MessageFarEntityDelta.DELTA_POSE) != 0)
+            b += 34;
+        if ((m & MessageFarEntityDelta.DELTA_TRAIN_STATE) != 0)
+            b += 17;
+        if ((m & MessageFarEntityDelta.DELTA_FORMATION) != 0)
+            b += 12;
+        if ((m & MessageFarEntityDelta.DELTA_MODEL) != 0 && d.modelName != null)
+            b += 4 + d.modelName.length() * 2;
         if ((m & MessageFarEntityDelta.DELTA_STATE_NBT) != 0 && d.stateNbt != null) {
             b += Math.min(2048, d.stateNbt.toString().length() * 2);
         }
-        if ((m & MessageFarEntityDelta.DELTA_LIGHT) != 0) b += 1;
-        if ((m & MessageFarEntityDelta.DELTA_BOGIE_ROT) != 0) b += 12;
-        if ((m & MessageFarEntityDelta.DELTA_ARTILLERY) != 0) b += 8;
+        if ((m & MessageFarEntityDelta.DELTA_LIGHT) != 0)
+            b += 1;
+        if ((m & MessageFarEntityDelta.DELTA_BOGIE_ROT) != 0)
+            b += 12;
+        if ((m & MessageFarEntityDelta.DELTA_ARTILLERY) != 0)
+            b += 8;
         return b;
     }
 
@@ -1477,7 +1519,8 @@ public final class DhFarEntityTracker {
                 dim.mcaChunks.put(Long.valueOf(chunkKey), list);
             }
         } catch (Throwable t) {
-            CrossTie.LOGGER.warn("[CrossTie-DH-Entity] Failed to load entity cache {}: {}", file.getName(), t.toString());
+            CrossTie.LOGGER.warn("[CrossTie-DH-Entity] Failed to load entity cache {}: {}", file.getName(),
+                    t.toString());
         } finally {
             if (in != null) {
                 try {
@@ -1565,7 +1608,8 @@ public final class DhFarEntityTracker {
             byte[] st = d.trainState;
             if (st == null || st.length < 16) {
                 byte[] padded = new byte[16];
-                if (st != null) System.arraycopy(st, 0, padded, 0, st.length);
+                if (st != null)
+                    System.arraycopy(st, 0, padded, 0, st.length);
                 out.write(padded);
             } else {
                 out.write(st, 0, 16);

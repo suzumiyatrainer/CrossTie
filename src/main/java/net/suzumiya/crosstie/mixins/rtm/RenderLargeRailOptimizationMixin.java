@@ -31,6 +31,9 @@ public abstract class RenderLargeRailOptimizationMixin {
     private static final double SHADOW_MAX_DIST_SQ = 128.0D * 128.0D;
 
     @Unique
+    private long crosstie$profileStartNs = 0L;
+
+    @Unique
     private static double crosstie$getMaxRenderDistanceSq() {
         double distSq = DistantHorizonsCompat.getEffectiveRenderDistanceSq(1);
         return Math.max(distSq, 256.0D * 256.0D);
@@ -99,12 +102,32 @@ public abstract class RenderLargeRailOptimizationMixin {
             }
         }
         CrossTieRailLodContext.setFarLodActive(inFarLod);
+
+        if (net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.sampling) {
+            this.crosstie$profileStartNs = System.nanoTime();
+        } else {
+            this.crosstie$profileStartNs = 0L;
+        }
     }
 
     @Inject(method = "renderTileEntityAt", at = @At("RETURN"), remap = true)
     private void crosstie$resetRailLodContext(TileEntity tileEntity, double d0, double d1, double d2, float f,
             CallbackInfo ci) {
         CrossTieRailLodContext.setFarLodActive(false);
+        long start = this.crosstie$profileStartNs;
+        if (start != 0L) {
+            this.crosstie$profileStartNs = 0L;
+            long elapsed = System.nanoTime() - start;
+            String name = "unknown";
+            if (tileEntity instanceof jp.ngt.rtm.rail.TileEntityLargeRailCore) {
+                jp.ngt.rtm.rail.util.RailProperty prop = ((jp.ngt.rtm.rail.TileEntityLargeRailCore) tileEntity)
+                        .getProperty();
+                if (prop != null && prop.railModel != null && !prop.railModel.isEmpty()) {
+                    name = prop.railModel;
+                }
+            }
+            net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.recordRender("Rail:" + name, elapsed);
+        }
     }
 
     /**

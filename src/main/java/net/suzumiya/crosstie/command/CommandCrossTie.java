@@ -7,11 +7,17 @@ import cpw.mods.fml.common.Loader;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatStyle;
 import net.minecraft.util.EnumChatFormatting;
 import net.suzumiya.crosstie.CrossTieConfig;
+import net.suzumiya.crosstie.diagnostics.PackDiagnosticsScanner;
+import net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler;
+import net.suzumiya.crosstie.network.CrossTiePacketHandler;
+import net.suzumiya.crosstie.network.MessageOpenPackManager;
+import net.suzumiya.crosstie.packmanager.PackUpdateService;
 import net.suzumiya.crosstie.server.McteLastUndoManager;
 
 /**
@@ -40,7 +46,7 @@ public class CommandCrossTie extends CommandBase {
 
     @Override
     public String getCommandUsage(ICommandSender sender) {
-        return "/crosstie <cfgr|undo>";
+        return "/crosstie <cfgr|undo|packcheck|profile|packmanager|pm>";
     }
 
     @Override
@@ -52,7 +58,19 @@ public class CommandCrossTie extends CommandBase {
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
         if (args.length == 1) {
-            return getListOfStringsMatchingLastWord(args, "cfgr", "undo");
+            return getListOfStringsMatchingLastWord(args, "cfgr", "undo", "packcheck", "profile", "packmanager", "pm");
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if ("packcheck".equals(sub)) {
+                return getListOfStringsMatchingLastWord(args, "duplicates", "memory");
+            }
+            if ("profile".equals(sub)) {
+                return getListOfStringsMatchingLastWord(args, "5", "10", "15", "stop");
+            }
+            if ("packmanager".equals(sub) || "pm".equals(sub)) {
+                return getListOfStringsMatchingLastWord(args, "s", "check");
+            }
         }
         return null;
     }
@@ -72,6 +90,16 @@ public class CommandCrossTie extends CommandBase {
                 break;
             case "undo":
                 handleUndo(sender);
+                break;
+            case "packcheck":
+                handlePackCheck(sender, args);
+                break;
+            case "profile":
+                handleProfile(sender, args);
+                break;
+            case "packmanager":
+            case "pm":
+                handlePackManager(sender, args);
                 break;
             default:
                 sendMessage(sender, "crosstie.command.unknown", EnumChatFormatting.RED);
@@ -112,6 +140,81 @@ public class CommandCrossTie extends CommandBase {
         EntityPlayer player = (EntityPlayer) sender;
         if (!McteLastUndoManager.undoCommand(player)) {
             sendMessage(sender, "crosstie.command.undo.empty", EnumChatFormatting.YELLOW);
+        }
+    }
+
+    /**
+     * {@code /crosstie packcheck [duplicates|memory]} サブコマンドの処理。
+     */
+    private void handlePackCheck(ICommandSender sender, String[] args) {
+        PackDiagnosticsScanner.ScanMode mode = PackDiagnosticsScanner.ScanMode.ALL;
+        if (args.length >= 2) {
+            String opt = args[1].toLowerCase();
+            if ("duplicates".equals(opt)) {
+                mode = PackDiagnosticsScanner.ScanMode.DUPLICATES;
+            } else if ("memory".equals(opt)) {
+                mode = PackDiagnosticsScanner.ScanMode.MEMORY;
+            } else {
+                sendMessage(sender, "crosstie.command.packcheck.usage", EnumChatFormatting.RED);
+                return;
+            }
+        }
+        PackDiagnosticsScanner.startAsyncScan(sender, mode);
+    }
+
+    /**
+     * {@code /crosstie profile [seconds|stop]} サブコマンドの処理。
+     */
+    private void handleProfile(ICommandSender sender, String[] args) {
+        if (args.length >= 2 && "stop".equalsIgnoreCase(args[1])) {
+            RtmPerformanceProfiler.INSTANCE.stop(sender);
+            return;
+        }
+        int seconds = RtmPerformanceProfiler.DEFAULT_DURATION_SECONDS;
+        if (args.length >= 2) {
+            try {
+                seconds = Integer.parseInt(args[1]);
+            } catch (NumberFormatException e) {
+                sendMessage(sender, "crosstie.command.profile.usage", EnumChatFormatting.RED);
+                return;
+            }
+        }
+        RtmPerformanceProfiler.INSTANCE.start(sender, seconds);
+    }
+
+    /**
+     * {@code /crosstie packmanager [s|check]} / {@code /ct pm [s|check]} サブコマンドの処理。
+     */
+    private void handlePackManager(final ICommandSender sender, String[] args) {
+        String opt = (args.length >= 2 && args[1] != null) ? args[1].trim().toLowerCase() : "";
+        if ("check".equals(opt)) {
+            sendMessage(sender, "crosstie.packmanager.cmd.check_started", EnumChatFormatting.AQUA);
+            PackUpdateService.INSTANCE.refreshAsync(true, true, new Runnable() {
+                @Override
+                public void run() {
+                    int updates = PackUpdateService.INSTANCE.getUnmutedUpdateCount();
+                    ChatComponentText root = new ChatComponentText("[CrossTie] ");
+                    root.setChatStyle(new ChatStyle().setColor(EnumChatFormatting.DARK_AQUA));
+                    ChatComponentTranslation body = new ChatComponentTranslation(
+                            "crosstie.packmanager.cmd.check_done",
+                            Integer.valueOf(PackUpdateService.INSTANCE.getEntries().size()),
+                            Integer.valueOf(updates));
+                    body.setChatStyle(new ChatStyle().setColor(
+                            updates > 0 ? EnumChatFormatting.GOLD : EnumChatFormatting.GREEN));
+                    root.appendSibling(body);
+                    sender.addChatMessage(root);
+                }
+            });
+            return;
+        }
+        boolean serverView = "s".equals(opt) || "server".equals(opt);
+        if (sender instanceof EntityPlayerMP) {
+            CrossTiePacketHandler.INSTANCE.sendTo(
+                    new MessageOpenPackManager(serverView), (EntityPlayerMP) sender);
+        } else {
+            // コンソール実行時はサーバー側の強制チェックを実行
+            sendMessage(sender, "crosstie.packmanager.cmd.check_started", EnumChatFormatting.AQUA);
+            PackUpdateService.INSTANCE.refreshAsync(true, true, null);
         }
     }
 

@@ -35,5 +35,17 @@ public class CrossTiePacketHandler {
         INSTANCE.registerMessage(MessageDhEntityClientCaps.Handler.class, MessageDhEntityClientCaps.class, packetId++, Side.SERVER);
         INSTANCE.registerMessage(MessageFarEntitySyncHandler.class, MessageFarEntitySync.class, packetId++, Side.CLIENT);
         INSTANCE.registerMessage(MessageFarEntityDeltaHandler.class, MessageFarEntityDelta.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageBatchWireHandler.class, MessageBatchWire.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageScriptCrashReport.Handler.class, MessageScriptCrashReport.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageMaterialOverrideDelta.Handler.class, MessageMaterialOverrideDelta.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageMaterialOverrideSync.Handler.class, MessageMaterialOverrideSync.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageQueryWirelessLinks.Handler.class, MessageQueryWirelessLinks.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageWirelessLinksResult.Handler.class, MessageWirelessLinksResult.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessagePipetteRequest.Handler.class, MessagePipetteRequest.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessagePipetteFeedback.Handler.class, MessagePipetteFeedback.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessageSelectItemTexture.Handler.class, MessageSelectItemTexture.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessageOpenPackManager.Handler.class, MessageOpenPackManager.class, packetId++, Side.CLIENT);
+        INSTANCE.registerMessage(MessagePackListRequest.Handler.class, MessagePackListRequest.class, packetId++, Side.SERVER);
+        INSTANCE.registerMessage(MessagePackListResponse.Handler.class, MessagePackListResponse.class, packetId++, Side.CLIENT);
     }
 }

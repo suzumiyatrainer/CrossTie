@@ -8,6 +8,9 @@ import javax.script.ScriptEngine;
 import javax.script.ScriptEngineManager;
 import javax.script.ScriptException;
 import javax.script.SimpleScriptContext;
+import net.suzumiya.crosstie.script.ScriptCrashReportWriter;
+import net.suzumiya.crosstie.script.ScriptOriginContext;
+import net.suzumiya.crosstie.script.ScriptOriginMeta;
 import net.suzumiya.crosstie.utils.CrossTieScriptEngineWrapper;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -214,7 +217,7 @@ public abstract class ScriptUtilInvocableCacheMixin {
 
     @Unique
     private static ScriptEngine crosstie$evalInFreshContext(ScriptEngine realEngine, String script, String fileName,
-            boolean isNashorn) throws ScriptException {
+            boolean isNashorn, ScriptOriginMeta originMeta) throws ScriptException {
         ScriptContext context = new SimpleScriptContext();
         Bindings bindings;
         synchronized (realEngine) {
@@ -223,6 +226,9 @@ public abstract class ScriptUtilInvocableCacheMixin {
         context.setBindings(bindings, ScriptContext.ENGINE_SCOPE);
 
         CrossTieScriptEngineWrapper wrapper = new CrossTieScriptEngineWrapper(realEngine, context);
+        if (originMeta != null) {
+            wrapper.setOriginMeta(originMeta);
+        }
         if (fileName != null && !fileName.isEmpty()) {
             wrapper.put(ScriptEngine.FILENAME, fileName);
         }
@@ -238,32 +244,67 @@ public abstract class ScriptUtilInvocableCacheMixin {
     }
 
     @Unique
+    private static int crosstie$countLines(String s) {
+        if (s == null || s.isEmpty()) {
+            return 0;
+        }
+        int count = 1;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) == '\n') {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Unique
+    private static ScriptOriginMeta crosstie$resolveOriginMeta(String fileName, String evaluatedScript,
+            int prependedLines) {
+        ScriptOriginMeta ctx = ScriptOriginContext.peek();
+        if (ctx != null) {
+            return ctx.withEvaluatedSource(evaluatedScript, prependedLines);
+        }
+        String path = (fileName != null && !fileName.isEmpty()) ? fileName : "<unnamed script>";
+        return ScriptOriginMeta.forRtm(path, "", evaluatedScript, prependedLines);
+    }
+
+    @Unique
     private static ScriptEngine crosstie$doScriptInternal(String script, String fileName) {
         ScriptEngine realEngine = crosstie$threadLocalEngine.get();
         if (script == null || script.trim().isEmpty()) {
             return realEngine;
         }
 
+        int linesBefore = crosstie$countLines(script);
         script = net.suzumiya.crosstie.compat.ScriptUtilFallback.redirectLwjgl3ifyKeyboardCalls(script);
         script = net.suzumiya.crosstie.utils.ScriptGlRedirector.transform(script);
+        int linesAfter = crosstie$countLines(script);
+        int prependedLines = Math.max(0, linesAfter - linesBefore);
+        ScriptOriginMeta originMeta = crosstie$resolveOriginMeta(fileName, script, prependedLines);
+
         boolean isNashorn = crosstie$isNashorn(realEngine);
         if (isNashorn) {
             crosstie$ensureNashornWarmedUp(realEngine);
         }
 
         try {
-            return crosstie$evalInFreshContext(realEngine, script, fileName, isNashorn);
+            return crosstie$evalInFreshContext(realEngine, script, fileName, isNashorn, originMeta);
         } catch (ArrayIndexOutOfBoundsException e) {
             // 万一深度 33 以上等で Nashorn 内部 ArrayList 競合が起きた場合は直列化して 1 回だけリトライ
             synchronized (CROSSTIE$NASHORN_INIT_LOCK) {
                 try {
-                    return crosstie$evalInFreshContext(realEngine, script, fileName, isNashorn);
+                    return crosstie$evalInFreshContext(realEngine, script, fileName, isNashorn, originMeta);
                 } catch (ScriptException retryEx) {
+                    ScriptCrashReportWriter.report(originMeta, "<eval>", retryEx, !originMeta.isAtsAssist());
                     throw new RuntimeException("Script exec error\n" + script, retryEx);
                 }
             }
         } catch (ScriptException e) {
+            ScriptCrashReportWriter.report(originMeta, "<eval>", e, !originMeta.isAtsAssist());
             throw new RuntimeException("Script exec error\n" + script, e);
+        } catch (RuntimeException e) {
+            ScriptCrashReportWriter.report(originMeta, "<eval>", e, !originMeta.isAtsAssist());
+            throw e;
         }
     }
 
@@ -273,6 +314,14 @@ public abstract class ScriptUtilInvocableCacheMixin {
      */
     @Overwrite
     public static Object doScriptFunction(ScriptEngine se, String func, Object... args) {
+        ScriptOriginMeta meta = (se instanceof CrossTieScriptEngineWrapper)
+                ? ((CrossTieScriptEngineWrapper) se).getOriginMeta()
+                : null;
+        if (meta == null) {
+            meta = ScriptOriginContext.peek();
+        }
+        final boolean profiling = net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.sampling;
+        final long startNs = profiling ? System.nanoTime() : 0L;
         try {
             if (se instanceof CrossTieScriptEngineWrapper) {
                 return ((CrossTieScriptEngineWrapper) se).invokeFunction(func, args);
@@ -287,13 +336,34 @@ public abstract class ScriptUtilInvocableCacheMixin {
             if ("render".equals(func) && msg != null && msg.contains("TypeError")
                     && (msg.contains("of null") || msg.contains("of undefined")
                             || msg.contains("from null") || msg.contains("from undefined"))) {
+                ScriptCrashReportWriter.report(meta, func, e, false);
                 if (!crosstie$renderErrorLogged) {
                     crosstie$renderErrorLogged = true;
                     System.err.println("[CrossTie] Suppressed render script null error (further ones hidden): " + msg);
                 }
                 return null;
             }
+            boolean syncWrite = (meta == null || !meta.isAtsAssist());
+            ScriptCrashReportWriter.report(meta, func, e, syncWrite);
             throw new RuntimeException("Script exec error : " + func, e);
+        } catch (RuntimeException e) {
+            boolean syncWrite = (meta == null || !meta.isAtsAssist());
+            ScriptCrashReportWriter.report(meta, func, e, syncWrite);
+            throw e;
+        } finally {
+            if (profiling) {
+                long elapsed = System.nanoTime() - startNs;
+                String origin = "<unknown>";
+                if (meta != null) {
+                    if (meta.modelName != null && !meta.modelName.isEmpty()) {
+                        origin = meta.modelName;
+                    } else if (meta.scriptPath != null && !meta.scriptPath.isEmpty()) {
+                        origin = meta.scriptPath;
+                    }
+                }
+                net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.recordScript(
+                        origin + "#" + (func != null ? func : ""), elapsed);
+            }
         }
     }
 
@@ -306,9 +376,21 @@ public abstract class ScriptUtilInvocableCacheMixin {
      */
     @Overwrite
     public static Object doScriptIgnoreError(ScriptEngine se, String func, Object... args) {
+        ScriptOriginMeta meta = (se instanceof CrossTieScriptEngineWrapper)
+                ? ((CrossTieScriptEngineWrapper) se).getOriginMeta()
+                : null;
+        if (meta == null) {
+            meta = ScriptOriginContext.peek();
+        }
         try {
-            return doScriptFunction(se, func, args);
+            if (se instanceof CrossTieScriptEngineWrapper) {
+                return ((CrossTieScriptEngineWrapper) se).invokeFunction(func, args);
+            }
+            return ((Invocable) se).invokeFunction(func, args);
+        } catch (NoSuchMethodException e) {
+            return null;
         } catch (Throwable e) {
+            ScriptCrashReportWriter.report(meta, func, e, false);
             return null;
         }
     }

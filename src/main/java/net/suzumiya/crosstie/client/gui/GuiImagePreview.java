@@ -33,6 +33,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.ResourceLocation;
 import net.suzumiya.crosstie.CrossTie;
+import net.suzumiya.crosstie.client.ui.CrossTieUiTheme;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.w3c.dom.NamedNodeMap;
@@ -377,29 +378,34 @@ public class GuiImagePreview extends GuiScreen {
             this.modeButton.enabled = !loading && errorMessage == null && !frames.isEmpty();
         }
 
-        // 高級感のある半透明ダークオーバーレイ
-        drawRect(0, 0, this.width, this.height, 0xDC0A0B10);
+        // CrossTie 共通ダークオーバーレイ
+        drawRect(0, 0, this.width, this.height, CrossTieUiTheme.ARGB_BG_DARK_TRANSLUCENT);
 
         if (loading) {
-            String msg = "§b" + I18n.format("crosstie.gui.imagePreview.loading");
-            this.drawCenteredString(this.fontRendererObj, msg, this.width / 2, this.height / 2 - 12, 0xFFFFFF);
+            String msg = I18n.format("crosstie.gui.imagePreview.loading");
+            this.drawCenteredString(this.fontRendererObj, msg, this.width / 2, this.height / 2 - 12,
+                    CrossTieUiTheme.RGB_ACCENT_SECONDARY);
             String urlShort = (imageUrl.length() > 64) ? imageUrl.substring(0, 61) + "..." : imageUrl;
-            this.drawCenteredString(this.fontRendererObj, "§7" + urlShort, this.width / 2, this.height / 2 + 4, 0x888888);
+            this.drawCenteredString(this.fontRendererObj, urlShort, this.width / 2, this.height / 2 + 4,
+                    CrossTieUiTheme.RGB_TEXT_MUTED);
             drawFooterBar();
             super.drawScreen(mouseX, mouseY, partialTicks);
             return;
         }
 
         if (errorMessage != null || frames.isEmpty()) {
-            String err = "§c" + I18n.format("crosstie.gui.imagePreview.failed");
-            this.drawCenteredString(this.fontRendererObj, err, this.width / 2, this.height / 2 - 22, 0xFF5555);
+            String err = I18n.format("crosstie.gui.imagePreview.failed");
+            this.drawCenteredString(this.fontRendererObj, err, this.width / 2, this.height / 2 - 22,
+                    CrossTieUiTheme.RGB_DANGER);
             String reasonVal = (errorMessage != null && !errorMessage.isEmpty())
                     ? errorMessage
                     : I18n.format("crosstie.gui.imagePreview.unknown_error");
-            String detail = "§7" + I18n.format("crosstie.gui.imagePreview.reason", reasonVal);
-            this.drawCenteredString(this.fontRendererObj, detail, this.width / 2, this.height / 2 - 4, 0xAAAAAA);
-            String hint = "§e" + I18n.format("crosstie.gui.imagePreview.open_browser_hint");
-            this.drawCenteredString(this.fontRendererObj, hint, this.width / 2, this.height / 2 + 14, 0xFFFF55);
+            String detail = I18n.format("crosstie.gui.imagePreview.reason", reasonVal);
+            this.drawCenteredString(this.fontRendererObj, detail, this.width / 2, this.height / 2 - 4,
+                    CrossTieUiTheme.RGB_TEXT_MUTED);
+            String hint = I18n.format("crosstie.gui.imagePreview.open_browser_hint");
+            this.drawCenteredString(this.fontRendererObj, hint, this.width / 2, this.height / 2 + 14,
+                    CrossTieUiTheme.RGB_ACCENT_SECONDARY);
             drawFooterBar();
             super.drawScreen(mouseX, mouseY, partialTicks);
             return;
@@ -424,9 +430,9 @@ public class GuiImagePreview extends GuiScreen {
         int drawX = (this.width - drawW) / 2 + (fitToScreen ? 0 : panX);
         int drawY = centerY - drawH / 2 + (fitToScreen ? 0 : panY);
 
-        // 画像のドロップシャドウ + 境界線
+        // 画像のドロップシャドウ + CrossTie 共通境界線
         drawRect(drawX - 3, drawY - 3, drawX + drawW + 3, drawY + drawH + 3, 0x66000000);
-        drawRect(drawX - 1, drawY - 1, drawX + drawW + 1, drawY + drawH + 1, 0xFF3E4458);
+        drawRect(drawX - 1, drawY - 1, drawX + drawW + 1, drawY + drawH + 1, CrossTieUiTheme.ARGB_BORDER);
 
         // 高画質テクスチャレンダリング
         GL11.glPushMatrix();
@@ -449,14 +455,15 @@ public class GuiImagePreview extends GuiScreen {
         GL11.glDisable(GL11.GL_BLEND);
         GL11.glPopMatrix();
 
-        // 上部半透明ヘッダーバー
-        drawRect(0, 0, this.width, HEADER_HEIGHT, 0xC00D0F16);
-        drawRect(0, HEADER_HEIGHT - 1, this.width, HEADER_HEIGHT, 0x44FFFFFF);
+        // 上部半透明ヘッダーバー + アクセントライン
+        drawRect(0, 0, this.width, HEADER_HEIGHT, CrossTieUiTheme.ARGB_BAR_TRANSLUCENT);
+        drawRect(0, 0, this.width, 2, CrossTieUiTheme.ARGB_ACCENT_PRIMARY);
+        drawRect(0, HEADER_HEIGHT - 1, this.width, HEADER_HEIGHT, CrossTieUiTheme.ARGB_ACCENT_PRIMARY_TRANSLUCENT);
         int zoomPct = Math.round(scale * 100.0f);
-        String title = "§f" + fileName + " §7(" + originalWidth + "x" + originalHeight
+        String title = fileName + " §7(" + originalWidth + "x" + originalHeight
                 + " | " + zoomPct + "%"
                 + (frames.size() > 1 ? " | GIF " + frames.size() + "f" : "") + ")";
-        this.drawCenteredString(this.fontRendererObj, title, this.width / 2, 10, 0xFFFFFF);
+        this.drawCenteredString(this.fontRendererObj, title, this.width / 2, 10, CrossTieUiTheme.RGB_TEXT_PRIMARY);
 
         // 下部半透明フッターバー + 操作ガイド
         drawFooterBar();
@@ -466,10 +473,11 @@ public class GuiImagePreview extends GuiScreen {
 
     private void drawFooterBar() {
         int footerTop = this.height - FOOTER_HEIGHT;
-        drawRect(0, footerTop, this.width, this.height, 0xC00D0F16);
-        drawRect(0, footerTop, this.width, footerTop + 1, 0x44FFFFFF);
-        String guide = "§7" + I18n.format("crosstie.gui.imagePreview.guide");
-        this.drawCenteredString(this.fontRendererObj, guide, this.width / 2, footerTop + 5, 0xBBBBBB);
+        drawRect(0, footerTop, this.width, this.height, CrossTieUiTheme.ARGB_BAR_TRANSLUCENT);
+        drawRect(0, footerTop, this.width, footerTop + 1, CrossTieUiTheme.ARGB_ACCENT_PRIMARY_TRANSLUCENT);
+        String guide = I18n.format("crosstie.gui.imagePreview.guide");
+        this.drawCenteredString(this.fontRendererObj, guide, this.width / 2, footerTop + 5,
+                CrossTieUiTheme.RGB_TEXT_MUTED);
     }
 
     @Override

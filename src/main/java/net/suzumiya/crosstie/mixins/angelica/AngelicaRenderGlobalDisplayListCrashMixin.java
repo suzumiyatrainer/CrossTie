@@ -57,6 +57,9 @@ public abstract class AngelicaRenderGlobalDisplayListCrashMixin {
 
     @Inject(method = "glEndList", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private static void crosstie$endNativeRenderGlobalList(CallbackInfo ci) {
+        if (!crosstie$nativeRenderGlobalListsEnabled) {
+            return;
+        }
         if (Boolean.TRUE.equals(crosstie$compilingNativeRenderGlobalList.get())) {
             crosstie$compilingNativeRenderGlobalList.remove();
             GL11.glEndList();
@@ -66,6 +69,9 @@ public abstract class AngelicaRenderGlobalDisplayListCrashMixin {
 
     @Inject(method = "glCallList", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private static void crosstie$callNativeRenderGlobalList(int list, CallbackInfo ci) {
+        if (!crosstie$nativeRenderGlobalListsEnabled || crosstie$nativeRenderGlobalLists.isEmpty()) {
+            return;
+        }
         if (crosstie$nativeRenderGlobalLists.contains(Integer.valueOf(list))) {
             GL11.glCallList(list);
             ci.cancel();
@@ -74,6 +80,9 @@ public abstract class AngelicaRenderGlobalDisplayListCrashMixin {
 
     @Inject(method = "glDrawArrays", at = @At("HEAD"), cancellable = true, require = 0, remap = false)
     private static void crosstie$drawArraysInNativeRenderGlobalList(int mode, int first, int count, CallbackInfo ci) {
+        if (!crosstie$nativeRenderGlobalListsEnabled) {
+            return;
+        }
         if (Boolean.TRUE.equals(crosstie$compilingNativeRenderGlobalList.get())) {
             GL11.glDrawArrays(mode, first, count);
             ci.cancel();
@@ -82,6 +91,9 @@ public abstract class AngelicaRenderGlobalDisplayListCrashMixin {
 
     @Inject(method = "glDeleteLists", at = @At("HEAD"), require = 0, remap = false)
     private static void crosstie$deleteNativeRenderGlobalLists(int list, int range, CallbackInfo ci) {
+        if (!crosstie$nativeRenderGlobalListsEnabled || crosstie$nativeRenderGlobalLists.isEmpty()) {
+            return;
+        }
         boolean removeNativeRange = false;
         for (int i = list; i < list + range; i++) {
             removeNativeRange |= crosstie$nativeRenderGlobalLists.remove(Integer.valueOf(i));

@@ -252,13 +252,19 @@ public final class DistantMachineSimpleRenderer {
             GL11.glDisable(GL11.GL_CULL_FACE);
         }
 
-        // 透過・半透明テクスチャ（ホームドアのガラス等）が黒くならないよう alpha test & blend を有効化
-        boolean wasBlend = GL11.glIsEnabled(GL11.GL_BLEND);
-        GL11.glEnable(GL11.GL_ALPHA_TEST);
-        GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
-        if (!wasBlend) {
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        // P3-2: 透過・半透明モデルのみ alpha test & blend を切り替え、不要なバッチ分断と glAlphaFunc 漏出を防ぐ
+        boolean needsAlphaBlend = modelSet.modelObj.alphaBlend;
+        boolean changedAlphaFunc = false;
+        boolean wasBlend = false;
+        if (needsAlphaBlend) {
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.05F);
+            changedAlphaFunc = true;
+            wasBlend = net.suzumiya.crosstie.client.CrossTieBlendStateHelper.isAngelicaBlendAlreadyEnabled();
+            if (!wasBlend) {
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            }
         }
 
         if (needsWarmupDraw) {
@@ -279,8 +285,11 @@ public final class DistantMachineSimpleRenderer {
             GLHelper.callList(entry.glList);
         }
 
-        if (!wasBlend) {
+        if (needsAlphaBlend && !wasBlend) {
             GL11.glDisable(GL11.GL_BLEND);
+        }
+        if (changedAlphaFunc) {
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
         }
 
         if (!cfg.doCulling) {

@@ -7,9 +7,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 import jp.ngt.rtm.entity.EntityInstalledObject;
 import jp.ngt.rtm.entity.train.EntityBogie;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import jp.ngt.rtm.entity.train.parts.EntityArtillery;
-import jp.ngt.rtm.entity.train.parts.EntityCargoWithModel;
-import jp.ngt.rtm.entity.train.parts.EntityContainer;
 import jp.ngt.rtm.entity.train.parts.EntityVehiclePart;
 import jp.ngt.rtm.entity.train.util.Formation;
 import jp.ngt.rtm.entity.train.util.FormationEntry;
@@ -54,10 +51,13 @@ import java.util.WeakHashMap;
  * クライアント側の DH 遠景シャドウ Entity 管理マネージャ。
  *
  * <ul>
- * <li>{@code WorldClient.loadedEntityList} に登録しない独立 {@code public static} シャドウ Entity を保持。</li>
- * <li>{@link DhShadowFormation} は {@code FormationManager} から即除去して完全隔離（R-01）。</li>
+ * <li>{@code WorldClient.loadedEntityList} に登録しない独立 {@code public static} シャドウ
+ * Entity を保持。</li>
+ * <li>{@link DhShadowFormation} は {@code FormationManager}
+ * から即除去して完全隔離（R-01）。</li>
  * <li>{@code ClientTickEvent.END}（ポーズ中除く）で毎 tick（20Hz、間引きゼロ）軽量状態更新を実施。</li>
- * <li>{@code liveEntity} がロードされ {@code !modelSet.isDummy()} になった瞬間に 0 フレームで引き継ぎ（R-10）。</li>
+ * <li>{@code liveEntity} がロードされ {@code !modelSet.isDummy()} になった瞬間に 0
+ * フレームで引き継ぎ（R-10）。</li>
  * </ul>
  */
 @SideOnly(Side.CLIENT)
@@ -328,7 +328,8 @@ public final class DhFarEntityManager {
             }
             for (int i = 0; i < 2 && i < bPos.length; i++) {
                 DhShadowBogie b = this.shadowBogies[i];
-                if (b == null || bPos[i] == null || bPos[i].length < 3) continue;
+                if (b == null || bPos[i] == null || bPos[i].length < 3)
+                    continue;
                 jp.ngt.ngtlib.math.Vec3 v = new jp.ngt.ngtlib.math.Vec3(bPos[i][0], bPos[i][1], bPos[i][2]);
                 v = v.rotateAroundX(this.rotationPitch).rotateAroundY(this.rotationYaw);
                 b.setPosition(this.posX + v.getX(), this.posY + v.getY(), this.posZ + v.getZ());
@@ -346,8 +347,8 @@ public final class DhFarEntityManager {
         }
 
         /**
-         * 毎クライアント Tick（20Hz、1tick の間引きもなし）で呼ばれる軽量更新。
-         * ワールド衝突・煙・WireManager・OpenAL 再生は行わず、JS 参照カウンタとアニメを厳密更新する。
+         * 毎クライアント Tick（20Hz、1tick の間引きもなし）で呼ばれる軽量更新。 ワールド衝突・煙・WireManager・OpenAL
+         * 再生は行わず、JS 参照カウンタとアニメを厳密更新する。
          */
         public void tickShadow() {
             this.ticksExisted++;
@@ -421,24 +422,32 @@ public final class DhFarEntityManager {
             // ドアアニメ（音声再生は省略）
             int doorState = this.getTrainStateData(TrainState.TrainStateType.State_Door.id);
             if ((doorState & 1) == 1) {
-                if (this.doorMoveR < MAX_DOOR_MOVE) this.doorMoveR++;
+                if (this.doorMoveR < MAX_DOOR_MOVE)
+                    this.doorMoveR++;
             } else {
-                if (this.doorMoveR > 0) this.doorMoveR--;
+                if (this.doorMoveR > 0)
+                    this.doorMoveR--;
             }
             if ((doorState & 2) == 2) {
-                if (this.doorMoveL < MAX_DOOR_MOVE) this.doorMoveL++;
+                if (this.doorMoveL < MAX_DOOR_MOVE)
+                    this.doorMoveL++;
             } else {
-                if (this.doorMoveL > 0) this.doorMoveL--;
+                if (this.doorMoveL > 0)
+                    this.doorMoveL--;
             }
 
             // パンタグラフアニメ（WireManager 探索なしで軽量昇降）
             int pantoState = this.getTrainStateData(TrainState.TrainStateType.State_Pantograph.id);
             if (pantoState == TrainState.Pantograph_Down.data) {
-                if (this.pantograph_F < MAX_PANTOGRAPH_MOVE) this.pantograph_F++;
-                if (this.pantograph_B < MAX_PANTOGRAPH_MOVE) this.pantograph_B++;
+                if (this.pantograph_F < MAX_PANTOGRAPH_MOVE)
+                    this.pantograph_F++;
+                if (this.pantograph_B < MAX_PANTOGRAPH_MOVE)
+                    this.pantograph_B++;
             } else {
-                if (this.pantograph_F > 0) this.pantograph_F--;
-                if (this.pantograph_B > 0) this.pantograph_B--;
+                if (this.pantograph_F > 0)
+                    this.pantograph_F--;
+                if (this.pantograph_B > 0)
+                    this.pantograph_B--;
             }
 
             // ブレーキ・コンプレッサー進捗（サウンド TP シーク連携用）
@@ -508,7 +517,8 @@ public final class DhFarEntityManager {
 
         @Override
         public String getModelName() {
-            return this.shadowModelName != null && !this.shadowModelName.isEmpty() ? this.shadowModelName : this.defaultName;
+            return this.shadowModelName != null && !this.shadowModelName.isEmpty() ? this.shadowModelName
+                    : this.defaultName;
         }
 
         @Override
@@ -585,22 +595,22 @@ public final class DhFarEntityManager {
             this.setEntityId(entityId);
             this.getResourceState().getDataMap().setEntity(null);
             switch (kind) {
-                case MessageFarEntitySync.KIND_ATC:
-                    this.defaultName = "ATC_01";
-                    this.subType = "Antenna_Send";
-                    break;
-                case MessageFarEntitySync.KIND_TRAIN_DETECTOR:
-                    this.defaultName = "TrainDetector_01";
-                    this.subType = "Antenna_Receive";
-                    break;
-                case MessageFarEntitySync.KIND_TRANSPONDER:
-                    this.defaultName = "Transponder_01";
-                    this.subType = "Transponder";
-                    break;
-                default:
-                    this.defaultName = "BumpingPost_Type2";
-                    this.subType = "BumpingPost";
-                    break;
+            case MessageFarEntitySync.KIND_ATC:
+                this.defaultName = "ATC_01";
+                this.subType = "Antenna_Send";
+                break;
+            case MessageFarEntitySync.KIND_TRAIN_DETECTOR:
+                this.defaultName = "TrainDetector_01";
+                this.subType = "Antenna_Receive";
+                break;
+            case MessageFarEntitySync.KIND_TRANSPONDER:
+                this.defaultName = "Transponder_01";
+                this.subType = "Transponder";
+                break;
+            default:
+                this.defaultName = "BumpingPost_Type2";
+                this.subType = "BumpingPost";
+                break;
             }
             this.shadowModelName = this.defaultName;
         }
@@ -626,7 +636,8 @@ public final class DhFarEntityManager {
 
         @Override
         public String getModelName() {
-            return this.shadowModelName != null && !this.shadowModelName.isEmpty() ? this.shadowModelName : this.defaultName;
+            return this.shadowModelName != null && !this.shadowModelName.isEmpty() ? this.shadowModelName
+                    : this.defaultName;
         }
 
         @Override
@@ -827,10 +838,11 @@ public final class DhFarEntityManager {
 
     /**
      * Minecraft 1.7.10 の {@code WorldClient} では、描画距離外へ離れてチャンクがアンロードされた際、
-     * {@code RTMEntity.RANGE=1024} の列車・台車・座席が {@code EmptyChunk} 上で {@code addedToChunk=true}
-     * のまま {@code loadedEntityList} へ再投入されるため、再接近して本物のチャンクが再ロードされても
-     * 新チャンクの {@code entityLists} に二度と登録されずクリック判定・当たり判定が永久死亡する。
-     * チャンク再ロード時（および遅延 {@code entitySpawnQueue} 復帰の 3 秒間）に実チャンクへ確実に再登録する。
+     * {@code RTMEntity.RANGE=1024} の列車・台車・座席が {@code EmptyChunk} 上で
+     * {@code addedToChunk=true} のまま {@code loadedEntityList}
+     * へ再投入されるため、再接近して本物のチャンクが再ロードされても 新チャンクの {@code entityLists}
+     * に二度と登録されずクリック判定・当たり判定が永久死亡する。 チャンク再ロード時（および遅延 {@code entitySpawnQueue} 復帰の 3
+     * 秒間）に実チャンクへ確実に再登録する。
      */
     @SubscribeEvent
     public void onClientChunkLoad(ChunkEvent.Load event) {
@@ -862,8 +874,10 @@ public final class DhFarEntityManager {
             return;
         }
         int cy = MathHelper.floor_double(e.posY / 16.0D);
-        if (cy < 0) cy = 0;
-        if (cy >= ch.entityLists.length) cy = ch.entityLists.length - 1;
+        if (cy < 0)
+            cy = 0;
+        if (cy >= ch.entityLists.length)
+            cy = ch.entityLists.length - 1;
         @SuppressWarnings("rawtypes")
         List list = ch.entityLists[cy];
         if (list != null && !list.contains(e)) {
@@ -879,8 +893,8 @@ public final class DhFarEntityManager {
         List loaded = world.loadedEntityList;
         for (int i = 0, n = loaded.size(); i < n; i++) {
             Object o = loaded.get(i);
-            if (o instanceof EntityVehicleBase || o instanceof EntityBogie
-                    || o instanceof EntityVehiclePart || o instanceof EntityInstalledObject) {
+            if (o instanceof EntityVehicleBase || o instanceof EntityBogie || o instanceof EntityVehiclePart
+                    || o instanceof EntityInstalledObject) {
                 ensureEntityInLoadedChunk(world, (Entity) o);
             }
         }
@@ -931,7 +945,8 @@ public final class DhFarEntityManager {
         if (msg.adds != null) {
             for (int i = 0; i < msg.adds.size(); i++) {
                 EntityDescriptor d = msg.adds.get(i);
-                if (d == null) continue;
+                if (d == null)
+                    continue;
                 ShadowEntry entry = createOrUpdateFromDescriptor(world, d);
                 if (entry != null) {
                     shadows.put(Integer.valueOf(d.entityId), entry);
@@ -951,9 +966,11 @@ public final class DhFarEntityManager {
         }
         for (int i = 0; i < msg.entries.size(); i++) {
             EntityDelta d = msg.entries.get(i);
-            if (d == null) continue;
+            if (d == null)
+                continue;
             ShadowEntry entry = shadows.get(Integer.valueOf(d.entityId));
-            if (entry == null) continue;
+            if (entry == null)
+                continue;
             applyDeltaToEntry(entry, d);
         }
     }
@@ -994,7 +1011,8 @@ public final class DhFarEntityManager {
                     entry.latestServerStateNbt = (NBTTagCompound) d.stateNbt.copy();
                 }
                 // 初期状態のドア・方向幕・座席角を即座に合わせる（初回フレームの一瞬ズレ防止）
-                t.seatRotation = (t.getTrainDirection() == 0) ? -EntityVehicleBase.MAX_SEAT_ROTATION : EntityVehicleBase.MAX_SEAT_ROTATION;
+                t.seatRotation = (t.getTrainDirection() == 0) ? -EntityVehicleBase.MAX_SEAT_ROTATION
+                        : EntityVehicleBase.MAX_SEAT_ROTATION;
                 t.rollsignV = t.rollsignAnimation = t.getTrainStateData(8) * 16;
                 int ds = t.getTrainStateData(TrainState.TrainStateType.State_Door.id);
                 t.doorMoveR = ((ds & 1) == 1) ? EntityVehicleBase.MAX_DOOR_MOVE : 0;
@@ -1056,8 +1074,8 @@ public final class DhFarEntityManager {
             return entry;
         } catch (Throwable t) {
             if (CrossTieConfig.farProxyDebugLogging) {
-                CrossTie.LOGGER.warn("[CrossTie-DH-Entity] Failed to create shadow kind={} id={} model={}: {}",
-                        d.kind, d.entityId, d.modelName, t.toString());
+                CrossTie.LOGGER.warn("[CrossTie-DH-Entity] Failed to create shadow kind={} id={} model={}: {}", d.kind,
+                        d.entityId, d.modelName, t.toString());
             }
             return null;
         }
@@ -1177,6 +1195,7 @@ public final class DhFarEntityManager {
         }
     }
 
+    @SuppressWarnings("null")
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -1204,8 +1223,7 @@ public final class DhFarEntityManager {
 
         // サーバーへの Opt-in 能力通知（設置物＝車止め/ATC/検知器/地上子は farProxyEnabled で常時有効、
         // 列車・ビークル・貨車は isDHTrainRendererActivated で制御）
-        boolean active = CrossTieConfig.farProxyEnabled
-                && DistantHorizonsCompat.isDhRenderingActive();
+        boolean active = CrossTieConfig.farProxyEnabled && DistantHorizonsCompat.isDhRenderingActive();
         boolean includeVehicles = active && CrossTieConfig.isDHTrainRendererActivated;
         if (!active && !lastSentEnabled) {
             if (!shadows.isEmpty()) {
@@ -1226,8 +1244,8 @@ public final class DhFarEntityManager {
             lastSentRange = effRange;
             lastSentClientDist = clientDist;
             try {
-                CrossTiePacketHandler.INSTANCE.sendToServer(
-                        new MessageDhEntityClientCaps(active, effRange, clientDist, includeVehicles));
+                CrossTiePacketHandler.INSTANCE
+                        .sendToServer(new MessageDhEntityClientCaps(active, effRange, clientDist, includeVehicles));
             } catch (Throwable ignored) {
             }
             if (!active) {
@@ -1268,8 +1286,10 @@ public final class DhFarEntityManager {
                             ensureEntityInLoadedChunk(world, liveTrain);
                             EntityBogie b0 = liveTrain.getBogie(0);
                             EntityBogie b1 = liveTrain.getBogie(1);
-                            if (b0 != null) ensureEntityInLoadedChunk(world, b0);
-                            if (b1 != null) ensureEntityInLoadedChunk(world, b1);
+                            if (b0 != null)
+                                ensureEntityInLoadedChunk(world, b0);
+                            if (b1 != null)
+                                ensureEntityInLoadedChunk(world, b1);
                             pendingChunkReattachTicks = Math.max(pendingChunkReattachTicks, 40);
                             DhShadowSoundTracker.INSTANCE.handoffToLiveTrain(liveTrain);
                             entry.liveHandedOff = true;

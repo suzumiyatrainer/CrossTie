@@ -101,6 +101,7 @@ public class CrossTieCorePlugin implements IFMLLoadingPlugin,
 
         // Initialize mod detector and scan for MinFo by JAR file name
         CrossTieCorePlugin.mcDataDir = mcDataDir;
+        processPendingPackOperations(mcDataDir);
         modDetector = new ModDetector(mcDataDir);
         System.out.println("[CrossTieCore] mcDataDir: " + (mcDataDir != null ? mcDataDir.getAbsolutePath() : "null"));
         minfoDetected = modDetector.isModPresent("MinFo");
@@ -336,6 +337,120 @@ public class CrossTieCorePlugin implements IFMLLoadingPlugin,
                 return null;
             }
             return delegate.transform(name, transformedName, basicClass);
+        }
+    }
+
+    /**
+     * 前回終了時に OS ファイルロックで即時実行できなかった PackManager の保留操作
+     * （無効化・有効化・削除）を FML が mods/ を開く前の起動最初期に自動消化する。
+     */
+    private static void processPendingPackOperations(File mcDataDir) {
+        if (mcDataDir == null) {
+            return;
+        }
+        File pendingFile = new File(mcDataDir, "config/CrossTie/packmanager_pending_ops.tsv");
+        if (!pendingFile.isFile()) {
+            return;
+        }
+        java.util.List<String> remaining = new java.util.ArrayList<String>();
+        int doneCount = 0;
+        java.io.BufferedReader br = null;
+        try {
+            br = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    new java.io.FileInputStream(pendingFile), java.nio.charset.StandardCharsets.UTF_8));
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+                String[] parts = line.split("\t", -1);
+                if (parts.length < 2) {
+                    continue;
+                }
+                String op = parts[0];
+                File src = new File(parts[1]);
+                File dst = (parts.length >= 3 && !parts[2].isEmpty()) ? new File(parts[2]) : null;
+                if (!src.exists()) {
+                    continue;
+                }
+                boolean ok = false;
+                try {
+                    if ("DELETE".equals(op)) {
+                        ok = deleteRecursiveCore(src);
+                    } else if (("DISABLE".equals(op) || "ENABLE".equals(op)) && dst != null && !dst.exists()) {
+                        File parent = dst.getParentFile();
+                        if (parent != null && !parent.exists()) {
+                            parent.mkdirs();
+                        }
+                        java.nio.file.Files.move(src.toPath(), dst.toPath());
+                        ok = !src.exists() && dst.exists();
+                    }
+                } catch (Throwable ignored) {
+                    ok = false;
+                }
+                if (ok) {
+                    doneCount++;
+                } else {
+                    remaining.add(line);
+                }
+            }
+        } catch (Throwable t) {
+            System.err.println("[CrossTieCore] Failed to process pending pack ops: " + t.getMessage());
+            return;
+        } finally {
+            if (br != null) {
+                try {
+                    br.close();
+                } catch (java.io.IOException ignored) {
+                }
+            }
+        }
+
+        if (doneCount > 0) {
+            System.out.println("[CrossTieCore] Applied " + doneCount + " pending PackManager operation(s).");
+        }
+        if (remaining.isEmpty()) {
+            pendingFile.delete();
+        } else {
+            java.io.BufferedWriter bw = null;
+            try {
+                bw = new java.io.BufferedWriter(new java.io.OutputStreamWriter(
+                        new java.io.FileOutputStream(pendingFile), java.nio.charset.StandardCharsets.UTF_8));
+                for (int i = 0; i < remaining.size(); i++) {
+                    bw.write(remaining.get(i));
+                    bw.newLine();
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (bw != null) {
+                    try {
+                        bw.close();
+                    } catch (java.io.IOException ignored) {
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean deleteRecursiveCore(File target) {
+        if (target == null || !target.exists()) {
+            return true;
+        }
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (int i = 0; i < children.length; i++) {
+                    if (!deleteRecursiveCore(children[i])) {
+                        return false;
+                    }
+                }
+            }
+        }
+        try {
+            java.nio.file.Files.deleteIfExists(target.toPath());
+            return !target.exists();
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

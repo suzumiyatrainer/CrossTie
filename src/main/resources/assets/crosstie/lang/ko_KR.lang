@@ -1,10 +1,17 @@
-crosstie.command.usage=사용법: /crosstie <cfgr|undo> (별칭: /ct)
+crosstie.command.usage=사용법: /crosstie <cfgr|undo|packcheck|profile> (별칭: /ct)
 crosstie.command.unknown=알 수 없는 하위 명령어입니다.
 crosstie.command.cfgr.success=Config를 다시 불러왔습니다.
 crosstie.command.cfgr.restart_note=일부 변경 사항은 재시작이 필요합니다. Minecraft를 다시 시작하여 모든 변경 사항을 적용하십시오.
 crosstie.command.undo.player_only=이 명령어는 플레이어만 실행할 수 있습니다.
 crosstie.command.undo.no_mcte=MCTE가 설치되어 있지 않습니다.
 crosstie.command.undo.empty=되돌릴 수 있는 최근 MCTE 작업이 없습니다.
+crosstie.command.packcheck.usage=사용법: /crosstie packcheck [duplicates|memory]
+crosstie.command.packcheck.started=모델 팩 정적 진단을 비동기로 시작했습니다...
+crosstie.command.packcheck.already_running=모델 팩 진단이 이미 실행 중입니다. 잠시 기다려 주세요.
+crosstie.command.profile.usage=사용법: /crosstie profile [초(1-30)|stop]
+crosstie.command.profile.started=RTM 렌더링 및 JS 성능 프로파일링을 %s초 동안 시작했습니다... (/ct profile stop으로 즉시 종료)
+crosstie.command.profile.already_running=프로파일링이 이미 실행 중입니다. /ct profile stop으로 종료할 수 있습니다.
+crosstie.command.profile.not_running=현재 실행 중인 프로파일링이 없습니다.
 
 crosstie.gui.warning.title=경고
 crosstie.gui.reloadPacks.warn_in_world=현재 월드 또는 서버에 접속 중입니다. 팩을 안전하게 다시 불러오려면 연결을 끊고 타이틀 화면으로 돌아가세요.
@@ -41,6 +48,15 @@ crosstie.wire.removed=와이어를 삭제했습니다 (%s, %s, %s) ⇔ (%s, %s, 
 crosstie.wire.not_found=선택한 두 애자 사이에 연결된 와이어가 없습니다.
 crosstie.wire.disabled=이 서버에서는 와이어 빠른 삭제가 비활성화되어 있습니다.
 crosstie.wire.too_far=대상 애자가 너무 멉니다.
+crosstie.wire.hand_or_wire_only=맨손(삭제) 또는 와이어 아이템(교체/연결)으로만 실행할 수 있습니다.
+crosstie.wire.status_delete=[삭제] %s체인 / 애자 %s개 선택 - 키+좌클릭으로 실행
+crosstie.wire.status_replace=[교체/연결: %s] %s체인 / 애자 %s개 선택 - 키+좌클릭으로 실행
+crosstie.wire.no_target_pairs=실행 가능한 대상이 없습니다 (애자를 2개 이상 선택하세요).
+crosstie.wire.batch_sent=애자 %s개의 와이어 작업 요청을 보냈습니다...
+crosstie.wire.batch_deleted=와이어 일괄 삭제 완료 (애자 수): 성공 %s / 건너뜀 %s / 실패 %s
+crosstie.wire.batch_applied=와이어 일괄 적용(%s) 완료 (애자 수): 성공 %s / 건너뜀 %s / 실패 %s
+crosstie.wire.invalid_request=잘못된 와이어 작업 요청입니다.
+crosstie.wire.invalid_model=유효하지 않은 와이어 모델입니다: %s
 
 crosstie.mcte.progress=%s 진행률: %s%% (%s/%s)
 crosstie.mcte.complete=%s 완료: 100%% (%s/%s)
@@ -57,8 +73,10 @@ crosstie.config.title=CrossTie 설정
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=와이어 삭제 (2점 지정)
+key.crosstie.wire_utils=와이어 작업 (우클릭 선택 / 좌클릭 실행)
+key.crosstie.rail_info_hud=레일 정보 HUD 전환 / 홀드
 
-crosstie.config.rtm=RTM
+crosstie.config.rtm=RTM 유틸리티
 crosstie.config.rtm.tooltip=모델 팩 다시 불러오기 등 RTM 관리 기능입니다.
 crosstie.config.rtm.reloadPacks=팩 다시 불러오기
 crosstie.config.rtm.reloadPacks.tooltip=설치된 모든 RTM 모델 팩을 다시 불러옵니다.
@@ -99,8 +117,10 @@ crosstie.config.enableDiagnostics.tooltip=CrossTie 내부 진단 로그 출력�
 crosstie.config.enableSoundDebug=사운드 디버그 로그
 crosstie.config.enableSoundDebug.tooltip=차내 방송 등 사운드 API 디버그 로그를 출력합니다.
 
-crosstie.config.enableWireFastRemove=와이어 빠른 삭제
-crosstie.config.enableWireFastRemove.tooltip=R 키와 우클릭으로 두 지점 사이의 와이어를 삭제합니다.
+crosstie.config.enableWireFastRemove=와이어 일괄 작업
+crosstie.config.enableWireFastRemove.tooltip=키+우클릭으로 선택하고 키+좌클릭으로 일괄 삭제/교체/연결합니다.
+crosstie.config.wireUtilsMaxDistance=와이어 작업 최대 거리 (m)
+crosstie.config.wireUtilsMaxDistance.tooltip=서버에서 허용하는 와이어 일괄 작업 최대 거리(블록 단위)입니다.
 crosstie.config.standingRoomEnabled=[WIP] 열차 지붕 탑승 추종
 crosstie.config.standingRoomEnabled.tooltip=개발 중(WIP)이라 활성화해도 현재 작동하지 않습니다.
 crosstie.config.enableCustomTitleScreen=[WIP] 커스텀 타이틀 화면
@@ -109,12 +129,49 @@ crosstie.config.preventRainInVehicle=차량 내부 비/눈 유입 방지
 crosstie.config.preventRainInVehicle.tooltip=차량 모델 면으로 비·눈·입자의 실내 유입을 막습니다.
 crosstie.config.enableVehicleRollFollow=차량 롤 시점 추종
 crosstie.config.enableVehicleRollFollow.tooltip=차량의 캔트와 기울기에 맞춰 플레이어 시점을 기울입니다.
+crosstie.config.enableVehicleInteriorPlayerLight=특수 발광 차량 승객 밝기 동기화
+crosstie.config.enableVehicleInteriorPlayerLight.tooltip=특수 발광(light 텍스처) 또는 실내등이 켜진 차량에 탑승·입석 중인 플레이어와 몹의 밝기를 동기화합니다.
+crosstie.config.vehicleInteriorPlayerLightLevel=차량 승객 최소 블록 밝기
+crosstie.config.vehicleInteriorPlayerLightLevel.tooltip=점등된 차량 내부 승객에게 보장할 최소 블록 광원 레벨(0~15, 기본값 14).
 crosstie.config.enableTrainMinimalChunkLoader=열차 최소 청크 로더
 crosstie.config.enableTrainMinimalChunkLoader.tooltip=차량 주변 +3블록만 로드해 장편성 대차 소실을 막습니다.
 crosstie.config.enableSoundPreload=사운드 사전 캐싱
 crosstie.config.enableSoundPreload.tooltip=문·차임 소리를 미리 캐싱해 첫 재생 지연을 없앱니다.
 crosstie.config.enableGlassConnectedTextures=유리 연결 텍스처 (CTM)
 crosstie.config.enableGlassConnectedTextures.tooltip=유리 블록 연결 텍스처를 활성화합니다(GUI 종료 시 자동 반영).
+crosstie.config.railInfoHudMode=레일 정보 HUD 표시 모드
+crosstie.config.railInfoHudMode.tooltip=좌클릭으로 다음, 우클릭으로 이전 모드로 전환합니다.
+crosstie.config.railInfoHudMode.crowbar=지렛대 소지 시(기본)
+crosstie.config.railInfoHudMode.rail_or_marker=레일/마커 소지 시
+crosstie.config.railInfoHudMode.always=항상 표시
+crosstie.config.railInfoHudMode.toggle=토글(키 설정 필요)
+crosstie.config.railInfoHudMode.push=홀드(키 설정 필요)
+crosstie.config.railInfoHudMode.off=끄기
+crosstie.config.railInfoHudGaugeMm=레일 정보 HUD 기준 궤간 (mm)
+crosstie.config.railInfoHudGaugeMm.tooltip=캔트 높이(mm) 환산에 사용할 기준 궤간입니다 (예: 762 / 1000 / 1067 / 1372 / 1435).
+crosstie.config.enableScriptCrashReport=JS 크래시 리포트 자동 생성
+crosstie.config.enableScriptCrashReport.tooltip=RTM / ATSAssistMod JS 오류 원인과 해결 방법을 CrossTie/ScriptCrashReport에 저장합니다.
+crosstie.config.scriptCrashReportChatNotify=JS 리포트 채팅 알림
+crosstie.config.scriptCrashReportChatNotify.tooltip=리포트 저장 시 원클릭(VSCode 우선)으로 열 수 있는 알림을 표시합니다.
+crosstie.config.scriptCrashReportShareScope=서버 JS 오류 공유 대상
+crosstie.config.scriptCrashReportShareScope.tooltip=서버 측 JS 오류 리포트의 공유 대상입니다.
+crosstie.config.scriptCrashReportShareScope.author_and_op=작성자 및 OP
+crosstie.config.scriptCrashReportShareScope.op_only=OP 전용
+crosstie.config.scriptCrashReportShareScope.all=모두
+crosstie.config.scriptCrashReportShareScope.none=공유 안 함
+crosstie.config.value.true=켜짐
+crosstie.config.value.false=꺼짐
+crosstie.config.enableModelPackCrashReport=모델팩 진단 리포트 출력
+crosstie.config.enableModelPackCrashReport.tooltip=RTM JSON 구문 오류, 3D 모델 누락/형식 오류 및 ModelPackException을 CrossTie/ModelPackCrashReport에 자동 저장합니다.
+crosstie.config.modelPackReportAutoOpenOnCrash=시작 크래시 시 리포트 자동 열기
+crosstie.config.modelPackReportAutoOpenOnCrash.tooltip=시작 중 모델팩 크래시 발생 시 VSCode(최우선) 또는 기본 텍스트 편집기로 진단 리포트를 자동으로 엽니다(세션당 최대 1회).
+crosstie.config.enableMissingTextureReport=Missing Texture 진단 리포트
+crosstie.config.enableMissingTextureReport.tooltip=렌더링 중 RTM 관련 텍스처(.png) 누락을 감지하면 참조 모델명과 함께 세션 리포트에 기록하고 채팅으로 알립니다.
+crosstie.config.enableEnhancedDataMapEditor=실시간 DataMap 편집 창
+crosstie.config.enableEnhancedDataMapEditor.tooltip=기존 RTM DataMapEditor를 항상 위 고정·크기 조절·다중 창 지원 실시간 모니터링 및 직접 조작 창으로 대체합니다.
+crosstie.config.dataMapRefreshIntervalTicks=DataMap 갱신 간격 (tick)
+crosstie.config.dataMapRefreshIntervalTicks.tooltip=실시간 DataMap 창의 갱신 주기(기본값: 4 tick = 초당 5회).
+crosstie.script_report.not_found=지정한 JS 크래시 리포트를 찾을 수 없거나 만료되었습니다.
 
 crosstie.config.farProxyEnabled=DH 원거리 프록시 렌더링
 crosstie.config.farProxyEnabled.tooltip=Distant Horizons 원거리에 RTM 설비를 경량 렌더링합니다.
@@ -164,6 +221,8 @@ crosstie.config.enableServerMemoryOptimizer=서버 메모리 최적화
 crosstie.config.enableServerMemoryOptimizer.tooltip=휴면 청크와 불필요 캐시를 정리해 메모리 고갈을 막습니다.
 crosstie.config.dormantChunkCacheLimit=휴면 청크 캐시 상한
 crosstie.config.dormantChunkCacheLimit.tooltip=Forge 휴면 청크 캐시의 최대 보관 수를 설정합니다(0=비활성).
+crosstie.config.autoSaveIntervalTicks=자동 저장 주기 (tick)
+crosstie.config.autoSaveIntervalTicks.tooltip=/save-on 활성화 시 월드 자동 저장 간격(20 tick = 1초, 바닐라 900=45초 / 기본 6000=5분 / 12000=10분). Hodgepodge에 동일 기능이 있는 경우 Hodgepodge 설정을 우선합니다.
 
 crosstie.config.fixAngelicaCloudRendering=Angelica 구름 이중 렌더링 수정
 crosstie.config.fixAngelicaCloudRendering.tooltip=Angelica 셰이더 사용 시 바닐라 구름 이중 렌더링을 수정합니다.
@@ -188,3 +247,239 @@ crosstie.config.fixRtmOccludedLighting.tooltip=블록에 묻힌 RTM 설비가 �
 
 fml.configgui.tooltip.default=[기본값: %s]
 fml.configgui.tooltip.defaultNumeric=[범위: %s ~ %s, 기본값: %s]
+
+# B-8 / B-9: Model & Texture GUI Favorites / History / Tooltip
+crosstie.gui.modelSelect.tab.all=전체
+crosstie.gui.modelSelect.tab.fav=즐겨찾기
+crosstie.gui.modelSelect.tab.recent=최근
+crosstie.gui.modelSelect.emptyFav=즐겨찾기가 없습니다 (우클릭으로 등록)
+crosstie.gui.modelSelect.emptyRecent=최근 사용 기록이 없습니다
+crosstie.gui.textureTip.size2d=크기: %s × %s m
+crosstie.gui.textureTip.size3d=크기: %s × %s × %s m
+crosstie.gui.textureTip.animFrames=애니메이션: %s프레임 (%s tick)
+crosstie.gui.textureTip.staticFrame=정지 이미지 (1프레임)
+crosstie.gui.textureTip.backLabel=뒷면: %s
+crosstie.gui.textureTip.back.same=앞면과 동일
+crosstie.gui.textureTip.back.different=별도 텍스처
+crosstie.gui.textureTip.back.none=뒷면 없음
+crosstie.gui.textureTip.light.always=상시 발광 (Lv.%s)
+crosstie.gui.textureTip.light.rs=RS 연동 발광 (Lv.%s)
+crosstie.gui.textureTip.light.blink=랜덤 점멸
+crosstie.gui.textureTip.flagRes=메시 해상도: %s × %s
+crosstie.gui.textureTip.rrsType=종류: 철도 표지 (RRS)
+crosstie.gui.textureTip.path=경로: %s
+crosstie.gui.textureTip.hintFav=우클릭: 즐겨찾기 추가
+crosstie.gui.textureTip.hintUnfav=우클릭: 즐겨찾기 해제
+crosstie.config.enableModelGuiFavoritesAndHistory=모델/표지판 GUI 즐겨찾기 및 기록
+crosstie.config.enableModelGuiFavoritesAndHistory.tooltip=모델 및 표지판 선택 GUI에 우클릭 즐겨찾기와 최근 사용 탭을 추가합니다.
+crosstie.config.modelGuiHistoryLimit=GUI 최근 기록 상한
+crosstie.config.modelGuiHistoryLimit.tooltip=카테고리별로 보관할 최근 사용 기록의 최대 개수입니다.
+crosstie.config.enableTextureGuiTooltip=표지판/깃발 GUI 크기 툴팁
+crosstie.config.enableTextureGuiTooltip.tooltip=미리보기에 마우스를 올리면 실제 크기, 프레임 수, 경로를 표시합니다.
+
+# B-7: Wiring & Wireless Connection Visualization Overlay
+key.crosstie.wiring_overlay=배선 및 무선 연결 시각화
+crosstie.hud.wiring.channel=ch:%s
+crosstie.hud.wiring.wirelessPeers=무선 링크: %s곳 (%sm-%sm)
+crosstie.hud.wiring.wirelessNone=무선 링크: 없음
+crosstie.hud.wiring.stats=배선망: %s노드 (WIRE %s / DIRECT %s)
+crosstie.hud.wiring.limit=(상한 도달)
+crosstie.config.wiringOverlayMode=배선/무선 연결 시각화 모드
+crosstie.config.wiringOverlayMode.tooltip=WIRE/DIRECT/SC_Wireless 3D 라인을 표시할 조건을 전환합니다(우클릭 역순).
+crosstie.config.wiringOverlayMode.crowbar_or_wire=빠루/배선 도구 소지 시(기본)
+crosstie.config.wiringOverlayMode.crowbar=빠루 소지 시만
+crosstie.config.wiringOverlayMode.toggle=토글(키 설정 필요)
+crosstie.config.wiringOverlayMode.push=누르는 동안(키 설정 필요)
+crosstie.config.wiringOverlayMode.off=끄기
+crosstie.config.wiringOverlayThroughWalls=배선 시각화 벽 투시
+crosstie.config.wiringOverlayThroughWalls.tooltip=벽 뒤의 배선도 반투명하게 투시 표시합니다.
+crosstie.config.wiringOverlayMaxHops=배선 시각화 최대 홉 수
+crosstie.config.wiringOverlayMaxHops.tooltip=배선망을 추적할 최대 홉 수입니다.
+crosstie.config.wiringOverlayMaxNodes=배선 시각화 최대 노드 수
+crosstie.config.wiringOverlayMaxNodes.tooltip=한 번에 추적할 최대 노드 수입니다.
+
+# B-6: Object Pipette & Air Right-Click Texture Selection
+crosstie.pipette.copied=스포이드 복사됨
+crosstie.pipette.hint=스포이드
+crosstie.tooltip.pipette.texture=텍스처: %s
+crosstie.tooltip.pipette.offset=배치: off(%s, %s, %s) rot(%s/%s/%s)
+crosstie.tooltip.pipette.sc=변환기: s0=%s / s1=%s
+crosstie.config.enableObjectPipette=RTM 설치물 스포이드 (휠 클릭)
+crosstie.config.enableObjectPipette.tooltip=휠 클릭으로 RTM 모든 모델/텍스처/DataMap/변환기 설정을 복사합니다(Ctrl 병행 시 오프셋·회전 포함).
+crosstie.config.pipetteAllowSurvivalCopyToHeld=서바이벌 손 아이템 복사 허용
+crosstie.config.pipetteAllowSurvivalCopyToHeld.tooltip=서바이벌 모드에서는 아이템을 생성하지 않고 손에 든 동일 아이템에 설정만 복사합니다.
+crosstie.config.enableTextureItemAirSelect=표지판/깃발/정지위치목표 공중 우클릭 선택
+crosstie.config.enableTextureItemAirSelect.tooltip=표지판, 깃발, 철도 표지를 들고 공중 우클릭 시 텍스처 선택 GUI를 엽니다.
+
+# F-1: DH Far Light & Signal Glow Boost
+crosstie.config.farLightBoostEnabled=DH 원경 전조등/신호등 가시성 부스트
+crosstie.config.farLightBoostEnabled.tooltip=거리 적응형 빌보드 글로우로 원거리 열차 전조등, 미등, 신호 현시의 가시성을 높입니다.
+crosstie.config.farLightBoostNightOnly=야간 전용 원경 조명 부스트
+crosstie.config.farLightBoostNightOnly.tooltip=활성화 시 황혼/야간에만 표시합니다(비활성화 시 주간에도 약하게 표시).
+crosstie.config.farLightBoostIntensity=원경 조명 부스트 강도(%)
+crosstie.config.farLightBoostIntensity.tooltip=원경 글로우 밝기 배율입니다(25-200%).
+crosstie.config.farLightBoostMaxDist=원경 조명 부스트 최대 거리
+crosstie.config.farLightBoostMaxDist.tooltip=원경 글로우를 그릴 최대 거리(블록)입니다.
+
+# E-2: WebCTC 1.2.1+ Optimization
+crosstie.config.enableWebCtc121Optimization=WebCTC 1.2.1+ 최적화
+crosstie.config.enableWebCtc121Optimization.tooltip=WebCTC 1.2.1+의 레일/신호 차분 스냅샷 및 O(|positions|) 재선 판정 최적화를 활성화합니다.
+
+# D-3 / D-6 Unified Reload Engine
+key.crosstie.hot_reload_model=시선 대상 모델 단일 핫리로드
+crosstie.hotreload.no_target=핫리로드할 RTM 모델이 시선 끝에 없습니다
+crosstie.hotreload.done=핫리로드 완료: %s (JS:%s / Tex:%s, %sms)
+crosstie.hotreload.js_failed=JS 리로드 실패(이전 상태 유지 및 리포트 저장): %s (Tex:%s, %sms)
+crosstie.gui.reloadPacks.confirm_diff=변경된 모델 팩만 차분 리로드할까요? (Shift+클릭 시 전체)
+crosstie.gui.reloadPacks.confirm_full=모든 모델 팩을 전체 리로드할까요?
+crosstie.gui.reloadPacks.no_changes=변경된 모델 팩이 없습니다 (%sms)
+crosstie.gui.reloadPacks.done_diff=차분 리로드 완료: %s팩 / %s모델 (%s초)
+crosstie.gui.reloadPacks.done_full=전체 리로드 완료 (%s초)
+crosstie.gui.reloadPacks.rolled_back=오류가 감지되어 이전 정상 상태로 롤백했습니다
+crosstie.config.preferDifferentialPackReload=차분 리로드 우선
+crosstie.config.preferDifferentialPackReload.tooltip=변경된 팩만 빠르게 다시 불러옵니다 (Shift+클릭: 전체).
+crosstie.config.enableSingleModelHotReload=시선 모델 단일 핫리로드
+crosstie.config.enableSingleModelHotReload.tooltip=단축키로 대상 1개 모델의 JS·텍스처를 다시 불러옵니다.
+
+
+# CrossTie Mod Update Checker
+crosstie.update.mod.available=새 CrossTie 버전이 공개되었습니다: %s -> %s
+crosstie.update.mod.open_releases=[릴리스 페이지 열기]
+crosstie.config.enableModUpdateChecker=CrossTie 본체 업데이트 확인
+crosstie.config.enableModUpdateChecker.tooltip=GitHub Releases를 비동기로 확인하여 새 버전이 있으면 접속 시 알림을 표시합니다.
+crosstie.config.modUpdateIncludePrereleases=프리릴리스 버전 포함
+crosstie.config.modUpdateIncludePrereleases.tooltip=Beta / RC 등의 프리릴리스 버전도 업데이트 알림 대상에 포함합니다.
+
+
+# D-9: 모델팩 관리 (CrossTiePackManager)
+crosstie.config.rtm.packManager=모델팩 관리 (PackManager)
+crosstie.config.enablePackUpdateChecker=모델팩 업데이트 확인
+crosstie.config.enablePackUpdateChecker.tooltip=지원 모델팩의 업데이트를 비동기로 확인합니다.
+crosstie.config.packUpdateNotifyOnJoin=접속 시 모델팩 업데이트 알림
+crosstie.config.packUpdateNotifyOnJoin.tooltip=접속 시 업데이트 건수를 1회만 알립니다.
+crosstie.config.packManagerAutoDiffReloadOnClose=PackManager 종료 시 자동 차분 리로드
+crosstie.config.packManagerAutoDiffReloadOnClose.tooltip=관리 화면을 닫으면 백그라운드에서 차분 리로드합니다.
+crosstie.config.packManagerViewMode=PackManager 기본 보기 모드
+crosstie.config.packManagerViewMode.tooltip=관리 화면의 기본 표시 형식을 전환합니다.
+crosstie.config.packManagerViewMode.grid=격자
+crosstie.config.packManagerViewMode.list=목록
+crosstie.config.packUpdateServerCheckIntervalMinutes=서버 정기 업데이트 확인 주기 (분)
+crosstie.config.packUpdateServerCheckIntervalMinutes.tooltip=서버에서 모델팩 업데이트를 정기적으로 확인하는 주기(분, 기본 360 = 6시간, 0 = 비활성화).
+crosstie.packmanager.title=CrossTie 모델팩 관리
+crosstie.packmanager.checking=확인 중...
+crosstie.packmanager.btn_refresh=새로고침
+crosstie.packmanager.btn_download=다운로드 열기
+crosstie.packmanager.btn_homepage=배포 페이지
+crosstie.packmanager.btn_copy_url=URL 복사
+crosstie.packmanager.btn_mute=이 업데이트 숨기기
+crosstie.packmanager.btn_unmute=숨기기 해제
+crosstie.packmanager.btn_copy_template=JSON 템플릿 복사
+crosstie.packmanager.refreshing=모델팩 목록을 다시 스캔하고 업데이트를 확인하는 중...
+crosstie.packmanager.muted=이 버전의 업데이트 알림을 숨겼습니다
+crosstie.packmanager.unmuted=업데이트 알림 숨기기를 해제했습니다
+crosstie.packmanager.template_copied=CrossTiePackManager.json 템플릿을 클립보드에 복사했습니다
+crosstie.packmanager.scope_local=로컬
+crosstie.packmanager.scope_server=서버
+crosstie.packmanager.scope_mismatch=불일치 (%d)
+crosstie.packmanager.tab_all=전체 (%d)
+crosstie.packmanager.tab_updates=업데이트 (%d)
+crosstie.packmanager.tab_managed=지원됨 (%d)
+crosstie.packmanager.search_hint=검색 (이름 / 제작자 / 파일명)...
+crosstie.packmanager.loading_server=서버 모델팩 목록을 불러오는 중...
+crosstie.packmanager.empty=표시할 모델팩이 없습니다
+crosstie.packmanager.select_hint=왼쪽 목록에서 모델팩을 선택하세요
+crosstie.packmanager.author=제작자: %s
+crosstie.packmanager.model_count=모델 수: %d
+crosstie.packmanager.modified=수정일: %s
+crosstie.packmanager.dep_warning=필수 의존 모델팩 누락 또는 버전 불일치:
+crosstie.packmanager.changelog=변경 내역:
+crosstie.packmanager.description=설명:
+crosstie.packmanager.status_update=업데이트 있음
+crosstie.packmanager.status_latest=최신
+crosstie.packmanager.status_error=확인 오류
+crosstie.packmanager.tooltip_hint=클릭하여 자세히 보기
+crosstie.packmanager.tooltip_hint_update=클릭하여 상세 정보 및 다운로드 링크 보기
+crosstie.packmanager.badge_update=업데이트
+crosstie.packmanager.badge_missing=미설치
+crosstie.packmanager.badge_mismatch=버전차이
+crosstie.packmanager.badge_dep=의존경고
+crosstie.packmanager.badge_latest=최신
+crosstie.packmanager.parity_match=서버와 일치
+crosstie.packmanager.parity_mismatch=버전 불일치 (서버: %s / 로컬: %s)
+crosstie.packmanager.parity_server_only=서버에만 존재 (로컬 미설치)
+crosstie.packmanager.parity_client_only=클라이언트에만 존재
+crosstie.packmanager.view_grid=격자
+crosstie.packmanager.view_list=목록
+crosstie.packmanager.bg_reload_done=백그라운드 차분 리로드 완료: 업데이트 %d건 / 신규 %d건 (%dms)
+crosstie.packmanager.bg_reload_need_title=모델팩 변경이 감지되었습니다. 타이틀 화면의 모델팩 리로드 또는 재시작으로 적용하세요.
+crosstie.packmanager.join_notify=모델팩 업데이트 %d건이 발견되었습니다.
+crosstie.packmanager.open_gui_btn=[관리 화면 열기]
+crosstie.packmanager.open_gui_hover=클릭하여 CrossTie 모델팩 관리 화면 열기 (/ctpm)
+crosstie.packmanager.cmd.check_started=모델팩 스캔 및 업데이트 확인을 시작했습니다...
+crosstie.packmanager.cmd.check_done=모델팩 확인 완료: 전체 %d개 중 %d건의 업데이트가 있습니다.
+
+# Top-5 Performance Optimizations
+crosstie.config.category.performance.model_loading=모델 로드 최적화
+crosstie.config.category.performance.model_loading.tooltip=캐시 모델 메모리 절감 및 스크립트 초기화 가속 설정입니다.
+crosstie.config.category.performance.rendering=렌더링 최적화
+crosstie.config.category.performance.rendering.tooltip=Angelica 배치 조기 플러시 회피 및 libspng 직접 디코딩 설정입니다.
+crosstie.config.enableCachedModelVertexInterning=캐시 모델 정점/UV 인터닝 공유
+crosstie.config.enableCachedModelVertexInterning.tooltip=KaizPatchX 캐시 모델 역직렬화 시 동일한 정점·법선·UV 인스턴스를 공유하여 힙 사용량과 GC 부하를 줄입니다.
+crosstie.config.enableScriptInitFastPath=스크립트 초기화 고속 경로
+crosstie.config.enableScriptInitFastPath.tooltip=모델 구조에 접근하지 않는 RTM 렌더 스크립트 초기화 시 불필요한 deepCopy·서명 계산·공유 모델 동기 복원을 생략합니다.
+crosstie.config.enableAngelicaBatchGuardFix=Angelica 배치 조기 플러시 회피
+crosstie.config.enableAngelicaBatchGuardFix.tooltip=Angelica 환경에서 중복된 enableLightmap / glTexEnvf 호출로 인한 BatchStateGuard 조기 플러시를 방지합니다.
+crosstie.config.enableLibspngTextureDecode=libspng 텍스처 고속 디코딩
+crosstie.config.enableLibspngTextureDecode.tooltip=lwjgl3ify 환경에서 libspng로 PNG 텍스처를 직접 디코딩 및 제로카피 GL 업로드합니다.
+crosstie.config.enableCoarseToFineBogieSearch=대차 추적 2단계 탐색·제로 할당
+crosstie.config.enableCoarseToFineBogieSearch.tooltip=대차 추적 및 레일 탐색을 2단계(조밀) 제로 할당 탐색으로 최적화하여 서버 틱 부하를 줄입니다.
+
+
+# PackManager Context Menu, Disable/Delete & Confirm Dialog
+crosstie.config.packManagerConfirmMode=PackManager 확인 대화상자
+crosstie.config.packManagerConfirmMode.tooltip=팩 작업 시 확인 창 표시 조건을 전환합니다.
+crosstie.config.packManagerConfirmMode.destructive_only=비활성화·삭제만
+crosstie.config.packManagerConfirmMode.all=모두 확인
+crosstie.config.packManagerConfirmMode.none=표시 안 함
+crosstie.packmanager.ctx_reveal=폴더에서 보기
+crosstie.packmanager.ctx_disable=비활성화
+crosstie.packmanager.ctx_enable=활성화
+crosstie.packmanager.ctx_delete=삭제
+crosstie.packmanager.badge_disabled=비활성
+crosstie.packmanager.badge_pending=재시작 후 적용
+crosstie.packmanager.confirm_disable_title=팩을 비활성화할까요?
+crosstie.packmanager.confirm_enable_title=팩을 활성화할까요?
+crosstie.packmanager.confirm_delete_title=팩을 삭제할까요?
+crosstie.packmanager.confirm_action_title=작업을 실행할까요?
+crosstie.packmanager.confirm_disable_zip_desc=확장자에 .disabled를 붙여 로드 대상에서 제외합니다.
+crosstie.packmanager.confirm_disable_dir_desc=CrossTie/disabled_packs로 이동해 로드 대상에서 제외합니다.
+crosstie.packmanager.confirm_enable_desc=원래 위치로 복원해 다시 로드되도록 합니다.
+crosstie.packmanager.confirm_delete_trash_desc=이 팩을 휴지통으로 이동합니다.
+crosstie.packmanager.confirm_delete_perm_desc=이 팩을 영구 삭제합니다 (되돌릴 수 없음).
+crosstie.packmanager.confirm_generic_desc=선택한 팩에 작업을 실행합니다.
+crosstie.packmanager.confirm_dont_ask=다음부터 묻지 않기
+crosstie.packmanager.toast_disabled=팩을 비활성화했습니다
+crosstie.packmanager.toast_enabled=팩을 활성화했습니다
+crosstie.packmanager.toast_trashed=팩을 휴지통으로 이동했습니다
+crosstie.packmanager.toast_deleted=팩을 삭제했습니다
+crosstie.packmanager.toast_pending_restart=사용 중인 파일이라 다음 실행 시 자동 적용됩니다
+crosstie.packmanager.toast_conflict=같은 이름의 파일이 이미 존재합니다: %s
+crosstie.packmanager.toast_op_failed=작업에 실패했습니다
+
+
+# Config Parent Category Guide & CrossTie/KaizPatchX Tips
+crosstie.config.guide.features.header=왼쪽 메뉴에서 '건축 · UI' 또는 '차량 관련'을 선택하세요
+crosstie.config.guide.features.tip1=RTM 설치물/차량은 휠 클릭으로 스포이트 복사(Ctrl 함께 누르면 오프셋·회전 포함)
+crosstie.config.guide.features.tip2=간판·깃발·정지위치표지는 들고 허공 우클릭으로 텍스처를 바로 선택할 수 있습니다
+crosstie.config.guide.features.tip3=와이어 키+우클릭으로 애자를 선택하고 좌클릭으로 일괄 삭제·교체·연결할 수 있습니다
+crosstie.config.guide.features.tip4=/ct pm(멀티 서버 목록은 /ct pm s)으로 모델팩 관리 화면을 바로 열 수 있습니다
+crosstie.config.guide.features.tip5=MCTE 범위 작업은 /ct undo로 직전 작업을 1단계 되돌릴 수 있습니다
+crosstie.config.guide.performance.header=왼쪽 메뉴에서 각 최적화 카테고리를 선택하세요
+crosstie.config.guide.performance.tip1=/ct profile [초]로 RTM 렌더링·JS 부하가 큰 모델을 찾을 수 있습니다
+crosstie.config.guide.performance.tip2=/ct packcheck로 모델팩의 중복 정의와 메모리 사용량이 큰 모델을 진단할 수 있습니다
+crosstie.config.guide.performance.tip3=레일 LOD와 Machine 간략 렌더링은 내부 동작을 유지하며 원거리 부하만 줄입니다
+crosstie.config.guide.performance.tip4=자동 저장 끊김은 '서버 메모리 → 자동 저장 주기'에서 완화할 수 있습니다
+crosstie.config.guide.fixes.header=왼쪽 메뉴에서 'Angelica 수정', 'OptiFine 수정', 'RTM 수정'을 선택하세요
+crosstie.config.guide.fixes.tip1=OptiFine 전용 수정은 Angelica 환경에서 자동 비활성화되어 충돌하지 않습니다
+crosstie.config.guide.fixes.tip2=연결 차량 겹침·벌어짐은 'RTM 수정 → 연결 차량 겹침 수정'으로 개선할 수 있습니다
+crosstie.config.guide.fixes.tip3=블록에 파묻힌 전주·신호기가 어두우면 'RTM 매몰 설비 어두움 개선'이 효과적입니다

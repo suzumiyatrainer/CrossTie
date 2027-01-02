@@ -131,6 +131,19 @@ public final class DhRtmProxyRenderer {
     /** DH パス（GlDhMetaRenderer.copyToMcTexture HEAD）での最終描画時刻 */
     private volatile long lastDhPassRenderNs = 0L;
 
+    // P1-3/P1-4/P1-5: ホットパス再利用リスト・チャンク走査ダーティ管理・同期確認済み TE キャッシュ
+    private final List<TileProxy> reusableDhDrawList = new ArrayList<TileProxy>(256);
+    private final List<TileProxy> reusableDhPass1List = new ArrayList<TileProxy>(128);
+    private final List<TileProxy> reusableLoadedPassList = new ArrayList<TileProxy>(128);
+    private final List<TileProxy> reusableLoadedPass1List = new ArrayList<TileProxy>(128);
+    private final List<TileProxy> reusableFarPassList = new ArrayList<TileProxy>(128);
+    private final Set<TileEntity> verifiedLiveTiles = java.util.Collections
+            .newSetFromMap(new WeakHashMap<TileEntity, Boolean>());
+    private int lastScannedPlayerChunkX = Integer.MIN_VALUE;
+    private int lastScannedPlayerChunkZ = Integer.MIN_VALUE;
+    private int lastScannedClientChunks = -1;
+    private boolean chunkScanDirty = true;
+
     // DH DhApiRenderParam リフレクションキャッシュ
     private static boolean dhParamReflectInit = false;
     private static boolean dhParamReflectOk = false;
@@ -294,6 +307,7 @@ public final class DhRtmProxyRenderer {
             long key = packChunkPos(chunk.xPosition, chunk.zPosition);
             scannedEmptyLoadedChunks.remove(key);
             incompleteLoadedChunks.add(key);
+            chunkScanDirty = true;
             List<TileProxy> cached = chunkCache.get(Long.valueOf(key));
             if (cached != null && !cached.isEmpty()) {
                 for (int i = 0; i < cached.size(); i++) {
@@ -646,6 +660,11 @@ public final class DhRtmProxyRenderer {
         readSetRecordStage.clear();
         loggedDummySignals.clear();
         prefilledLiveTiles.clear();
+        verifiedLiveTiles.clear();
+        lastScannedPlayerChunkX = Integer.MIN_VALUE;
+        lastScannedPlayerChunkZ = Integer.MIN_VALUE;
+        lastScannedClientChunks = -1;
+        chunkScanDirty = true;
         pendingStateDeltas.clear();
         clientCacheLoaded = false;
         clientCacheDirty = false;
@@ -1600,6 +1619,11 @@ public final class DhRtmProxyRenderer {
         int clientChunks = DistantHorizonsCompat.getClientRenderDistanceChunks();
         int pcx = ((int) Math.floor(view.posX)) >> 4;
         int pcz = ((int) Math.floor(view.posZ)) >> 4;
+        if (!chunkScanDirty && incompleteLoadedChunks.isEmpty()
+                && pcx == lastScannedPlayerChunkX && pcz == lastScannedPlayerChunkZ
+                && clientChunks == lastScannedClientChunks) {
+            return;
+        }
         int scanBudget = 2;
         for (int dx = -clientChunks; dx <= clientChunks && scanBudget > 0; dx++) {
             for (int dz = -clientChunks; dz <= clientChunks && scanBudget > 0; dz++) {
@@ -1655,6 +1679,12 @@ public final class DhRtmProxyRenderer {
                     }
                 }
             }
+        }
+        if (scanBudget > 0 && incompleteLoadedChunks.isEmpty()) {
+            lastScannedPlayerChunkX = pcx;
+            lastScannedPlayerChunkZ = pcz;
+            lastScannedClientChunks = clientChunks;
+            chunkScanDirty = false;
         }
     }
 
@@ -1849,8 +1879,15 @@ public final class DhRtmProxyRenderer {
         double camY = view.lastTickPosY + (view.posY - view.lastTickPosY) * pt;
         double camZ = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * pt;
 
-        List<TileProxy> dhDrawList = null;
-        List<TileProxy> dhPass1List = null;
+        // P1-5: DH パス用水平視野角カリング（カメラ背後の遠景チャンクを除外）
+        double yawRad = Math.toRadians(view.prevRotationYaw + (view.rotationYaw - view.prevRotationYaw) * pt);
+        double lookX = -Math.sin(yawRad);
+        double lookZ = Math.cos(yawRad);
+
+        List<TileProxy> dhDrawList = reusableDhDrawList;
+        List<TileProxy> dhPass1List = reusableDhPass1List;
+        dhDrawList.clear();
+        dhPass1List.clear();
         for (Map.Entry<Long, List<TileProxy>> mapEntry : chunkCache.entrySet()) {
             long key = mapEntry.getKey();
             int cx = (int) (key >> 32);
@@ -1861,6 +1898,12 @@ public final class DhRtmProxyRenderer {
             double chunkDistSq = chunkCenterX * chunkCenterX + chunkCenterZ * chunkCenterZ;
             if (chunkDistSq > proxyDistSq) {
                 continue;
+            }
+            if (chunkDistSq > 48.0D * 48.0D) {
+                double dot = chunkCenterX * lookX + chunkCenterZ * lookZ;
+                if (dot < -0.35D * Math.sqrt(chunkDistSq) - 24.0D) {
+                    continue;
+                }
             }
 
             boolean chunkLoaded = false;
@@ -1902,29 +1945,24 @@ public final class DhRtmProxyRenderer {
                 boolean inDhPass = !chunkLoaded || pDistSq >= farPassStartDistSq
                         || (proxy.kind == ProxyKind.RAIL && pDistSq >= vanillaInnerDistSq);
                 if (inDhPass) {
-                    if (dhDrawList == null) {
-                        dhDrawList = new ArrayList<TileProxy>();
-                    }
                     dhDrawList.add(proxy);
                     // chunkLoaded な境界帯 (144m〜160m) の半透明 (pass == 1) は onRenderWorldLast 側の
                     // loadedPass1List に一本化し、DH FBO とバニラ側での二重合成（濃度2倍化）を防ぐ
                     if (!chunkLoaded) {
-                        if (dhPass1List == null) {
-                            dhPass1List = new ArrayList<TileProxy>();
-                        }
                         dhPass1List.add(proxy);
                     }
                 }
             }
         }
 
-        if (dhDrawList == null || dhDrawList.isEmpty()) {
+        if (dhDrawList.isEmpty()) {
             return;
         }
 
         int prevFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int prevDepthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
 
         if (dhFramebufferId > 0 && prevFbo != dhFramebufferId) {
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, dhFramebufferId);
@@ -1979,6 +2017,7 @@ public final class DhRtmProxyRenderer {
             lastDhDrawnRails = frameDrawnRails;
 
             // Pass 0-B: レール以外の不透明プロキシ（深度書き込み ON、BLEND OFF で alpha=1.0 を DH FBO へ確実に書き込む）
+            DhFarLightGlowRenderer.beginFrame(mc.theWorld, pt);
             for (int i = 0; i < dhDrawList.size(); i++) {
                 TileProxy p = dhDrawList.get(i);
                 if (p.kind != ProxyKind.RAIL) {
@@ -2009,6 +2048,8 @@ public final class DhRtmProxyRenderer {
                     renderProxy(dhPass1List.get(i), camX, camY, camZ, pt, 1);
                 }
             }
+            // F-1: 信号現示の遠方ビルボードグロウを一括描画
+            DhFarLightGlowRenderer.flush(true);
         } finally {
             inDhFboPass = false;
             GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
@@ -2017,17 +2058,23 @@ public final class DhRtmProxyRenderer {
             RenderHelper.disableStandardItemLighting();
             mc.entityRenderer.disableLightmap(pt);
             GL11.glPopAttrib();
+            // Angelica 2.3.1 Core Profile GLSM では glPopAttrib エミュレーションが不完全な場合があるため
+            // 深度関数・アルファ関数・ブレンド・テクスチャユニット・VAO/Program を明示的に完全復元する
+            GL11.glDepthFunc(prevDepthFunc != 0 ? prevDepthFunc : GL11.GL_LEQUAL);
+            GL11.glAlphaFunc(GL11.GL_GREATER, 0.1F);
+            GL14.glBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_PROJECTION);
             GL11.glPopMatrix();
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            if (prevVao != 0) {
-                GL30.glBindVertexArray(prevVao);
-            }
-            if (prevProgram != 0) {
-                GL20.glUseProgram(prevProgram);
-            }
+            GL30.glBindVertexArray(prevVao);
+            GL20.glUseProgram(prevProgram);
             if (dhFramebufferId > 0 && prevFbo != dhFramebufferId) {
                 GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
             }
@@ -2124,6 +2171,96 @@ public final class DhRtmProxyRenderer {
         double farExtendThresholdSq = farExtendThreshold * farExtendThreshold;
         boolean dhPassActive = (nowNs - lastDhPassRenderNs) < 500_000_000L;
 
+        frameDrawnModels = 0;
+        frameDrawnRails = 0;
+        frameWaitingModel = 0;
+        frameSkippedNull = 0;
+        frameRailFailed = 0;
+        frameRebakes = 0;
+
+        List<TileProxy> loadedPassList = reusableLoadedPassList;
+        List<TileProxy> loadedPass1List = reusableLoadedPass1List;
+        List<TileProxy> farPassList = reusableFarPassList;
+        loadedPassList.clear();
+        loadedPass1List.clear();
+        farPassList.clear();
+
+        for (Map.Entry<Long, List<TileProxy>> mapEntry : chunkCache.entrySet()) {
+            long key = mapEntry.getKey();
+            int cx = (int) (key >> 32);
+            int cz = (int) key;
+
+            double chunkCenterX = (cx << 4) + 8.0D - camX;
+            double chunkCenterZ = (cz << 4) + 8.0D - camZ;
+            double chunkDistSq = chunkCenterX * chunkCenterX + chunkCenterZ * chunkCenterZ;
+            if (chunkDistSq > proxyDistSq) {
+                continue;
+            }
+
+            // チャンク自体がロード中かどうかを確認（境界付近は TE 個別座標で判定してデッドゾーンを排除）
+            boolean chunkLoaded = false;
+            if (world.getChunkProvider().chunkExists(cx, cz)) {
+                Chunk loaded = world.getChunkFromChunkCoords(cx, cz);
+                chunkLoaded = (loaded != null && !loaded.isEmpty());
+            }
+
+            List<TileProxy> list = mapEntry.getValue();
+            if (chunkLoaded && !list.isEmpty()) {
+                syncLoadedChunkProxies(world, list, nowNs);
+            }
+            for (int i = 0; i < list.size(); i++) {
+                TileProxy proxy = list.get(i);
+                double px = proxy.x + 0.5D - camX;
+                double pz = proxy.z + 0.5D - camZ;
+                double pDistSq = px * px + pz * pz;
+
+                boolean liveReady = false;
+                if (chunkLoaded && pDistSq <= farPassStartDistSq) {
+                    liveReady = isLiveTileReady(world, proxy);
+                    double opaqueCutoffSq = dhPassActive ? opaqueFadeGuardDistSq : baseVanillaInnerDistSq;
+                    if (pDistSq <= opaqueCutoffSq && liveReady) {
+                        if (proxy.liveReadySinceNs == 0L) {
+                            proxy.liveReadySinceNs = (pDistSq <= 48.0D * 48.0D) ? (nowNs - HANDOFF_OVERLAP_NANOS)
+                                    : nowNs;
+                        }
+                        if (nowNs - proxy.liveReadySinceNs >= HANDOFF_OVERLAP_NANOS) {
+                            continue;
+                        }
+                    } else {
+                        proxy.liveReadySinceNs = 0L;
+                    }
+                } else {
+                    proxy.liveReadySinceNs = 0L;
+                }
+
+                if (dhPassActive && !chunkLoaded) {
+                    continue;
+                }
+                if (dhPassActive && pDistSq >= farPassStartDistSq) {
+                    if (pDistSq < farExtendThresholdSq) {
+                        loadedPass1List.add(proxy);
+                    }
+                    continue;
+                }
+
+                if (pDistSq < farExtendThresholdSq) {
+                    loadedPassList.add(proxy);
+                    if (!liveReady || (dhPassActive && pDistSq > pass1FadeGuardDistSq)) {
+                        loadedPass1List.add(proxy);
+                    }
+                } else {
+                    farPassList.add(proxy);
+                }
+            }
+        }
+
+        if (loadedPassList.isEmpty() && loadedPass1List.isEmpty() && farPassList.isEmpty()) {
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPopMatrix();
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            return;
+        }
+
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
         mc.entityRenderer.enableLightmap(pt);
         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
@@ -2141,112 +2278,7 @@ public final class DhRtmProxyRenderer {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         RenderHelper.enableStandardItemLighting();
 
-        frameDrawnModels = 0;
-        frameDrawnRails = 0;
-        frameWaitingModel = 0;
-        frameSkippedNull = 0;
-        frameRailFailed = 0;
-        frameRebakes = 0;
-
         try {
-            List<TileProxy> loadedPassList = null;
-            List<TileProxy> loadedPass1List = null;
-            List<TileProxy> farPassList = null;
-
-            for (Map.Entry<Long, List<TileProxy>> mapEntry : chunkCache.entrySet()) {
-                long key = mapEntry.getKey();
-                int cx = (int) (key >> 32);
-                int cz = (int) key;
-
-                double chunkCenterX = (cx << 4) + 8.0D - camX;
-                double chunkCenterZ = (cz << 4) + 8.0D - camZ;
-                double chunkDistSq = chunkCenterX * chunkCenterX + chunkCenterZ * chunkCenterZ;
-                if (chunkDistSq > proxyDistSq) {
-                    continue;
-                }
-
-                // チャンク自体がロード中かどうかを確認（境界付近は TE 個別座標で判定してデッドゾーンを排除）
-                boolean chunkLoaded = false;
-                if (world.getChunkProvider().chunkExists(cx, cz)) {
-                    Chunk loaded = world.getChunkFromChunkCoords(cx, cz);
-                    chunkLoaded = (loaded != null && !loaded.isEmpty());
-                }
-
-                List<TileProxy> list = mapEntry.getValue();
-                if (chunkLoaded && !list.isEmpty()) {
-                    syncLoadedChunkProxies(world, list, nowNs);
-                }
-                for (int i = 0; i < list.size(); i++) {
-                    TileProxy proxy = list.get(i);
-                    double px = proxy.x + 0.5D - camX;
-                    double pz = proxy.z + 0.5D - camZ;
-                    double pDistSq = px * px + pz * pz;
-
-                    boolean liveReady = false;
-                    if (chunkLoaded && pDistSq <= farPassStartDistSq) {
-                        liveReady = isLiveTileReady(world, proxy);
-                        // DH 有効時は VanillaFade 開始手前 (opaqueFadeGuardDistSq: 10c なら 112m) まで実 TE のみ描画し、
-                        // それ以遠は不透明/発光プロキシを重ねて DH フェードによる碍子等の透明化を防ぐ。
-                        // 半透明 (pass == 1) は二重合成を防ぐため vanillaInnerDistSq 以遠のみ補完する。
-                        double opaqueCutoffSq = dhPassActive ? opaqueFadeGuardDistSq : baseVanillaInnerDistSq;
-                        if (pDistSq <= opaqueCutoffSq && liveReady) {
-                            if (proxy.liveReadySinceNs == 0L) {
-                                // 48m 以内の近距離ではフェード不要のため即時ハンドオフ（二重描画防止）
-                                proxy.liveReadySinceNs = (pDistSq <= 48.0D * 48.0D) ? (nowNs - HANDOFF_OVERLAP_NANOS)
-                                        : nowNs;
-                            }
-                            if (nowNs - proxy.liveReadySinceNs >= HANDOFF_OVERLAP_NANOS) {
-                                // opaqueCutoffSq 以内（10c なら 112m 以内）は DH VanillaFade 前の完全バニラ領域のため、
-                                // 高速移動中でも半透明 (pass == 1) を重ね描きせず実 TE の 1 回描画に統一する。
-                                continue;
-                            }
-                        } else {
-                            proxy.liveReadySinceNs = 0L;
-                        }
-                    } else {
-                        proxy.liveReadySinceNs = 0L;
-                    }
-
-                    // DH パスで描画済みの遠景領域は二重描画を避ける。
-                    // ただし chunkLoaded かつ farPassStartDistSq 以遠（144m〜160m の境界帯）では、
-                    // DH FBO 上の半透明 (pass == 1) が後続のバニラ地形描画で上書きされて途切れるため、
-                    // pass == 1 のみ onRenderWorldLast 側で補完描画する。
-                    if (dhPassActive && !chunkLoaded) {
-                        continue;
-                    }
-                    if (dhPassActive && pDistSq >= farPassStartDistSq) {
-                        if (pDistSq < farExtendThresholdSq) {
-                            if (loadedPass1List == null) {
-                                loadedPass1List = new ArrayList<TileProxy>();
-                            }
-                            loadedPass1List.add(proxy);
-                        }
-                        continue;
-                    }
-
-                    if (pDistSq < farExtendThresholdSq) {
-                        if (loadedPassList == null) {
-                            loadedPassList = new ArrayList<TileProxy>();
-                        }
-                        loadedPassList.add(proxy);
-                        // 近距離（dhFadeStart 以内: 10c 静止時は ~134m 以内）では実 TE の半透明と二重合成しない。
-                        // 一方、DH フェード帯（dhFadeStart〜farPassStartDist）では実 TE の pass == 1 が
-                        // DH の renderFade(true) によりフェード消去され、かつ DH FBO にも未描画のため
-                        // onRenderWorldLast 側で pass == 1 を補完してデッドセクションを解消する。
-                        if (!liveReady || (dhPassActive && pDistSq > pass1FadeGuardDistSq)) {
-                            if (loadedPass1List == null) {
-                                loadedPass1List = new ArrayList<TileProxy>();
-                            }
-                            loadedPass1List.add(proxy);
-                        }
-                    } else {
-                        if (farPassList == null) {
-                            farPassList = new ArrayList<TileProxy>();
-                        }
-                        farPassList.add(proxy);
-                    }
-                }
-            }
 
             // パス 1: バニラ射影の farPlane 内は元の射影行列のまま描画
             // （深度バッファと完全一致し、手前ブロックでの X-Ray を防止）
@@ -2294,6 +2326,7 @@ public final class DhRtmProxyRenderer {
             // パス 2: DH パス未稼働時のフォールバックのみ farPlane 拡張描画
             if (!dhPassActive && farPassList != null && !farPassList.isEmpty()) {
                 DhRailProxyRenderer.beginFrame();
+                DhFarLightGlowRenderer.beginFrame(world, pt);
                 applyProjectionNearFar(vanillaNear, Math.max(farPlane, vanillaFar));
                 GL11.glDisable(GL11.GL_BLEND);
                 GL11.glDepthMask(true);
@@ -2316,6 +2349,7 @@ public final class DhRtmProxyRenderer {
                 for (int i = 0; i < farPassList.size(); i++) {
                     renderProxy(farPassList.get(i), camX, camY, camZ, pt, 1);
                 }
+                DhFarLightGlowRenderer.flush(false);
                 GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
                 GL11.glPolygonOffset(0.0F, 0.0F);
                 GL11.glDepthMask(true);
@@ -2377,12 +2411,14 @@ public final class DhRtmProxyRenderer {
      * @return {@code true} の場合、実 TE がまだ未準備/ダミー状態のため通常 TESR 描画を一時抑止する（DH プロキシ側が継続表示）
      */
     public boolean prepareOrGuardLiveTileBeforeRender(TileEntity te) {
-        if (te == null || te.isInvalid() || chunkCache.isEmpty() || !DistantHorizonsCompat.isDhRenderingActive()) {
+        if (te == null || te.isInvalid() || verifiedLiveTiles.contains(te)
+                || chunkCache.isEmpty() || !DistantHorizonsCompat.isDhRenderingActive()) {
             return false;
         }
         long key = packChunkPos(te.xCoord >> 4, te.zCoord >> 4);
         List<TileProxy> list = chunkCache.get(Long.valueOf(key));
         if (list == null || list.isEmpty()) {
+            verifiedLiveTiles.add(te);
             return false;
         }
         TileProxy matched = null;
@@ -2394,10 +2430,15 @@ public final class DhRtmProxyRenderer {
             }
         }
         if (matched == null) {
+            verifiedLiveTiles.add(te);
             return false;
         }
         prefillLiveTileFromProxy(te, matched);
-        return shouldGuardUnsyncedTileRender(te, matched);
+        boolean guard = shouldGuardUnsyncedTileRender(te, matched);
+        if (!guard) {
+            verifiedLiveTiles.add(te);
+        }
+        return guard;
     }
 
     @SuppressWarnings("deprecation")
@@ -3230,6 +3271,28 @@ public final class DhRtmProxyRenderer {
         int blockDir = proxy.meta & 0xF;
         int signalLevel = (proxy.meta >>> 4) & 0xF;
         float blockDirDeg = (float) blockDir * 90.0F;
+
+        // F-1: 信号現示の遠方視認性ブースト用グロウ投入（正面視方向のみ）
+        if (pass == 0 && net.suzumiya.crosstie.CrossTieConfig.farLightBoostEnabled && signalLevel > 0) {
+            int sigColor = DhFarLightGlowRenderer.getSignalGlowColor(signalLevel);
+            if (sigColor >= 0) {
+                double gx = rx + 0.5D + proxy.offsetX;
+                double gy = ry + 0.5D + proxy.offsetY;
+                double gz = rz + 0.5D + proxy.offsetZ;
+                double distSq = gx * gx + gy * gy + gz * gz;
+                if (distSq > 64.0D * 64.0D) {
+                    double dist = Math.sqrt(distSq);
+                    double rad = Math.toRadians(blockDirDeg);
+                    double fx = -Math.sin(rad);
+                    double fz = Math.cos(rad);
+                    // カメラ->信号機 の逆ベクトル（信号機->カメラ）との内積で背面透けを防止
+                    double dot = (fx * (-gx) + fz * (-gz)) / dist;
+                    if (dot > -0.15D) {
+                        DhFarLightGlowRenderer.queueLight(gx, gy, gz, dist, 0.24F, sigColor, 0.85F);
+                    }
+                }
+            }
+        }
 
         TileEntitySignal renderSig;
         if (liveTe instanceof TileEntitySignal) {

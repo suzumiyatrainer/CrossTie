@@ -193,6 +193,65 @@ public class WebCtcDirtyTracker {
         return result;
     }
 
+    // ---- WebCTC 1.2.1+ 差分スナップショット用 ---- //
+
+    public static boolean shouldRunFullRailScan() {
+        if (!initialRailScanDone || ++railScanCycle >= 5) {
+            initialRailScanDone = true;
+            railScanCycle = 0;
+            dirtyRails.clear();
+            removedRails.clear();
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean shouldRunFullSignalScan() {
+        if (!initialSignalScanDone) {
+            initialSignalScanDone = true;
+            dirtySignals.clear();
+            removedSignals.clear();
+            return true;
+        }
+        return false;
+    }
+
+    public static List<TileEntityLargeRailCore> pollDirtyRailsOnly() {
+        if (dirtyRails.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<TileEntityLargeRailCore> result;
+        synchronized (dirtyRails) {
+            result = new ArrayList<TileEntityLargeRailCore>(dirtyRails);
+            dirtyRails.clear();
+        }
+        for (java.util.Iterator<TileEntityLargeRailCore> it = result.iterator(); it.hasNext();) {
+            TileEntityLargeRailCore core = it.next();
+            if (core == null || core.isInvalid()) {
+                it.remove();
+            }
+        }
+        return result;
+    }
+
+    public static List<TileEntitySignal> pollDirtySignalsOnly() {
+        if (dirtySignals.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<TileEntitySignal> result;
+        synchronized (dirtySignals) {
+            result = new ArrayList<TileEntitySignal>(dirtySignals);
+            dirtySignals.clear();
+        }
+        for (java.util.Iterator<TileEntitySignal> it = result.iterator(); it.hasNext();) {
+            TileEntitySignal sig = it.next();
+            if (sig == null || sig.isInvalid()) {
+                it.remove();
+            }
+        }
+        return result;
+    }
+
     /**
      * ワールドアンロード時やリセット用
      */

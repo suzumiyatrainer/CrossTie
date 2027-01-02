@@ -79,8 +79,8 @@ public class ModelObjectMixin {
                 // (Angelica等がdoRenderを経由せず直接renderWithTextureを呼ぶ場合に対応)
                 Object vehicleObj = (entity != null) ? entity : CrossTiePartsRenderContext.getCurrentVehicle();
                 if (vehicleObj != null) {
-                    int objId = CrossTieTextureOverrideManager.getObjectId(vehicleObj);
-                    Object override = CrossTieTextureOverrideManager.getOverride(objId, (byte) texture.material.id);
+                    Object override = CrossTieTextureOverrideManager.getOverrideForObject(vehicleObj,
+                            (byte) texture.material.id);
                     if (override instanceof ResourceLocation) {
                         ResourceLocation loc = (ResourceLocation) override;
                         // overrideがある場合、passに関係なく強制バインド（発光パス等でも適用）

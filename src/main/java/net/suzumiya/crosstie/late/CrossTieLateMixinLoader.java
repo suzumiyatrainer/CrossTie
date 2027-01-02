@@ -29,14 +29,21 @@ public class CrossTieLateMixinLoader
         java.util.List<String> mixins = new java.util.ArrayList<>();
         if (loadedMods.contains("ATSAssistMod")) {
             mixins.add("atsassist.IFTTTUtilMixin");
+            mixins.add("atsassist.IFTTTJavaScriptContextMixin");
         }
-        if ((loadedMods.contains("webctc") || loadedMods.contains("WebCTC")) && isLegacyWebCtcPresent()) {
+        if (loadedMods.contains("webctc") || loadedMods.contains("WebCTC")) {
             WebCtcDirtyTracker.setEnabled(true);
-            mixins.add("webctc.RailCacheDataUpdateOptimizationMixin");
-            mixins.add("webctc.SignalCacheDataUpdateOptimizationMixin");
-            mixins.add("webctc.SignalRouterReflectionMixin");
-            mixins.add("webctc.RailRouterTurningOptimizationMixin");
-            mixins.add("webctc.RailGroupUtilsSignalLevelMixin");
+            if (isLegacyWebCtcPresent()) {
+                mixins.add("webctc.RailCacheDataUpdateOptimizationMixin");
+                mixins.add("webctc.SignalCacheDataUpdateOptimizationMixin");
+                mixins.add("webctc.SignalRouterReflectionMixin");
+                mixins.add("webctc.RailRouterTurningOptimizationMixin");
+                mixins.add("webctc.RailGroupUtilsSignalLevelMixin");
+            } else {
+                // E-2: WebCTC 1.2.1+ (Kotlin 刷新版) 向け最適化
+                mixins.add("webctcv121.RtmWorldSnapshotsV121Mixin");
+                mixins.add("webctcv121.RtmRailGroupWorldV121Mixin");
+            }
         }
         if (loadedMods.contains("RecipePlusMod")) {
             mixins.add("recipeplus.BlockExSlabGlassMixin");

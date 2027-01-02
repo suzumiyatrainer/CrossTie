@@ -1,48 +1,57 @@
 package net.suzumiya.crosstie.mixins.rtm;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.render.Parts;
 import jp.ngt.rtm.render.PartsRenderer;
+import net.suzumiya.crosstie.accessors.rtm.IPartsEmptyMaterialCheck;
 import net.suzumiya.crosstie.utils.CrossTiePartsRenderContext;
 
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * {@code Parts.render()} に対するフック:
+ * {@code Parts.render()} に対する唯一の {@code HEAD}/{@code RETURN} ガード Mixin。
  * <ul>
- * <li>HEAD: {@code GL11.glPushMatrix()} +
- * {@link CrossTiePartsRenderContext#enter()}</li>
- * <li>RETURN: {@code GL11.glPopMatrix()} +
- * {@link CrossTiePartsRenderContext#exit()}</li>
+ * <li>HEAD: まずドア残像抑制・空マテリアルスキップを判定し、スキップ時は {@code glPushMatrix()} /
+ * {@link CrossTiePartsRenderContext#enter()} を呼ばずに即キャンセルする。
+ * 描画継続時のみ {@code GL11.glPushMatrix()} + {@link CrossTiePartsRenderContext#enter()} を実行する。</li>
+ * <li>RETURN: {@code GL11.glPopMatrix()} + {@link CrossTiePartsRenderContext#exit()} を実行する。</li>
  * </ul>
  *
- * <p>
- * 【注意】旧 {@code RtmPartsDisplayListBypassMixin} にあった
- * {@code GLHelper.isCompiling()} の {@code @Redirect} はここには含まない。元のバイパスは
- * {@code CrossTieMixinPlugin} で {@code isModPresent("AngelicaGlsm")}
- * を条件としていたが、実際の Angelica の mod ID は {@code "angelica"} であるため、このチェックは常に false
- * となっており、 バイパスは一度も適用されたことがなかった。<br>
- * 実行時の {@code Class.forName} 方式に変えると Angelica が検出されて全パーツが Immediate Mode
- * 描画に強制され、FPS が 165 → 20 以下まで崩壊したため削除した。
- *
- * <p>
- * 【バグ修正: ドア残像】 DisplayList コンパイル中（{@code GLHelper.isCompiling() == true}）に
- * {@code glPushMatrix}/{@code glPopMatrix} が記録されてしまうと、 後から {@code glCallList}
- * で再生したときに外側の {@code glTranslatef} による
- * ドア移動変換がリセットされ、ドアが元位置（閉じた位置）に重複描画される残像バグが発生する。 コンパイル中はフックをスキップして行列操作を
- * DisplayList に焼き込まないようにする。
+ * <p>別 Mixin が {@code Parts.render()} の {@code HEAD} で {@code ci.cancel()} を行うと、
+ * 先に実行された {@code glPushMatrix()} / {@code enter()} に対応する {@code RETURN}（{@code glPopMatrix()} / {@code exit()}）
+ * がスキップされて OpenGL 行列スタックが破壊されるため、{@code Parts.render()} のキャンセル判定はすべてここに一元化する。</p>
  */
+@SideOnly(Side.CLIENT)
 @Mixin(value = Parts.class, remap = false)
-public class RtmPartsMatrixPushMixin {
+public abstract class RtmPartsMatrixPushMixin {
+
+    @Shadow
+    public String[] objNames;
 
     /**
-     * Parts.render() の開始時: glPushMatrix() を実行し、コンテキストに通知する。
+     * Parts.render() の開始時: スキップ判定を通過した場合のみ glPushMatrix() + enter() を実行する。
      */
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void crosstie$onRenderHead(PartsRenderer<?, ?> renderer, CallbackInfo ci) {
+        // 1. 車両ドア動作中の固定ドア残像抑制（旧 PartsDoorGhostFixMixin から統合）
+        if (crosstie$shouldSuppressStaticDoorGhost()) {
+            ci.cancel();
+            return;
+        }
+        // 2. 該当マテリアル ID のポリゴンが 0 枚のパーツをスキップ（P2-R1）
+        if (this instanceof IPartsEmptyMaterialCheck
+                && ((IPartsEmptyMaterialCheck) this).crosstie$shouldSkipEmptyMaterial(renderer)) {
+            ci.cancel();
+            return;
+        }
         GL11.glPushMatrix();
         CrossTiePartsRenderContext.enter();
     }
@@ -54,5 +63,57 @@ public class RtmPartsMatrixPushMixin {
     private void crosstie$onRenderReturn(PartsRenderer<?, ?> renderer, CallbackInfo ci) {
         GL11.glPopMatrix();
         CrossTiePartsRenderContext.exit();
+    }
+
+    @Unique
+    private boolean crosstie$shouldSuppressStaticDoorGhost() {
+        Object vehicleObj = CrossTiePartsRenderContext.getCurrentVehicle();
+        if (!(vehicleObj instanceof EntityVehicleBase)) {
+            return false;
+        }
+        EntityVehicleBase<?> vehicle = (EntityVehicleBase<?>) vehicleObj;
+        if (vehicle.doorMoveL <= 0 && vehicle.doorMoveR <= 0) {
+            return false;
+        }
+        if (this.objNames == null || this.objNames.length == 0) {
+            return false;
+        }
+        if (crosstie$isAnimatedDoor(this.objNames)) {
+            return false;
+        }
+        return crosstie$containsStaticDoorName(this.objNames);
+    }
+
+    @Unique
+    private static boolean crosstie$isAnimatedDoor(String[] names) {
+        for (String name : names) {
+            if (name == null) continue;
+            String lower = name.toLowerCase().trim();
+            if (lower.equals("doorfl") || lower.equals("doorfr") || lower.equals("doorbl") || lower.equals("doorbr") ||
+                lower.equals("doorfl1") || lower.equals("doorfr1") || lower.equals("doorbl1") || lower.equals("doorbr1") ||
+                lower.equals("door_fl") || lower.equals("door_fr") || lower.equals("door_bl") || lower.equals("door_br") ||
+                lower.equals("doorl") || lower.equals("doorr") || lower.equals("door_l") || lower.equals("door_r") ||
+                lower.equals("door1") || lower.equals("door2") || lower.equals("door3") || lower.equals("door4") ||
+                lower.startsWith("doorfl") || lower.startsWith("doorfr") || lower.startsWith("doorbl") || lower.startsWith("doorbr")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Unique
+    private static boolean crosstie$containsStaticDoorName(String[] names) {
+        for (String name : names) {
+            if (name == null) continue;
+            String lower = name.toLowerCase().trim();
+            if (lower.contains("doorla_f") || lower.contains("door_close") || lower.contains("doorclose") ||
+                lower.contains("door_static") || lower.contains("doorstatic") || lower.contains("door_base") ||
+                lower.contains("door_fix") || lower.contains("doorfix") || lower.contains("door_c") ||
+                lower.contains("door_bg") || lower.contains("door_def") || lower.contains("door_closed") ||
+                lower.equals("door_0") || lower.equals("door0") || lower.contains("door_stop") || lower.contains("doorstop")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

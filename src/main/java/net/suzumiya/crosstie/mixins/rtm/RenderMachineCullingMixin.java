@@ -43,6 +43,9 @@ public abstract class RenderMachineCullingMixin {
     private boolean crosstie$recordingReadSet = false;
 
     @Unique
+    private long crosstie$profileStartNs = 0L;
+
+    @Unique
     private static double crosstie$getSimplifiedLodDistSq() {
         double dist = (double) Math.max(CrossTieConfig.machineSimplifiedLodChunks, 2) * 16.0D;
         return dist * dist;
@@ -116,6 +119,12 @@ public abstract class RenderMachineCullingMixin {
             DhWorldReadSetHook.beginRecording();
             this.crosstie$recordingReadSet = true;
         }
+
+        if (net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.sampling) {
+            this.crosstie$profileStartNs = System.nanoTime();
+        } else {
+            this.crosstie$profileStartNs = 0L;
+        }
     }
 
     @Inject(method = { "renderTileEntityAt", "func_147500_a" }, at = @At("RETURN"), remap = false)
@@ -127,6 +136,19 @@ public abstract class RenderMachineCullingMixin {
             if (tileEntity instanceof TileEntityMachineBase) {
                 DhRtmProxyRenderer.INSTANCE.onLiveReadSetRecorded((TileEntityMachineBase) tileEntity, recorded);
             }
+        }
+        long start = this.crosstie$profileStartNs;
+        if (start != 0L) {
+            this.crosstie$profileStartNs = 0L;
+            long elapsed = System.nanoTime() - start;
+            String name = "unknown";
+            if (tileEntity instanceof TileEntityMachineBase) {
+                String mn = ((TileEntityMachineBase) tileEntity).getModelName();
+                if (mn != null && !mn.isEmpty()) {
+                    name = mn;
+                }
+            }
+            net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.recordRender("Machine:" + name, elapsed);
         }
     }
 }

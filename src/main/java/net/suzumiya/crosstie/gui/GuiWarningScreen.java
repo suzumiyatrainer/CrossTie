@@ -3,6 +3,7 @@ package net.suzumiya.crosstie.gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
+import net.suzumiya.crosstie.client.ui.CrossTieUiTheme;
 import org.lwjgl.opengl.GL11;
 
 import java.util.List;
@@ -62,10 +63,10 @@ public class GuiWarningScreen extends GuiScreen {
         int panelRight = panelLeft + panelWidth;
         int panelBottom = panelTop + panelHeight;
 
-        // 半透明ダークカードパネル + 警告アクセントライン
-        drawRect(panelLeft - 1, panelTop - 1, panelRight + 1, panelBottom + 1, 0xFF4A2525);
-        drawRect(panelLeft, panelTop, panelRight, panelBottom, 0xCC16161C);
-        drawRect(panelLeft, panelTop, panelRight, panelTop + 3, 0xFFE05252);
+        // CrossTie 共通ダークカードパネル + 警告アクセントライン
+        drawRect(panelLeft - 1, panelTop - 1, panelRight + 1, panelBottom + 1, CrossTieUiTheme.ARGB_BORDER);
+        drawRect(panelLeft, panelTop, panelRight, panelBottom, CrossTieUiTheme.ARGB_BG_PANEL_TRANSLUCENT);
+        drawRect(panelLeft, panelTop, panelRight, panelTop + 3, CrossTieUiTheme.ARGB_DANGER);
 
         // 警告タイトル
         String title = I18n.format("crosstie.gui.warning.title");
@@ -78,13 +79,14 @@ public class GuiWarningScreen extends GuiScreen {
         GL11.glPopMatrix();
 
         // 区切り線
-        drawRect(panelLeft + 16, panelTop + 34, panelRight - 16, panelTop + 35, 0x55FFFFFF);
+        drawRect(panelLeft + 16, panelTop + 34, panelRight - 16, panelTop + 35,
+                CrossTieUiTheme.ARGB_ACCENT_SECONDARY_TRANSLUCENT);
 
         // 自動折り返し本文
         int startY = panelTop + 44;
         for (int i = 0; i < lines.size(); i++) {
             this.drawCenteredString(this.fontRendererObj, lines.get(i),
-                    this.width / 2, startY + i * lineStep, 0xF0F0F0);
+                    this.width / 2, startY + i * lineStep, CrossTieUiTheme.RGB_TEXT_PRIMARY);
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);

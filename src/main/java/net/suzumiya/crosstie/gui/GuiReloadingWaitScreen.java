@@ -3,6 +3,7 @@ package net.suzumiya.crosstie.gui;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
+import net.suzumiya.crosstie.client.ui.CrossTieUiTheme;
 import org.lwjgl.opengl.GL11;
 
 public class GuiReloadingWaitScreen extends GuiScreen {
@@ -26,20 +27,12 @@ public class GuiReloadingWaitScreen extends GuiScreen {
     @Override
     public void initGui() {
         this.buttonList.clear();
-        this.okButton = new GuiButton(0, this.width / 2 - 100, this.height / 2 + 50, 200, 20, I18n.format("gui.ok"));
+        this.okButton = new GuiButton(0, this.width / 2 - 100, this.height / 2 + 50, 200, 20, I18n.format("gui.done"));
         this.okButton.enabled = false;
         this.okButton.visible = false;
         this.buttonList.add(this.okButton);
-
-        new Thread(() -> {
-            try {
-                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("Model.*\\.json");
-                java.util.List<java.io.File> fileList = jp.ngt.ngtlib.io.NGTFileLoader.findFile(file -> pattern.matcher(file.getName()).matches());
-                this.totalModels = fileList.size();
-            } catch (Exception e) {
-                this.totalModels = 0;
-            }
-        }).start();
+        // 二重の NGTFileLoader.findFile スキャンを廃止（I/O 削減）
+        this.totalModels = 0;
     }
 
     @Override
@@ -47,10 +40,13 @@ public class GuiReloadingWaitScreen extends GuiScreen {
         super.updateScreen();
         if (!this.isFinished && (this.loadingThread == null || !this.loadingThread.isAlive())) {
             this.isFinished = true;
+            if (RTMReloadPacksLogic.lastReloadFailed) {
+                this.hasError = true;
+            }
             this.okButton.enabled = true;
             this.okButton.visible = true;
             
-            // Finish reloading and atomic swap on the main thread
+            // Finish reloading and atomic swap (or rollback on error) on the main thread
             net.suzumiya.crosstie.gui.RTMReloadPacksLogic.finishReloadOnMainThread();
             
             if (!this.hasError) {
@@ -117,45 +113,66 @@ public class GuiReloadingWaitScreen extends GuiScreen {
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         this.drawDefaultBackground();
-        GL11.glPushMatrix();
-        GL11.glScalef(2.0F, 2.0F, 2.0F);
+
+        int panelWidth = Math.min(320, this.width - 32);
+        int panelHeight = 104;
+        int panelLeft = (this.width - panelWidth) / 2;
+        int panelTop = this.height / 2 - 58;
+        int panelRight = panelLeft + panelWidth;
+        int panelBottom = panelTop + panelHeight;
+
+        int accentBarColor = this.hasError
+                ? CrossTieUiTheme.ARGB_DANGER
+                : CrossTieUiTheme.ARGB_ACCENT_PRIMARY;
+
+        // CrossTie 共通ダークカードパネル + アクセントバー
+        drawRect(panelLeft - 1, panelTop - 1, panelRight + 1, panelBottom + 1, CrossTieUiTheme.ARGB_BORDER);
+        drawRect(panelLeft, panelTop, panelRight, panelBottom, CrossTieUiTheme.ARGB_BG_PANEL_TRANSLUCENT);
+        drawRect(panelLeft, panelTop, panelRight, panelTop + 3, accentBarColor);
 
         String message;
-        int color = 0xFFFFFF;
+        int color;
         if (this.hasError) {
             message = I18n.format("crosstie.gui.reloadPacks.error");
-            color = 0xFF5555; // Red
+            color = CrossTieUiTheme.RGB_DANGER;
         } else if (this.isFinished) {
             message = I18n.format("crosstie.gui.reloadPacks.done");
-            color = 0x77EE99; // Soft Green
+            color = CrossTieUiTheme.RGB_ACCENT_PRIMARY;
         } else {
             message = I18n.format("crosstie.gui.reloadPacks.wait");
+            color = CrossTieUiTheme.RGB_ACCENT_SECONDARY;
         }
 
-        // Use drawString with centering manually if string is too long
+        // タイトル（パネル幅に合わせて自動スケール）
         int stringWidth = this.fontRendererObj.getStringWidth(message);
-        float scale = 1.0F;
-        if (stringWidth > this.width / 2 - 10) {
-            scale = (float) (this.width / 2 - 10) / stringWidth;
+        float maxTitleWidth = panelWidth - 28;
+        float titleScale = 1.6F;
+        if (stringWidth > 0 && stringWidth * titleScale > maxTitleWidth) {
+            titleScale = maxTitleWidth / stringWidth;
         }
 
         GL11.glPushMatrix();
-        GL11.glScalef(scale, scale, scale);
-        this.drawCenteredString(this.fontRendererObj, message, (int) ((this.width / 4) / scale),
-                (int) ((this.height / 4 - 30) / scale), color);
+        GL11.glScalef(titleScale, titleScale, 1.0F);
+        this.drawCenteredString(this.fontRendererObj, message,
+                (int) ((this.width / 2.0F) / titleScale),
+                (int) ((panelTop + 18) / titleScale),
+                color);
         GL11.glPopMatrix();
 
-        GL11.glPopMatrix();
+        // 区切り線
+        drawRect(panelLeft + 16, panelTop + 42, panelRight - 16, panelTop + 43,
+                CrossTieUiTheme.ARGB_ACCENT_SECONDARY_TRANSLUCENT);
 
         String cacheMsgKey = net.suzumiya.crosstie.gui.RTMReloadPacksLogic.currentCacheMessage;
         if (cacheMsgKey != null) {
             String cacheMsg = net.minecraft.client.resources.I18n.format(cacheMsgKey);
-            this.drawCenteredString(this.fontRendererObj, cacheMsg, this.width / 2, this.height / 2 + 10, 0xAAAAAA);
+            this.drawCenteredString(this.fontRendererObj, cacheMsg, this.width / 2, panelTop + 62,
+                    CrossTieUiTheme.RGB_TEXT_MUTED);
         } else if (!this.isFinished && this.totalModels > 0) {
-            int barWidth = Math.min(260, this.width - 40);
+            int barWidth = Math.min(260, panelWidth - 36);
             int barHeight = 12;
             int x = (this.width - barWidth) / 2;
-            int y = this.height / 2 + 8;
+            int y = panelTop + 58;
 
             float targetProgress = Math.min(1.0f, (float) this.loadedModels / this.totalModels);
             this.displayedProgress += (targetProgress - this.displayedProgress) * 0.15f;
@@ -163,25 +180,44 @@ public class GuiReloadingWaitScreen extends GuiScreen {
                 this.displayedProgress = targetProgress;
             }
 
-            drawRect(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, 0xFF445566);
-            drawRect(x, y, x + barWidth, y + barHeight, 0xFF1A1D24);
+            drawRect(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, CrossTieUiTheme.ARGB_BORDER);
+            drawRect(x, y, x + barWidth, y + barHeight, CrossTieUiTheme.ARGB_BG_DARK);
 
             int filledWidth = (int) (barWidth * this.displayedProgress);
             if (filledWidth > 0) {
-                this.drawGradientRect(x, y, x + filledWidth, y + barHeight, 0xFF7FD4E6, 0xFF4CA8C2);
+                this.drawGradientRect(x, y, x + filledWidth, y + barHeight,
+                        CrossTieUiTheme.ARGB_ACCENT_SECONDARY, CrossTieUiTheme.ARGB_ACCENT_PRIMARY);
             }
 
             int shownLoaded = Math.min(this.loadedModels, this.totalModels);
             String pctStr = String.format("%.1f", targetProgress * 100.0f);
             String progressText = I18n.format("crosstie.gui.reloadPacks.progress", shownLoaded, this.totalModels, pctStr);
-            this.drawCenteredString(this.fontRendererObj, progressText, this.width / 2, y + barHeight + 6, 0xE8EEF2);
+            this.drawCenteredString(this.fontRendererObj, progressText, this.width / 2, y + barHeight + 7,
+                    CrossTieUiTheme.RGB_TEXT_PRIMARY);
+        } else if (this.isFinished) {
+            String subInfo;
+            if (this.hasError) {
+                subInfo = I18n.format("crosstie.gui.reloadPacks.rolled_back");
+            } else if (RTMReloadPacksLogic.lastReloadMode == RTMReloadPacksLogic.ReloadMode.NO_CHANGES) {
+                subInfo = I18n.format("crosstie.gui.reloadPacks.no_changes", RTMReloadPacksLogic.lastElapsedMs);
+            } else if (RTMReloadPacksLogic.lastReloadMode == RTMReloadPacksLogic.ReloadMode.DIFFERENTIAL) {
+                subInfo = I18n.format("crosstie.gui.reloadPacks.done_diff",
+                        RTMReloadPacksLogic.lastChangedPackCount,
+                        RTMReloadPacksLogic.lastReloadedModelCount,
+                        String.format("%.2f", RTMReloadPacksLogic.lastElapsedMs / 1000.0));
+            } else {
+                subInfo = I18n.format("crosstie.gui.reloadPacks.done_full",
+                        String.format("%.2f", RTMReloadPacksLogic.lastElapsedMs / 1000.0));
+            }
+            this.drawCenteredString(this.fontRendererObj, subInfo, this.width / 2, panelTop + 62,
+                    this.hasError ? CrossTieUiTheme.RGB_DANGER : CrossTieUiTheme.RGB_TEXT_PRIMARY);
         } else if (!this.isFinished && this.totalModels == -1) {
             String calculatingText = I18n.format("crosstie.gui.reloadPacks.calculating");
-            this.drawCenteredString(this.fontRendererObj, calculatingText, this.width / 2, this.height / 2 + 10, 0xAAAAAA);
+            this.drawCenteredString(this.fontRendererObj, calculatingText, this.width / 2, panelTop + 62,
+                    CrossTieUiTheme.RGB_TEXT_MUTED);
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
-
     }
 
     @Override
@@ -192,11 +228,8 @@ public class GuiReloadingWaitScreen extends GuiScreen {
     }
 
     private void finishAndReturnToMainMenu() {
-        if (!this.hasError) {
-            reloadRTMTexturesFast();
-        }
+        // テクスチャ再アップロードは finishReloadOnMainThread() 内で差分実行済み・不要な System.gc() も廃止
         this.mc.displayGuiScreen(new net.minecraft.client.gui.GuiMainMenu());
-        System.gc();
     }
 
     @SuppressWarnings("unchecked")

@@ -101,5 +101,6 @@ public class ModelPackManagerReloadMixin {
         net.suzumiya.crosstie.client.weather.VehicleModelHeightMap.clearCache();
         net.suzumiya.crosstie.client.dh.DhFarEntityManager.INSTANCE.clearAll();
         net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer.INSTANCE.clearGlResources();
+        net.suzumiya.crosstie.client.script.ScriptInitSafetyAnalyzer.clearCache();
     }
 }

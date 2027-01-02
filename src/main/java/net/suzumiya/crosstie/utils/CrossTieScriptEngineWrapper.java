@@ -1,5 +1,7 @@
 package net.suzumiya.crosstie.utils;
 
+import net.suzumiya.crosstie.script.ScriptOriginMeta;
+
 import javax.script.Bindings;
 import javax.script.Invocable;
 import javax.script.ScriptContext;
@@ -27,6 +29,9 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     private final ScriptContext context;
     private final Set<String> missingFunctions =
             Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private final Set<String> presentFunctions =
+            Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private ScriptOriginMeta originMeta;
 
     public CrossTieScriptEngineWrapper(ScriptEngine realEngine, ScriptContext context) {
         this.realEngine = realEngine;
@@ -34,15 +39,26 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
         this.context = context;
     }
 
+    public ScriptOriginMeta getOriginMeta() {
+        return this.originMeta;
+    }
+
+    public void setOriginMeta(ScriptOriginMeta originMeta) {
+        this.originMeta = originMeta;
+    }
+
     @Override
     public Object invokeFunction(String name, Object... args) throws ScriptException, NoSuchMethodException {
         if (name == null || this.missingFunctions.contains(name)) {
             return null;
         }
-        Bindings bindings = this.context.getBindings(ScriptContext.ENGINE_SCOPE);
-        if (bindings == null || bindings.get(name) == null) {
-            this.missingFunctions.add(name);
-            return null;
+        if (!this.presentFunctions.contains(name)) {
+            Bindings bindings = this.context.getBindings(ScriptContext.ENGINE_SCOPE);
+            if (bindings == null || bindings.get(name) == null) {
+                this.missingFunctions.add(name);
+                return null;
+            }
+            this.presentFunctions.add(name);
         }
         if (this.realInvocable == null) {
             throw new UnsupportedOperationException("Underlying ScriptEngine is not Invocable");
@@ -87,6 +103,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(String script) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             ScriptContext oldContext = this.realEngine.getContext();
             try {
@@ -101,6 +118,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(Reader reader) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             ScriptContext oldContext = this.realEngine.getContext();
             try {
@@ -115,6 +133,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(String script, ScriptContext ctx) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             return this.realEngine.eval(script, ctx);
         }
@@ -123,6 +142,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(Reader reader, ScriptContext ctx) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             return this.realEngine.eval(reader, ctx);
         }
@@ -131,6 +151,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(String script, Bindings n) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             return this.realEngine.eval(script, n);
         }
@@ -139,6 +160,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public Object eval(Reader reader, Bindings n) throws ScriptException {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         synchronized (this.realEngine) {
             return this.realEngine.eval(reader, n);
         }
@@ -148,6 +170,9 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     public void put(String key, Object value) {
         if (key != null) {
             this.missingFunctions.remove(key);
+            if (value == null) {
+                this.presentFunctions.remove(key);
+            }
         }
         this.context.getBindings(ScriptContext.ENGINE_SCOPE).put(key, value);
     }
@@ -165,6 +190,7 @@ public final class CrossTieScriptEngineWrapper implements ScriptEngine, Invocabl
     @Override
     public void setBindings(Bindings bindings, int scope) {
         this.missingFunctions.clear();
+        this.presentFunctions.clear();
         this.context.setBindings(bindings, scope);
     }
 

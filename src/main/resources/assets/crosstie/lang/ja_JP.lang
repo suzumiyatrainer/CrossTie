@@ -1,10 +1,17 @@
-crosstie.command.usage=使い方: /crosstie <cfgr|undo> (エイリアス: /ct)
+crosstie.command.usage=使い方: /crosstie <cfgr|undo|packcheck|profile> (エイリアス: /ct)
 crosstie.command.unknown=不明なサブコマンドです。
 crosstie.command.cfgr.success=Config を再読み込みしました。
 crosstie.command.cfgr.restart_note=一部の変更は再起動が必要です。Minecraft を再起動してすべての変更を適用してください。
 crosstie.command.undo.player_only=このコマンドはプレイヤーからのみ実行できます。
 crosstie.command.undo.no_mcte=MCTE が導入されていないため実行できません。
 crosstie.command.undo.empty=Undo 可能な直前の MCTE 操作がありません。
+crosstie.command.packcheck.usage=使い方: /crosstie packcheck [duplicates|memory]
+crosstie.command.packcheck.started=モデルパックの静的診断を非同期で開始しました...
+crosstie.command.packcheck.already_running=モデルパック診断はすでに実行中です。完了をお待ちください。
+crosstie.command.profile.usage=使い方: /crosstie profile [秒数(1-30)|stop]
+crosstie.command.profile.started=RTM 描画・JS 負荷プロファイリングを %s 秒間開始しました... (/ct profile stop で即時終了)
+crosstie.command.profile.already_running=プロファイリングはすでに実行中です。/ct profile stop で終了できます。
+crosstie.command.profile.not_running=現在プロファイリングは実行されていません。
 
 crosstie.gui.warning.title=警告
 crosstie.gui.reloadPacks.warn_in_world=現在ワールドまたはサーバーに参加中です。リロードを安全に行うため、一度切断してタイトル画面に戻ってください。
@@ -41,6 +48,15 @@ crosstie.wire.removed=ワイヤーを削除しました (%s, %s, %s) ⇔ (%s, %s
 crosstie.wire.not_found=選択した碍子間にワイヤー接続が見つかりませんでした。
 crosstie.wire.disabled=このサーバーではワイヤー高速削除が無効です。
 crosstie.wire.too_far=対象の碍子が遠すぎます。
+crosstie.wire.hand_or_wire_only=ワイヤ操作は素手（削除）またはワイヤアイテム（置換・接続）のみ実行できます。
+crosstie.wire.status_delete=[削除] %sチェーン / %s個の碍子を選択 - キー+左クリックで実行
+crosstie.wire.status_replace=[置換・接続: %s] %sチェーン / %s個の碍子を選択 - キー+左クリックで実行
+crosstie.wire.no_target_pairs=実行できる対象がありません（2個以上の碍子を選択してください）。
+crosstie.wire.batch_sent=%s個の碍子のワイヤ操作要求を送信しました...
+crosstie.wire.batch_deleted=ワイヤ一括削除 完了 (碍子数): 成功 %s / スキップ %s / 失敗 %s
+crosstie.wire.batch_applied=ワイヤ一括適用 (%s) 完了 (碍子数): 成功 %s / スキップ %s / 失敗 %s
+crosstie.wire.invalid_request=無効なワイヤ操作リクエストです。
+crosstie.wire.invalid_model=無効なワイヤモデル名です: %s
 
 crosstie.mcte.progress=%s 進捗: %s%% (%s/%s)
 crosstie.mcte.complete=%s 完了: 100%% (%s/%s)
@@ -57,8 +73,10 @@ crosstie.config.title=CrossTie 設定
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=ワイヤー削除 (2点指定)
+key.crosstie.wire_utils=ワイヤ操作 (右クリ選択 / 左クリ実行)
+key.crosstie.rail_info_hud=レール情報 HUD 表示切替 / ホールド
 
-crosstie.config.rtm=RTM
+crosstie.config.rtm=RTM ユーティリティ
 crosstie.config.rtm.tooltip=RTM のモデルパック再読み込みなどの管理機能です。
 crosstie.config.rtm.reloadPacks=パックのリロード
 crosstie.config.rtm.reloadPacks.tooltip=導入されている全ての RTM モデルパックを再読み込みします。
@@ -100,7 +118,9 @@ crosstie.config.enableSoundDebug=サウンドデバッグログ
 crosstie.config.enableSoundDebug.tooltip=車内放送などサウンド系 API のデバッグログを出力します。
 
 crosstie.config.enableWireFastRemove=ワイヤー高速削除
-crosstie.config.enableWireFastRemove.tooltip=R キーと右クリックで 2 点間のワイヤーを一括削除します。
+crosstie.config.enableWireFastRemove.tooltip=ワイヤ操作キー＋右クリックで選択、＋左クリックで一括削除・置換・接続します。
+crosstie.config.wireUtilsMaxDistance=ワイヤ操作 最大距離 (m)
+crosstie.config.wireUtilsMaxDistance.tooltip=サーバー側で許可するワイヤ一括操作の最大距離（ブロック単位）。
 crosstie.config.standingRoomEnabled=[WIP] 列車屋根上への立ち乗り追従
 crosstie.config.standingRoomEnabled.tooltip=開発中(WIP)のため、有効化しても現状機能しません。
 crosstie.config.enableCustomTitleScreen=[WIP] カスタムタイトル画面
@@ -109,12 +129,49 @@ crosstie.config.preventRainInVehicle=車内への雨・雪侵入防止
 crosstie.config.preventRainInVehicle.tooltip=車両のモデル面で雨・雪・パーティクルの車内侵入を防ぎます。
 crosstie.config.enableVehicleRollFollow=車両ロール視点追従
 crosstie.config.enableVehicleRollFollow.tooltip=車両のカントや傾きに合わせてプレイヤーの視点を傾けます。
+crosstie.config.enableVehicleInteriorPlayerLight=特殊発光車両の乗客発光同期
+crosstie.config.enableVehicleInteriorPlayerLight.tooltip=特殊発光（lightテクスチャ）や車内灯が点灯中の車両に乗車・立ち乗りしているプレイヤーやモブの明るさを同期補正します。
+crosstie.config.vehicleInteriorPlayerLightLevel=特殊発光車両の乗客最低ブロック輝度
+crosstie.config.vehicleInteriorPlayerLightLevel.tooltip=点灯中の車両内にいる乗客へ保証するブロックライトレベル（0〜15、既定: 14）。
 crosstie.config.enableTrainMinimalChunkLoader=列車最小限チャンクローダー
 crosstie.config.enableTrainMinimalChunkLoader.tooltip=車両周囲 +3 ブロックのみ読込み長編成の台車消失を防ぎます。
 crosstie.config.enableSoundPreload=サウンド事前キャッシュ
 crosstie.config.enableSoundPreload.tooltip=ドア音やチャイムを事前読込みして初回再生ラグを解消します。
 crosstie.config.enableGlassConnectedTextures=ガラスの隣接結合 (CTM)
 crosstie.config.enableGlassConnectedTextures.tooltip=ガラス系ブロックの隣接結合を有効化します(GUI 終了時に自動反映)。
+crosstie.config.railInfoHudMode=レール情報 HUD 表示モード
+crosstie.config.railInfoHudMode.tooltip=左クリックで順送り、右クリックで巻き戻しできます。
+crosstie.config.railInfoHudMode.crowbar=バールを持っている時(デフォルト)
+crosstie.config.railInfoHudMode.rail_or_marker=レールやマーカーを持っている時
+crosstie.config.railInfoHudMode.always=常に表示
+crosstie.config.railInfoHudMode.toggle=トグル(要操作設定)
+crosstie.config.railInfoHudMode.push=プッシュ(要操作設定)
+crosstie.config.railInfoHudMode.off=オフ
+crosstie.config.railInfoHudGaugeMm=レール情報 HUD 基準軌間 (mm)
+crosstie.config.railInfoHudGaugeMm.tooltip=カント高さ (mm) の近似換算に使う軌間 (例: 762 / 1000 / 1067 / 1372 / 1435)。
+crosstie.config.enableScriptCrashReport=JS クラッシュレポート自動生成
+crosstie.config.enableScriptCrashReport.tooltip=RTM / ATSAssistMod の JS エラー原因と修正方法を CrossTie/ScriptCrashReport へ出力します。
+crosstie.config.scriptCrashReportChatNotify=JS レポート チャット通知
+crosstie.config.scriptCrashReportChatNotify.tooltip=レポート保存時にワンクリック（VSCode 最優先）で開ける通知を表示します。
+crosstie.config.scriptCrashReportShareScope=サーバー JS エラー共有範囲
+crosstie.config.scriptCrashReportShareScope.tooltip=サーバー側 JS エラーの共有対象です。
+crosstie.config.scriptCrashReportShareScope.author_and_op=作者と OP
+crosstie.config.scriptCrashReportShareScope.op_only=OP のみ
+crosstie.config.scriptCrashReportShareScope.all=全員
+crosstie.config.scriptCrashReportShareScope.none=共有しない
+crosstie.config.value.true=オン
+crosstie.config.value.false=オフ
+crosstie.config.enableModelPackCrashReport=モデルパック診断レポート出力
+crosstie.config.enableModelPackCrashReport.tooltip=RTM の JSON 構文エラー・3D モデル欠落/書式異常・ModelPackException を CrossTie/ModelPackCrashReport へ自動出力します。
+crosstie.config.modelPackReportAutoOpenOnCrash=起動クラッシュ時のレポート自動起動
+crosstie.config.modelPackReportAutoOpenOnCrash.tooltip=起動時のモデルパッククラッシュ時に VSCode（最優先）または既定のテキストエディタで診断レポートを自動で開きます（1セッション最大1回）。
+crosstie.config.enableMissingTextureReport=Missing Texture 診断レポート
+crosstie.config.enableMissingTextureReport.tooltip=描画時に RTM 関連のテクスチャ (.png) 欠落を検出した際、参照元モデル名付きでセッションレポートへ記録しチャット通知します。
+crosstie.config.enableEnhancedDataMapEditor=リアルタイム DataMap 操作ウィンドウ
+crosstie.config.enableEnhancedDataMapEditor.tooltip=RTM 既存の DataMapEditor 呼び出しを、最前面固定・リサイズ対応・複数ウィンドウ対応のリアルタイム監視＆直接操作ウィンドウへ置き換えます。
+crosstie.config.dataMapRefreshIntervalTicks=DataMap 更新間隔 (tick)
+crosstie.config.dataMapRefreshIntervalTicks.tooltip=リアルタイム DataMap ウィンドウの更新間隔(既定: 4 tick = 秒間 5 回)。
+crosstie.script_report.not_found=指定された JS クラッシュレポートが見つからないか期限切れです。
 
 crosstie.config.farProxyEnabled=DH 遠景プロキシ描画
 crosstie.config.farProxyEnabled.tooltip=Distant Horizons 遠景に RTM 設備を軽量プロキシ描画します。
@@ -164,6 +221,8 @@ crosstie.config.enableServerMemoryOptimizer=サーバーメモリ最適化
 crosstie.config.enableServerMemoryOptimizer.tooltip=休眠チャンクや不要キャッシュを定期整理しメモリ枯渇を防ぎます。
 crosstie.config.dormantChunkCacheLimit=休眠チャンクキャッシュ上限
 crosstie.config.dormantChunkCacheLimit.tooltip=Forge 休眠チャンクキャッシュの最大保持数を設定します(0 で無効)。
+crosstie.config.autoSaveIntervalTicks=自動保存周期 (tick)
+crosstie.config.autoSaveIntervalTicks.tooltip=/save-on 有効時の自動保存間隔(20 tick = 1秒。バニラ 900=45秒 / 既定 6000=5分 / 12000=10分)。Hodgepodge に同機能が実装されている環境では Hodgepodge 側を優先します。
 
 crosstie.config.fixAngelicaCloudRendering=Angelica 雲二重描画の修正
 crosstie.config.fixAngelicaCloudRendering.tooltip=Angelica シェーダー有効時のバニラ雲の二重描画を修正します。
@@ -188,3 +247,239 @@ crosstie.config.fixRtmOccludedLighting.tooltip=ブロックに埋まった RTM �
 
 fml.configgui.tooltip.default=[初期値: %s]
 fml.configgui.tooltip.defaultNumeric=[範囲: %s ～ %s, 初期値: %s]
+
+# B-8 / B-9: Model & Texture GUI Favorites / History / Tooltip
+crosstie.gui.modelSelect.tab.all=すべて
+crosstie.gui.modelSelect.tab.fav=お気に入り
+crosstie.gui.modelSelect.tab.recent=履歴
+crosstie.gui.modelSelect.emptyFav=お気に入りがありません（右クリックで登録）
+crosstie.gui.modelSelect.emptyRecent=最近使った履歴がありません
+crosstie.gui.textureTip.size2d=サイズ: %s × %s m
+crosstie.gui.textureTip.size3d=サイズ: %s × %s × %s m
+crosstie.gui.textureTip.animFrames=アニメ: %sフレーム (%s tick)
+crosstie.gui.textureTip.staticFrame=静止画 (1フレーム)
+crosstie.gui.textureTip.backLabel=裏面: %s
+crosstie.gui.textureTip.back.same=表裏同一
+crosstie.gui.textureTip.back.different=表裏別
+crosstie.gui.textureTip.back.none=裏面なし
+crosstie.gui.textureTip.light.always=常時発光 (Lv.%s)
+crosstie.gui.textureTip.light.rs=RS連動発光 (Lv.%s)
+crosstie.gui.textureTip.light.blink=ランダム点滅
+crosstie.gui.textureTip.flagRes=メッシュ解像度: %s × %s
+crosstie.gui.textureTip.rrsType=種別: 線路標識 (RRS)
+crosstie.gui.textureTip.path=パス: %s
+crosstie.gui.textureTip.hintFav=右クリック: お気に入り登録
+crosstie.gui.textureTip.hintUnfav=右クリック: お気に入り解除
+crosstie.config.enableModelGuiFavoritesAndHistory=モデル・看板GUIお気に入り＆履歴
+crosstie.config.enableModelGuiFavoritesAndHistory.tooltip=モデル・看板選択GUIに右クリックお気に入り登録と最近使った履歴タブを追加します。
+crosstie.config.modelGuiHistoryLimit=GUI履歴保持上限
+crosstie.config.modelGuiHistoryLimit.tooltip=カテゴリごとに保存する最近使った履歴の最大件数です。
+crosstie.config.enableTextureGuiTooltip=看板・旗GUI実寸ツールチップ
+crosstie.config.enableTextureGuiTooltip.tooltip=看板・旗・線路標識GUIでホバー時に実寸・フレーム数・元パスを表示します。
+
+# B-7: Wiring & Wireless Connection Visualization Overlay
+key.crosstie.wiring_overlay=配線・ワイヤレス接続可視化
+crosstie.hud.wiring.channel=ch:%s
+crosstie.hud.wiring.wirelessPeers=無線リンク: %s箇所 (%sm～%sm)
+crosstie.hud.wiring.wirelessNone=無線リンク: なし
+crosstie.hud.wiring.stats=配線網: %sノード (WIRE %s / DIRECT %s)
+crosstie.hud.wiring.limit=(上限到達)
+crosstie.config.wiringOverlayMode=配線・ワイヤレス接続可視化モード
+crosstie.config.wiringOverlayMode.tooltip=視線先のWIRE/DIRECT/SC_Wireless接続を3Dライン表示する条件を切り替えます（右クリックで逆順）。
+crosstie.config.wiringOverlayMode.crowbar_or_wire=バール・配線道具所持時(デフォルト)
+crosstie.config.wiringOverlayMode.crowbar=バール所持時のみ
+crosstie.config.wiringOverlayMode.toggle=トグル(要操作設定)
+crosstie.config.wiringOverlayMode.push=プッシュ(要操作設定)
+crosstie.config.wiringOverlayMode.off=オフ
+crosstie.config.wiringOverlayThroughWalls=配線可視化の壁透視描画
+crosstie.config.wiringOverlayThroughWalls.tooltip=壁裏の配線も半透明で透視描画（2パス描画）します。
+crosstie.config.wiringOverlayMaxHops=配線可視化 最大ホップ数
+crosstie.config.wiringOverlayMaxHops.tooltip=配線接続を遡る最大ホップ数です。
+crosstie.config.wiringOverlayMaxNodes=配線可視化 最大ノード数
+crosstie.config.wiringOverlayMaxNodes.tooltip=1回に可視化する最大配線ノード数です。
+
+# B-6: Object Pipette & Air Right-Click Texture Selection
+crosstie.pipette.copied=スポイト取得
+crosstie.pipette.hint=スポイト
+crosstie.tooltip.pipette.texture=テクスチャ: %s
+crosstie.tooltip.pipette.offset=配置: off(%s, %s, %s) rot(%s/%s/%s)
+crosstie.tooltip.pipette.sc=変換器: s0=%s / s1=%s
+crosstie.config.enableObjectPipette=RTM設置物スポイト（ホイールクリック）
+crosstie.config.enableObjectPipette.tooltip=ホイールクリックでRTM全モデル・テクスチャ分岐対象の設定を取得します（Ctrl併用でオフセット・回転込み）。
+crosstie.config.pipetteAllowSurvivalCopyToHeld=サバイバル手持ち転写を許可
+crosstie.config.pipetteAllowSurvivalCopyToHeld.tooltip=サバイバル時、新規生成はせず手持ちの同種アイテムへ設定転写のみ許可します。
+crosstie.config.enableTextureItemAirSelect=看板・旗・停止位置目標の空中右クリ選択
+crosstie.config.enableTextureItemAirSelect.tooltip=看板・旗・線路標識を手に持って空中右クリックするとテクスチャ選択GUIを開けます。
+
+# F-1: DH Far Light & Signal Glow Boost
+crosstie.config.farLightBoostEnabled=DH遠景ライト・信号現示ブースト
+crosstie.config.farLightBoostEnabled.tooltip=DH遠景の前照灯・尾灯・信号現示を距離適応ビルボードグロウで遠くから視認しやすくします。
+crosstie.config.farLightBoostNightOnly=夜間のみライトブースト
+crosstie.config.farLightBoostNightOnly.tooltip=有効にすると薄暮・夜間のみ遠方グロウを表示します（無効時は昼間も控えめに表示）。
+crosstie.config.farLightBoostIntensity=遠景ライトブースト強度(%)
+crosstie.config.farLightBoostIntensity.tooltip=遠景グロウの明るさ倍率です（25〜200%）。
+crosstie.config.farLightBoostMaxDist=遠景ライトブースト最大距離
+crosstie.config.farLightBoostMaxDist.tooltip=遠景グロウを描画する最大距離（ブロック）です。
+
+# E-2: WebCTC 1.2.1+ Optimization
+crosstie.config.enableWebCtc121Optimization=WebCTC 1.2.1+ 最適化
+crosstie.config.enableWebCtc121Optimization.tooltip=WebCTC 1.2.1+のレール・信号差分スナップショットおよび在線判定高速化を有効にします。
+
+# D-3 / D-6 Unified Reload Engine
+key.crosstie.hot_reload_model=視線先モデル単体ホットリロード
+crosstie.hotreload.no_target=視線先にホットリロード対象の RTM モデルがありません
+crosstie.hotreload.done=ホットリロード完了: %s (JS:%s / Tex:%s, %sms)
+crosstie.hotreload.js_failed=JS リロード失敗（旧状態を維持・診断レポート出力）: %s (Tex:%s, %sms)
+crosstie.gui.reloadPacks.confirm_diff=変更されたモデルパックのみ差分リロードしますか？ (Shift+クリックで強制フル)
+crosstie.gui.reloadPacks.confirm_full=すべてのモデルパックをフルリロードしますか？
+crosstie.gui.reloadPacks.no_changes=変更されたモデルパックはありませんでした (%sms)
+crosstie.gui.reloadPacks.done_diff=差分リロード完了: %sパック / %sモデル (%s秒)
+crosstie.gui.reloadPacks.done_full=フルリロード完了 (%s秒)
+crosstie.gui.reloadPacks.rolled_back=エラーを検出したため直前の正常状態へロールバックしました
+crosstie.config.preferDifferentialPackReload=差分リロードを優先
+crosstie.config.preferDifferentialPackReload.tooltip=変更パックのみ高速再読込します（Shift+クリックで全再読込）。
+crosstie.config.enableSingleModelHotReload=視線先モデル単体ホットリロード
+crosstie.config.enableSingleModelHotReload.tooltip=専用キーで視線先1モデルのJSとテクスチャを再読込します。
+
+
+# CrossTie Mod Update Checker
+crosstie.update.mod.available=CrossTie 本体の新しいバージョンが公開されています: %s -> %s
+crosstie.update.mod.open_releases=[リリースページを開く]
+crosstie.config.enableModUpdateChecker=CrossTie 本体更新チェック
+crosstie.config.enableModUpdateChecker.tooltip=GitHub Releases を監視し、CrossTie 本体の新しいリリースがあれば参加時に通知します。
+crosstie.config.modUpdateIncludePrereleases=プレリリース版も通知対象に含める
+crosstie.config.modUpdateIncludePrereleases.tooltip=Beta や RC などのプレリリース版も更新通知の対象に含めます。
+
+
+# D-9: モデルパック管理 (CrossTiePackManager)
+crosstie.config.rtm.packManager=モデルパック管理 (PackManager)
+crosstie.config.enablePackUpdateChecker=モデルパック更新チェック
+crosstie.config.enablePackUpdateChecker.tooltip=対応パックの更新を非同期で確認します。
+crosstie.config.packUpdateNotifyOnJoin=参加時のパック更新チャット通知
+crosstie.config.packUpdateNotifyOnJoin.tooltip=参加時に更新件数を1通だけ通知します。
+crosstie.config.packManagerAutoDiffReloadOnClose=PackManager 終了時の自動差分リロード
+crosstie.config.packManagerAutoDiffReloadOnClose.tooltip=管理画面を閉じると裏で差分リロードします。
+crosstie.config.packManagerViewMode=PackManager 初期表示モード
+crosstie.config.packManagerViewMode.tooltip=管理画面の初期表示形式を切り替えます。
+crosstie.config.packManagerViewMode.grid=グリッド
+crosstie.config.packManagerViewMode.list=リスト
+crosstie.config.packUpdateServerCheckIntervalMinutes=サーバー定期パック更新チェック間隔 (分)
+crosstie.config.packUpdateServerCheckIntervalMinutes.tooltip=サーバー側でモデルパックの更新を定期チェックする間隔（分、既定 360 = 6時間、0 で無効）。
+crosstie.packmanager.title=CrossTie モデルパック管理
+crosstie.packmanager.checking=確認中...
+crosstie.packmanager.btn_refresh=再チェック
+crosstie.packmanager.btn_download=ダウンロードを開く
+crosstie.packmanager.btn_homepage=配布ページ
+crosstie.packmanager.btn_copy_url=URLコピー
+crosstie.packmanager.btn_mute=この更新をミュート
+crosstie.packmanager.btn_unmute=ミュート解除
+crosstie.packmanager.btn_copy_template=JSONひな形コピー
+crosstie.packmanager.refreshing=パック一覧を再スキャン・更新チェック中...
+crosstie.packmanager.muted=このバージョンの更新通知をミュートしました
+crosstie.packmanager.unmuted=ミュートを解除しました
+crosstie.packmanager.template_copied=CrossTiePackManager.json のひな形をクリップボードにコピーしました
+crosstie.packmanager.scope_local=ローカル
+crosstie.packmanager.scope_server=サーバー
+crosstie.packmanager.scope_mismatch=不一致 (%d)
+crosstie.packmanager.tab_all=すべて (%d)
+crosstie.packmanager.tab_updates=更新あり (%d)
+crosstie.packmanager.tab_managed=対応済 (%d)
+crosstie.packmanager.search_hint=検索 (名前 / 作者 / ファイル名)...
+crosstie.packmanager.loading_server=サーバーのパック一覧を取得しています...
+crosstie.packmanager.empty=表示できるモデルパックがありません
+crosstie.packmanager.select_hint=左の一覧からモデルパックを選択してください
+crosstie.packmanager.author=作者: %s
+crosstie.packmanager.model_count=収録モデル数: %d
+crosstie.packmanager.modified=最終更新: %s
+crosstie.packmanager.dep_warning=依存パックの不足またはバージョン不一致があります:
+crosstie.packmanager.changelog=更新内容 (Changelog):
+crosstie.packmanager.description=説明:
+crosstie.packmanager.status_update=更新あり
+crosstie.packmanager.status_latest=最新
+crosstie.packmanager.status_error=取得エラー
+crosstie.packmanager.tooltip_hint=クリックで詳細を表示
+crosstie.packmanager.tooltip_hint_update=クリックで詳細・ダウンロードリンクを表示
+crosstie.packmanager.badge_update=更新
+crosstie.packmanager.badge_missing=未導入
+crosstie.packmanager.badge_mismatch=版不一致
+crosstie.packmanager.badge_dep=依存警告
+crosstie.packmanager.badge_latest=最新
+crosstie.packmanager.parity_match=サーバーと一致
+crosstie.packmanager.parity_mismatch=不一致 (サーバー: %s / ローカル: %s)
+crosstie.packmanager.parity_server_only=サーバーのみに存在 (未導入)
+crosstie.packmanager.parity_client_only=クライアントのみに存在
+crosstie.packmanager.view_grid=グリッド
+crosstie.packmanager.view_list=リスト
+crosstie.packmanager.bg_reload_done=バックグラウンド差分リロード完了: 更新 %d 件 / 新規 %d 件 (%dms)
+crosstie.packmanager.bg_reload_need_title=パックの変更を検出しました。タイトル画面の「モデルパック再読み込み」または再起動で完全に反映されます。
+crosstie.packmanager.join_notify=モデルパックの更新が %d 件見つかりました。
+crosstie.packmanager.open_gui_btn=[管理画面を開く]
+crosstie.packmanager.open_gui_hover=クリックして CrossTie モデルパック管理画面を開きます (/ctpm)
+crosstie.packmanager.cmd.check_started=モデルパックのスキャンおよび更新チェックを開始しました...
+crosstie.packmanager.cmd.check_done=モデルパック確認完了: 全 %d パック中 %d 件の更新が見つかりました。
+
+# Top-5 Performance Optimizations
+crosstie.config.category.performance.model_loading=モデル読込最適化
+crosstie.config.category.performance.model_loading.tooltip=キャッシュモデルのメモリ削減とスクリプト初期化の高速化設定です。
+crosstie.config.category.performance.rendering=描画最適化
+crosstie.config.category.performance.rendering.tooltip=Angelica バッチ保護回避や libspng テクスチャ直接デコード等の描画最適化です。
+crosstie.config.enableCachedModelVertexInterning=キャッシュモデル頂点・UVインターン共有
+crosstie.config.enableCachedModelVertexInterning.tooltip=KaizPatchX キャッシュモデルのデシリアライズ時に同一頂点・法線・UV インスタンスを共有し、ヒープ消費量と GC 負荷を削減します。
+crosstie.config.enableScriptInitFastPath=モデル非接触スクリプト初期化高速化
+crosstie.config.enableScriptInitFastPath.tooltip=モデル構造へ接触しない RTM 描画スクリプトの初期化時に、不要なディープコピー・署名計算・共有モデル同期復元を省略します。
+crosstie.config.enableAngelicaBatchGuardFix=Angelica バッチ早期フラッシュ回避
+crosstie.config.enableAngelicaBatchGuardFix.tooltip=Angelica 環境で冗長な enableLightmap / glTexEnvf による BatchStateGuard 早期バッチフラッシュを回避します。
+crosstie.config.enableLibspngTextureDecode=libspng テクスチャ高速デコード
+crosstie.config.enableLibspngTextureDecode.tooltip=lwjgl3ify 環境で libspng を用いた RTM テクスチャの高速直接デコード＆ゼロコピー GL アップロードを有効にします。
+crosstie.config.enableCoarseToFineBogieSearch=台車追従 2段階探索・ゼロアロケーション化
+crosstie.config.enableCoarseToFineBogieSearch.tooltip=台車追従・レール探索を 2 段階探索（粗→密）＋ゼロアロケーション化し、サーバー Tick 負荷と GC 圧を削減します。
+
+
+# PackManager Context Menu, Disable/Delete & Confirm Dialog
+crosstie.config.packManagerConfirmMode=PackManager 確認ダイアログ
+crosstie.config.packManagerConfirmMode.tooltip=パック操作時の確認画面の表示条件を切り替えます。
+crosstie.config.packManagerConfirmMode.destructive_only=無効化・削除のみ
+crosstie.config.packManagerConfirmMode.all=すべて確認
+crosstie.config.packManagerConfirmMode.none=表示しない
+crosstie.packmanager.ctx_reveal=フォルダで表示
+crosstie.packmanager.ctx_disable=無効化
+crosstie.packmanager.ctx_enable=有効化
+crosstie.packmanager.ctx_delete=削除
+crosstie.packmanager.badge_disabled=無効
+crosstie.packmanager.badge_pending=再起動で反映
+crosstie.packmanager.confirm_disable_title=パックを無効化しますか？
+crosstie.packmanager.confirm_enable_title=パックを有効化しますか？
+crosstie.packmanager.confirm_delete_title=パックを削除しますか？
+crosstie.packmanager.confirm_action_title=操作を実行しますか？
+crosstie.packmanager.confirm_disable_zip_desc=拡張子に .disabled を付けて読み込み対象から外します。
+crosstie.packmanager.confirm_disable_dir_desc=CrossTie/disabled_packs へ退避して読み込み対象から外します。
+crosstie.packmanager.confirm_enable_desc=元の場所へ復元し、再度読み込み対象にします。
+crosstie.packmanager.confirm_delete_trash_desc=このパックを OS のゴミ箱へ移動します。
+crosstie.packmanager.confirm_delete_perm_desc=このパックを完全に削除します（元に戻せません）。
+crosstie.packmanager.confirm_generic_desc=選択したパックに対して操作を実行します。
+crosstie.packmanager.confirm_dont_ask=次回から確認しない
+crosstie.packmanager.toast_disabled=パックを無効化しました
+crosstie.packmanager.toast_enabled=パックを有効化しました
+crosstie.packmanager.toast_trashed=パックをゴミ箱へ移動しました
+crosstie.packmanager.toast_deleted=パックを削除しました
+crosstie.packmanager.toast_pending_restart=使用中のため次回起動時に自動適用されます
+crosstie.packmanager.toast_conflict=同名のファイルがすでに存在します: %s
+crosstie.packmanager.toast_op_failed=操作に失敗しました
+
+
+# Config Parent Category Guide & CrossTie/KaizPatchX Tips
+crosstie.config.guide.features.header=左メニューから「建築・UI」または「車両関連」を選択してください
+crosstie.config.guide.features.tip1=RTM 設置物・車両はホイールクリックでスポイト取得（Ctrl 併用でオフセット・回転も複製）
+crosstie.config.guide.features.tip2=看板・旗・停止位置目標は手に持って空中右クリックでテクスチャを直接選択できます
+crosstie.config.guide.features.tip3=ワイヤ操作キー＋右クリックで碍子を選択し、左クリックで一括削除・置換・接続ができます
+crosstie.config.guide.features.tip4=/ct pm（マルチのサーバー一覧は /ct pm s）でモデルパック管理画面をすぐ開けます
+crosstie.config.guide.features.tip5=MCTE の範囲操作は /ct undo で直前の操作を 1 ステップ元に戻せます
+crosstie.config.guide.performance.header=左メニューから各最適化カテゴリを選択してください
+crosstie.config.guide.performance.tip1=/ct profile [秒数] で RTM の描画・JS スクリプト負荷の重いモデルを特定できます
+crosstie.config.guide.performance.tip2=/ct packcheck でモデルパックの重複定義やメモリ消費の大きいモデルを診断できます
+crosstie.config.guide.performance.tip3=レール LOD や Machine 簡略描画は遠方の描画負荷のみを抑え、内部動作は維持します
+crosstie.config.guide.performance.tip4=自動保存によるカクつきは「サーバーメモリ → 自動保存周期」で緩和できます
+crosstie.config.guide.fixes.header=左メニューから「Angelica 修正」「OptiFine 修正」「RTM 修正」を選択してください
+crosstie.config.guide.fixes.tip1=OptiFine 専用修正は Angelica 環境では自動無効化されるため競合しません
+crosstie.config.guide.fixes.tip2=連結車両のめり込み・離間は「RTM 修正 → 連結車両のめり込み修正」で改善できます
+crosstie.config.guide.fixes.tip3=ホームや壁に埋まった架線柱・信号機が暗い場合は「RTM 埋没設備の暗化改善」が有効です

@@ -23,6 +23,7 @@ public final class CrossTieRenderFrameTracker {
         if (event.phase == TickEvent.Phase.START) {
             renderFrameCount++;
             eventReceived = true;
+            net.suzumiya.crosstie.client.dh.DistantHorizonsCompat.onFrameStart();
         }
     }
 

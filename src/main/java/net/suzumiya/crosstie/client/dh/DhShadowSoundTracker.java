@@ -3,12 +3,9 @@ package net.suzumiya.crosstie.client.dh;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import jp.ngt.ngtlib.io.ScriptUtil;
-import jp.ngt.rtm.RTMConfig;
 import jp.ngt.rtm.entity.train.EntityTrainBase;
-import jp.ngt.rtm.entity.train.util.EnumNotch;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.entity.vehicle.IUpdateVehicle;
-import jp.ngt.rtm.modelpack.cfg.TrainConfig;
 import jp.ngt.rtm.modelpack.modelset.ModelSetVehicleBaseClient;
 import jp.ngt.rtm.sound.SoundUpdaterTrain;
 import jp.ngt.rtm.sound.SoundUpdaterVehicle;
@@ -21,7 +18,6 @@ import net.minecraft.util.ResourceLocation;
 import net.suzumiya.crosstie.client.sound.TrainLineSegmentSound;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.AL11;
-import paulscode.sound.Channel;
 import paulscode.sound.Library;
 import paulscode.sound.SoundSystem;
 import paulscode.sound.Source;
@@ -36,17 +32,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 遠景シャドウ車両のサウンド進捗を OpenAL 再生ゼロで無音追跡し、
- * TP や移動で音域内へ進入した瞬間に {@code dataMap}・CP 進捗・再生オフセット
- * ({@code AL_SEC_OFFSET}) を実車両へ引き継ぐマネージャ。
+ * 遠景シャドウ車両のサウンド進捗を OpenAL 再生ゼロで無音追跡し、 TP や移動で音域内へ進入した瞬間に {@code dataMap}・CP
+ * 進捗・再生オフセット ({@code AL_SEC_OFFSET}) を実車両へ引き継ぐマネージャ。
  *
  * <ul>
  * <li>遠景では OpenAL ソース消費・デコード負荷 0。</li>
- * <li>停車中・状態不変車両の {@code soundScript} は 20 tick に 1 回へ間引き、
- * 1 tick 合計 0.5ms 上限で残りを次 tick へラウンドロビン繰り越し（R-08）。</li>
- * <li>Paulscode 非同期コマンドスレッド対応のため、再生開始から最大 10 tick
- * {@code AL_PLAYING} 遷移を待って 1 回だけ {@code AL_SEC_OFFSET} を適用。
- * ストリーミング音（{@code AL_BUFFERS_QUEUED > 1}）や置換 SoundSystem 環境では安全にスキップ（R-04）。</li>
+ * <li>停車中・状態不変車両の {@code soundScript} は 20 tick に 1 回へ間引き、 1 tick 合計 0.5ms
+ * 上限で残りを次 tick へラウンドロビン繰り越し（R-08）。</li>
+ * <li>Paulscode 非同期コマンドスレッド対応のため、再生開始から最大 10 tick {@code AL_PLAYING} 遷移を待って 1
+ * 回だけ {@code AL_SEC_OFFSET} を適用。 ストリーミング音（{@code AL_BUFFERS_QUEUED > 1}）や置換
+ * SoundSystem 環境では安全にスキップ（R-04）。</li>
  * </ul>
  */
 @SideOnly(Side.CLIENT)
@@ -204,7 +199,8 @@ public final class DhShadowSoundTracker {
             String key = domain + ":" + path;
             ActiveSoundEntry entry = this.activeSounds.get(key);
             if (entry == null) {
-                this.activeSounds.put(key, new ActiveSoundEntry(domain, path, volume, pitch, repeat, System.currentTimeMillis()));
+                this.activeSounds.put(key,
+                        new ActiveSoundEntry(domain, path, volume, pitch, repeat, System.currentTimeMillis()));
             } else {
                 entry.volume = volume;
                 entry.pitch = pitch;
@@ -378,9 +374,8 @@ public final class DhShadowSoundTracker {
     }
 
     /**
-     * TP や移動で実 {@link EntityTrainBase} が音域内に進入・有効化された瞬間に、
-     * シャドウで追跡していた {@code dataMap}・サウンド再生進捗・遠景放送を引き継ぎ、
-     * 非同期シークキューへ積む。
+     * TP や移動で実 {@link EntityTrainBase} が音域内に進入・有効化された瞬間に、 シャドウで追跡していた
+     * {@code dataMap}・サウンド再生進捗・遠景放送を引き継ぎ、 非同期シークキューへ積む。
      */
     public void handoffToLiveTrain(EntityTrainBase liveTrain) {
         if (liveTrain == null) {
@@ -428,8 +423,8 @@ public final class DhShadowSoundTracker {
                     if (elapsedSec < 0.0F || elapsedSec > 60.0F) {
                         continue;
                     }
-                    TrainLineSegmentSound snd = new TrainLineSegmentSound(
-                            liveTrain, pb.length, pb.maxRadius, pb.soundName, pb.type);
+                    TrainLineSegmentSound snd = new TrainLineSegmentSound(liveTrain, pb.length, pb.maxRadius,
+                            pb.soundName, pb.type);
                     mc.getSoundHandler().playSound(snd);
                     if (elapsedSec > 0.2F) {
                         pendingSeeks.add(new PendingSeek(snd, elapsedSec, false, MAX_SEEK_WAIT_TICKS));
@@ -439,7 +434,8 @@ public final class DhShadowSoundTracker {
         }
     }
 
-    private void scheduleSeekForNextPlaying(final ResourceLocation targetLoc, final float offsetSec, final boolean repeat) {
+    private void scheduleSeekForNextPlaying(final ResourceLocation targetLoc, final float offsetSec,
+            final boolean repeat) {
         if (targetLoc == null) {
             return;
         }
@@ -511,16 +507,20 @@ public final class DhShadowSoundTracker {
         }
         try {
             Object sndMgr = fSndManager.get(mc.getSoundHandler());
-            if (sndMgr == null) return;
+            if (sndMgr == null)
+                return;
             Object sndSys = fSndSystem.get(sndMgr);
-            if (sndSys == null) return;
+            if (sndSys == null)
+                return;
             @SuppressWarnings("unchecked")
             Map<ISound, String> playing = (Map<ISound, String>) fPlayingSounds.get(sndMgr);
             Object lib = fSoundLibrary.get(sndSys);
-            if (playing == null || lib == null) return;
+            if (playing == null || lib == null)
+                return;
             @SuppressWarnings("unchecked")
             Map<String, Source> sources = (Map<String, Source>) fSourceMap.get(lib);
-            if (sources == null) return;
+            if (sources == null)
+                return;
 
             for (int i = pendingSeeks.size() - 1; i >= 0; i--) {
                 PendingSeek ps = pendingSeeks.get(i);
@@ -596,8 +596,8 @@ public final class DhShadowSoundTracker {
             fSourceMap = findField(Library.class, "sourceMap");
             fChannel = findField(Source.class, "channel");
             fAlSource = findField(ChannelLWJGLOpenAL.class, "ALSource");
-            reflectOk = (fSndManager != null && fSndSystem != null && fPlayingSounds != null
-                    && fSoundLibrary != null && fSourceMap != null && fAlSource != null);
+            reflectOk = (fSndManager != null && fSndSystem != null && fPlayingSounds != null && fSoundLibrary != null
+                    && fSourceMap != null && fAlSource != null);
         } catch (Throwable t) {
             reflectOk = false;
         }

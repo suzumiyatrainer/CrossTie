@@ -50,6 +50,12 @@ public final class CrossTieTascUtils {
 
     private CrossTieTascUtils() {}
 
+    /** ワールド停止・アンロード時にセッションとプロファイルキャッシュを解放する。 */
+    public static void clearSessionCaches() {
+        SESSIONS.clear();
+        DECEL_CACHE.clear();
+    }
+
     private static final class DecelProfile {
         final double[] decels;
         final int maxCommon;

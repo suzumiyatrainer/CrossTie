@@ -66,3 +66,30 @@ GL11.glPopMatrix();
 - 描画ループでのパフォーマンス低下（オートボクシング等）を防ぐため、FastUtil（`Int2ObjectMap`, `Byte2ObjectMap`）を使用して軽量に状態を保持しています。
 - `setTexture` を呼び出した際、現在適用されているテクスチャパスと同一のパスを指定した場合は、不要な再読み込み処理をスキップ（早期リターン）する最適化が行われています。
 - `resetTexture` を呼び出すとオーバーライド用のマップから該当材質のエントリが削除され、元のデフォルトテクスチャでの描画にフォールバックします。
+
+---
+
+## マルチプレイ同期・永続化・編成一括ヘルパー（サーバー側 JS / ATSAssistMod 向け）
+
+サーバー側スクリプト（ATSAssistMod IFTTT や RTM サーバースクリプト等）から 1 行呼び出すだけで、**全クライアントへの即時同期・ワールド再起動後の永続化（`WorldSavedData`）・途中参加/再接近時の自動復元・Distant Horizons 遠景プロキシ反映**まで自動で行います。
+
+### 4. 同期付きテクスチャ上書き (`setTextureSynced` / `setFormationTextureSynced`)
+
+```javascript
+// 単体 Entity / TileEntity の指定材質を全クライアントへ同期・永続化
+CrossTieMaterialUtils.setTextureSynced(entityOrTile, targetMat, path);
+
+// 連結編成 (Formation) 内の全車両を一括同期・永続化
+CrossTieMaterialUtils.setFormationTextureSynced(train, targetMat, path);
+```
+
+### 5. 同期付きリセット & 現在値取得
+
+```javascript
+CrossTieMaterialUtils.resetTextureSynced(entityOrTile, targetMat);
+CrossTieMaterialUtils.resetAllTexturesSynced(entityOrTile);
+CrossTieMaterialUtils.resetFormationTextureSynced(train, targetMat);
+
+// 現在のオーバーライドパスを取得（未設定時は ""）
+var currentPath = CrossTieMaterialUtils.getTexture(entityOrTile, targetMat);
+```

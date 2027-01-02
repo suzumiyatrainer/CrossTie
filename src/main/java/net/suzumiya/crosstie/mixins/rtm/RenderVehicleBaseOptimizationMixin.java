@@ -11,9 +11,11 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer;
+import net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -27,6 +29,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = RenderVehicleBase.class, remap = false)
 public abstract class RenderVehicleBaseOptimizationMixin extends Render {
 
+    @Unique
+    private long crosstie$profileStartNs = 0L;
+
     /**
      * DH 遠景車両レンダラー有効時、未ロードチャンク上の残留実体車両（ライトマップ 0 で真っ黒になる）
      * および DH FBO へ早期移譲済みの距離帯のバニラ描画（MC 24-bit 深度バッファ由来の Z ファイティング）を
@@ -36,7 +41,32 @@ public abstract class RenderVehicleBaseOptimizationMixin extends Render {
     private void crosstie$skipUnloadedChunkVanillaRender(Entity entity, double x, double y, double z, float yaw,
             float pt, CallbackInfo ci) {
         if (DhRtmEntityProxyRenderer.INSTANCE.shouldCancelVanillaVehicleRender(entity, x, z)) {
+            this.crosstie$profileStartNs = 0L;
             ci.cancel();
+            return;
+        }
+        if (RtmPerformanceProfiler.sampling) {
+            this.crosstie$profileStartNs = System.nanoTime();
+        } else {
+            this.crosstie$profileStartNs = 0L;
+        }
+    }
+
+    @Inject(method = { "doRender", "func_76986_a" }, at = @At("RETURN"), require = 0, remap = false)
+    private void crosstie$finishVehicleProfile(Entity entity, double x, double y, double z, float yaw,
+            float pt, CallbackInfo ci) {
+        long start = this.crosstie$profileStartNs;
+        if (start != 0L) {
+            this.crosstie$profileStartNs = 0L;
+            long elapsed = System.nanoTime() - start;
+            String name = "unknown";
+            if (entity instanceof EntityVehicleBase) {
+                String mn = ((EntityVehicleBase) entity).getModelName();
+                if (mn != null && !mn.isEmpty()) {
+                    name = mn;
+                }
+            }
+            RtmPerformanceProfiler.recordRender("Vehicle:" + name, elapsed);
         }
     }
 

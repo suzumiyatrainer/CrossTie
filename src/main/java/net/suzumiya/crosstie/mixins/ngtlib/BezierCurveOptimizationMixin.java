@@ -1,6 +1,7 @@
 package net.suzumiya.crosstie.mixins.ngtlib;
 
 import jp.ngt.ngtlib.math.BezierCurve;
+import net.suzumiya.crosstie.rail.FastLineEvaluator;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.Unique;
  * ゼロアロケーションの 2 段階ハイブリッド探索（粗グリッド上位 2 候補＋局所精密走査）に最適化する。
  */
 @Mixin(value = BezierCurve.class, remap = false)
-public abstract class BezierCurveOptimizationMixin {
+public abstract class BezierCurveOptimizationMixin implements FastLineEvaluator {
 
     @Shadow
     @Final
@@ -56,6 +57,24 @@ public abstract class BezierCurveOptimizationMixin {
         double dx = targetX - px;
         double dz = targetZ - pz;
         return dx * dx + dz * dz;
+    }
+
+    @Override
+    public void crosstie$evalPoint(double ratio, double[] out) {
+        // 0-ULP 一致のため Horner 法は使わず元実装の結合順序と float->double 変換を厳守
+        double t = (double) this.getHomogenizedParameter(ratio);
+        if (t < 0.0D) {
+            t = 0.0D;
+        } else if (t > 1.0D) {
+            t = 1.0D;
+        }
+        double tp = 1.0D - t;
+        double d0 = t * t * t;
+        double d1 = 3.0D * t * t * tp;
+        double d2 = 3.0D * t * tp * tp;
+        double d3 = tp * tp * tp;
+        out[0] = d0 * this.ep[0] + d1 * this.cpE[0] + d2 * this.cpS[0] + d3 * this.sp[0];
+        out[1] = d0 * this.ep[1] + d1 * this.cpE[1] + d2 * this.cpS[1] + d3 * this.sp[1];
     }
 
     /**

@@ -30,6 +30,7 @@ public final class DiscordConfig {
     public static String guildId = "";
     public static String channelId = "";
     public static String rawWebhookUrl = "";
+    public static String rawPackUpdateWebhookUrl = "";
     public static boolean enablePlayerFaceEmojis = true;
     public static boolean preferApplicationEmojis = true;
     public static String avatarUrlTemplate = "https://crafatar.com/avatars/{uuid-nodashes}?size=256&overlay";
@@ -39,6 +40,7 @@ public final class DiscordConfig {
     public static boolean sendJoinLeave = true;
     public static boolean sendDeath = true;
     public static boolean sendServerLifecycle = true;
+    public static boolean sendPackUpdates = true;
 
     // ---- Formatting 設定 ---- //
     public static String formatDiscordToMc = "§dDiscord§7｜%rolecolor%[%role%]§r %displayname%：%message%";
@@ -52,6 +54,7 @@ public final class DiscordConfig {
     // 解決済みの実行時トークン / URL
     public static String resolvedBotToken = "";
     public static String resolvedWebhookUrl = "";
+    public static String resolvedPackUpdateWebhookUrl = "";
 
     private DiscordConfig() {
     }
@@ -142,6 +145,10 @@ public final class DiscordConfig {
         propWebhook.comment = "Discord Webhook URL for rich outbound messages (optional, falls back to Bot API).";
         rawWebhookUrl = propWebhook.getString();
 
+        Property propPackUpdateWebhook = config.get(CATEGORY_GENERAL, "packUpdateWebhookUrl", "");
+        propPackUpdateWebhook.comment = "Dedicated Discord Webhook URL for server RTM model pack update notifications (separate channel from chat). Supports 'env:VAR' or 'file:path'.";
+        rawPackUpdateWebhookUrl = propPackUpdateWebhook.getString();
+
         boolean defFaceEmojis = getLegacyBoolean(migrationSource, "enablePlayerFaceEmojis", true);
         Property propEmojis = config.get(CATEGORY_GENERAL, "enablePlayerFaceEmojis", defFaceEmojis);
         propEmojis.comment = "Automatically upload and synchronize player face emojis to the Bot Application or Guild.";
@@ -178,6 +185,10 @@ public final class DiscordConfig {
         Property propSendLifecycle = config.get(CATEGORY_EVENTS, "sendServerLifecycle", defSendLifecycle);
         propSendLifecycle.comment = "Send server start and stop messages to Discord.";
         sendServerLifecycle = propSendLifecycle.getBoolean();
+
+        Property propSendPackUpdates = config.get(CATEGORY_EVENTS, "sendPackUpdates", true);
+        propSendPackUpdates.comment = "Send RTM model pack update notifications to packUpdateWebhookUrl when updates are detected on the server.";
+        sendPackUpdates = propSendPackUpdates.getBoolean();
 
         // ---- Formatting ---- //
         String defFmtD2M = getLegacyString(migrationSource, "formatDiscordToMc",
@@ -221,6 +232,7 @@ public final class DiscordConfig {
         // 秘密情報・トークンを解決
         resolvedBotToken = DiscordSecretManager.resolveToken(rawBotToken);
         resolvedWebhookUrl = DiscordSecretManager.resolveString(rawWebhookUrl);
+        resolvedPackUpdateWebhookUrl = DiscordSecretManager.resolveString(rawPackUpdateWebhookUrl);
     }
 
     /**

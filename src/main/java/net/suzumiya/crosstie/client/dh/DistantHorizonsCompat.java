@@ -169,8 +169,20 @@ public final class DistantHorizonsCompat {
         return (near > 0.0D) ? (near + 16.0D) * 1.9D : -1.0D;
     }
 
-    public static boolean isDhRenderingActive() {
+    private static volatile boolean frameHookActive = false;
+
+    /**
+     * フレーム開始時に 1 回だけ呼び出し、DH の有効状態・描画距離をポーリング更新する。
+     */
+    public static void onFrameStart() {
+        frameHookActive = true;
         pollIfNeeded();
+    }
+
+    public static boolean isDhRenderingActive() {
+        if (!frameHookActive) {
+            pollIfNeeded();
+        }
         return cachedDhActive;
     }
 
@@ -178,7 +190,9 @@ public final class DistantHorizonsCompat {
      * Distant Horizons の LOD 描画距離半径（チャンク単位）を返す。無効時は 0。
      */
     public static int getDhRenderDistanceChunks() {
-        pollIfNeeded();
+        if (!frameHookActive) {
+            pollIfNeeded();
+        }
         return cachedDhActive ? cachedDhRenderChunks : 0;
     }
 

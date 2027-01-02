@@ -1,10 +1,17 @@
-crosstie.command.usage=用法: /crosstie <cfgr|undo> (别名: /ct)
+crosstie.command.usage=用法: /crosstie <cfgr|undo|packcheck|profile> (别名: /ct)
 crosstie.command.unknown=未知的子命令。
 crosstie.command.cfgr.success=Config 已重新加载。
 crosstie.command.cfgr.restart_note=部分更改需要重启。请重启 Minecraft 以应用所有更改。
 crosstie.command.undo.player_only=此命令只能由玩家执行。
 crosstie.command.undo.no_mcte=未安装 MCTE，无法执行。
 crosstie.command.undo.empty=没有可撤销的最近 MCTE 操作。
+crosstie.command.packcheck.usage=用法: /crosstie packcheck [duplicates|memory]
+crosstie.command.packcheck.started=已异步开始模型包静态诊断...
+crosstie.command.packcheck.already_running=模型包诊断正在运行中，请稍候。
+crosstie.command.profile.usage=用法: /crosstie profile [秒数(1-30)|stop]
+crosstie.command.profile.started=已开始 %s 秒的 RTM 渲染与 JS 性能分析... (输入 /ct profile stop 可立即结束)
+crosstie.command.profile.already_running=性能分析已在运行中，可输入 /ct profile stop 停止。
+crosstie.command.profile.not_running=当前没有正在运行的性能分析。
 
 crosstie.gui.warning.title=警告
 crosstie.gui.reloadPacks.warn_in_world=您当前正在世界或服务器中。请断开连接并返回标题画面以安全重载。
@@ -41,6 +48,15 @@ crosstie.wire.removed=已拆除 (%s, %s, %s) ⇔ (%s, %s, %s) 之间的导线。
 crosstie.wire.not_found=所选绝缘子之间未找到导线连接。
 crosstie.wire.disabled=此服务器已禁用快速拆除导线功能。
 crosstie.wire.too_far=目标绝缘子距离过远。
+crosstie.wire.hand_or_wire_only=仅限空手(删除)或手持导线物品(替换/连接)。
+crosstie.wire.status_delete=[删除] %s链 / 已选 %s 个绝缘子 - 按键+左键执行
+crosstie.wire.status_replace=[替换/连接: %s] %s链 / 已选 %s 个绝缘子 - 按键+左键执行
+crosstie.wire.no_target_pairs=没有可执行的目标（请选择2个以上的绝缘子）。
+crosstie.wire.batch_sent=已发送 %s 个绝缘子的导线操作请求...
+crosstie.wire.batch_deleted=导线批量删除完成 (绝缘子数): 成功 %s / 跳过 %s / 失败 %s
+crosstie.wire.batch_applied=导线批量应用(%s)完成 (绝缘子数): 成功 %s / 跳过 %s / 失败 %s
+crosstie.wire.invalid_request=无效的导线操作请求。
+crosstie.wire.invalid_model=无效的导线模型: %s
 
 crosstie.mcte.progress=%s 进度: %s%% (%s/%s)
 crosstie.mcte.complete=%s 完成: 100%% (%s/%s)
@@ -57,8 +73,10 @@ crosstie.config.title=CrossTie 配置
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=快速拆除导线 (两点指定)
+key.crosstie.wire_utils=导线操作 (右键选择 / 左键执行)
+key.crosstie.rail_info_hud=轨道信息 HUD 切换 / 按住
 
-crosstie.config.rtm=RTM
+crosstie.config.rtm=RTM 实用工具
 crosstie.config.rtm.tooltip=RTM 模型包重载等管理功能。
 crosstie.config.rtm.reloadPacks=重载模型包
 crosstie.config.rtm.reloadPacks.tooltip=重新加载所有已安装的 RTM 模型包。
@@ -99,8 +117,10 @@ crosstie.config.enableDiagnostics.tooltip=启用 CrossTie 内部诊断日志输�
 crosstie.config.enableSoundDebug=声音调试日志
 crosstie.config.enableSoundDebug.tooltip=输出车载广播等音频 API 的调试日志。
 
-crosstie.config.enableWireFastRemove=快速拆除导线
-crosstie.config.enableWireFastRemove.tooltip=按 R 键加右键物理拆除两点之间的导线。
+crosstie.config.enableWireFastRemove=导线批量操作
+crosstie.config.enableWireFastRemove.tooltip=按住按键+右键选择，+左键批量删除/替换/连接导线。
+crosstie.config.wireUtilsMaxDistance=导线操作最大距离 (m)
+crosstie.config.wireUtilsMaxDistance.tooltip=服务端允许的导线批量操作最大距离(方块)。
 crosstie.config.standingRoomEnabled=[WIP] 车顶站立跟随
 crosstie.config.standingRoomEnabled.tooltip=开发中(WIP)，启用后目前不会生效。
 crosstie.config.enableCustomTitleScreen=[WIP] 自定义标题画面
@@ -109,12 +129,49 @@ crosstie.config.preventRainInVehicle=防止雨雪进入车内
 crosstie.config.preventRainInVehicle.tooltip=利用车辆模型面阻挡雨、雪和粒子进入车厢。
 crosstie.config.enableVehicleRollFollow=车辆侧倾视角跟随
 crosstie.config.enableVehicleRollFollow.tooltip=使玩家视角随车辆超高和侧倾角度同步倾斜。
+crosstie.config.enableVehicleInteriorPlayerLight=特殊发光车辆乘客亮度同步
+crosstie.config.enableVehicleInteriorPlayerLight.tooltip=当车辆的特殊发光（light 贴图）或车内灯点亮时，同步提升乘车及站立乘客与生物的渲染亮度。
+crosstie.config.vehicleInteriorPlayerLightLevel=车辆乘客最低方块光照等级
+crosstie.config.vehicleInteriorPlayerLightLevel.tooltip=为亮灯车辆内的乘客保证的最低方块光照等级（0~15，默认 14）。
 crosstie.config.enableTrainMinimalChunkLoader=列车最小化区块加载器
 crosstie.config.enableTrainMinimalChunkLoader.tooltip=仅加载列车周围 +3 格以防长编组转向架消失。
 crosstie.config.enableSoundPreload=声音预缓存
 crosstie.config.enableSoundPreload.tooltip=预缓存车门与提示音以消除首次播放卡顿。
 crosstie.config.enableGlassConnectedTextures=玻璃连接纹理 (CTM)
 crosstie.config.enableGlassConnectedTextures.tooltip=启用玻璃方块连接纹理(关闭设置界面时自动生效)。
+crosstie.config.railInfoHudMode=轨道信息 HUD 显示模式
+crosstie.config.railInfoHudMode.tooltip=左键顺序切换，右键反向回退。
+crosstie.config.railInfoHudMode.crowbar=手持撬棍时(默认)
+crosstie.config.railInfoHudMode.rail_or_marker=手持轨道或标记时
+crosstie.config.railInfoHudMode.always=始终显示
+crosstie.config.railInfoHudMode.toggle=切换(需按键设置)
+crosstie.config.railInfoHudMode.push=按住(需按键设置)
+crosstie.config.railInfoHudMode.off=关闭
+crosstie.config.railInfoHudGaugeMm=轨道信息 HUD 基准轨距 (mm)
+crosstie.config.railInfoHudGaugeMm.tooltip=用于超高高度(mm)近似换算的轨距(如 762 / 1000 / 1067 / 1372 / 1435)。
+crosstie.config.enableScriptCrashReport=JS 崩溃报告自动生成
+crosstie.config.enableScriptCrashReport.tooltip=将 RTM / ATSAssistMod 的 JS 错误原因与修复方法输出到 CrossTie/ScriptCrashReport。
+crosstie.config.scriptCrashReportChatNotify=JS 报告聊天通知
+crosstie.config.scriptCrashReportChatNotify.tooltip=保存报告时在聊天栏显示一键打开链接（优先使用 VSCode）。
+crosstie.config.scriptCrashReportShareScope=服务端 JS 错误共享范围
+crosstie.config.scriptCrashReportShareScope.tooltip=选择服务端 JS 错误报告的共享范围。
+crosstie.config.scriptCrashReportShareScope.author_and_op=作者与 OP
+crosstie.config.scriptCrashReportShareScope.op_only=仅 OP
+crosstie.config.scriptCrashReportShareScope.all=所有人
+crosstie.config.scriptCrashReportShareScope.none=不共享
+crosstie.config.value.true=开启
+crosstie.config.value.false=关闭
+crosstie.config.enableModelPackCrashReport=模型包诊断报告输出
+crosstie.config.enableModelPackCrashReport.tooltip=自动将 RTM 的 JSON 语法错误、3D 模型缺失/格式错误及 ModelPackException 输出到 CrossTie/ModelPackCrashReport。
+crosstie.config.modelPackReportAutoOpenOnCrash=启动崩溃时自动打开报告
+crosstie.config.modelPackReportAutoOpenOnCrash.tooltip=启动时发生模型包崩溃后，优先使用 VSCode 或默认文本编辑器自动打开诊断报告（仅客户端，每次会话最多一次）。
+crosstie.config.enableMissingTextureReport=Missing Texture 诊断报告
+crosstie.config.enableMissingTextureReport.tooltip=运行时检测到 RTM 相关贴图 (.png) 缺失时，连同引用模型名一并记录到会话报告并在聊天栏提示。
+crosstie.config.enableEnhancedDataMapEditor=实时 DataMap 操作窗口
+crosstie.config.enableEnhancedDataMapEditor.tooltip=将 RTM 原版 DataMapEditor 替换为支持置顶、调整大小、多窗口的实时监控与直接操作窗口。
+crosstie.config.dataMapRefreshIntervalTicks=DataMap 刷新间隔 (tick)
+crosstie.config.dataMapRefreshIntervalTicks.tooltip=实时 DataMap 窗口的刷新周期（默认: 4 tick = 每秒 5 次）。
+crosstie.script_report.not_found=未找到指定的 JS 崩溃报告或链接已过期。
 
 crosstie.config.farProxyEnabled=DH 远景代理渲染
 crosstie.config.farProxyEnabled.tooltip=在 Distant Horizons 远景轻量渲染 RTM 设施。
@@ -164,6 +221,8 @@ crosstie.config.enableServerMemoryOptimizer=服务端内存优化
 crosstie.config.enableServerMemoryOptimizer.tooltip=定期清理休眠区块与无用缓存以防内存溢出。
 crosstie.config.dormantChunkCacheLimit=休眠区块缓存上限
 crosstie.config.dormantChunkCacheLimit.tooltip=设置 Forge 休眠区块缓存最大数量(0 为禁用)。
+crosstie.config.autoSaveIntervalTicks=自动保存周期 (tick)
+crosstie.config.autoSaveIntervalTicks.tooltip=启用 /save-on 时的世界自动保存间隔(20 tick = 1秒；原版 900=45秒 / 默认 6000=5分钟 / 12000=10分钟)。若已安装含同类功能的 Hodgepodge，则优先使用 Hodgepodge 设置。
 
 crosstie.config.fixAngelicaCloudRendering=修复 Angelica 云层双重渲染
 crosstie.config.fixAngelicaCloudRendering.tooltip=修复 Angelica 光影下原版云层双重渲染问题。
@@ -188,3 +247,239 @@ crosstie.config.fixRtmOccludedLighting.tooltip=改善被方块埋没的 RTM 设�
 
 fml.configgui.tooltip.default=[默认值: %s]
 fml.configgui.tooltip.defaultNumeric=[范围: %s ~ %s, 默认值: %s]
+
+# B-8 / B-9: Model & Texture GUI Favorites / History / Tooltip
+crosstie.gui.modelSelect.tab.all=全部
+crosstie.gui.modelSelect.tab.fav=收藏
+crosstie.gui.modelSelect.tab.recent=历史
+crosstie.gui.modelSelect.emptyFav=暂无收藏（右键点击模型或标牌即可添加）
+crosstie.gui.modelSelect.emptyRecent=暂无最近使用记录
+crosstie.gui.textureTip.size2d=尺寸: %s × %s m
+crosstie.gui.textureTip.size3d=尺寸: %s × %s × %s m
+crosstie.gui.textureTip.animFrames=动画: %s帧 (%s tick)
+crosstie.gui.textureTip.staticFrame=静态图 (1帧)
+crosstie.gui.textureTip.backLabel=背面: %s
+crosstie.gui.textureTip.back.same=与正面相同
+crosstie.gui.textureTip.back.different=独立贴图
+crosstie.gui.textureTip.back.none=无背面
+crosstie.gui.textureTip.light.always=常亮 (Lv.%s)
+crosstie.gui.textureTip.light.rs=红石联动发光 (Lv.%s)
+crosstie.gui.textureTip.light.blink=随机闪烁
+crosstie.gui.textureTip.flagRes=网格分辨率: %s × %s
+crosstie.gui.textureTip.rrsType=类型: 铁路标志 (RRS)
+crosstie.gui.textureTip.path=路径: %s
+crosstie.gui.textureTip.hintFav=右键: 添加收藏
+crosstie.gui.textureTip.hintUnfav=右键: 取消收藏
+crosstie.config.enableModelGuiFavoritesAndHistory=模型/标牌GUI收藏与历史
+crosstie.config.enableModelGuiFavoritesAndHistory.tooltip=为模型和标牌选择GUI添加右键收藏和最近使用记录标签页。
+crosstie.config.modelGuiHistoryLimit=GUI历史记录上限
+crosstie.config.modelGuiHistoryLimit.tooltip=每个分类保留的最近使用记录最大数量。
+crosstie.config.enableTextureGuiTooltip=标牌/旗帜GUI尺寸提示
+crosstie.config.enableTextureGuiTooltip.tooltip=悬停在标牌、旗帜或铁路标志预览上时显示实际尺寸、帧数与路径。
+
+# B-7: Wiring & Wireless Connection Visualization Overlay
+key.crosstie.wiring_overlay=布线与无线连接可视化
+crosstie.hud.wiring.channel=频道:%s
+crosstie.hud.wiring.wirelessPeers=无线连接: %s处 (%sm-%sm)
+crosstie.hud.wiring.wirelessNone=无线连接: 无
+crosstie.hud.wiring.stats=网络: %s节点 (WIRE %s / DIRECT %s)
+crosstie.hud.wiring.limit=(已达上限)
+crosstie.config.wiringOverlayMode=布线/无线连接可视化模式
+crosstie.config.wiringOverlayMode.tooltip=切换显示WIRE/DIRECT/SC_Wireless 3D连线的条件（右键反向切换）。
+crosstie.config.wiringOverlayMode.crowbar_or_wire=手持撬棍或布线工具(默认)
+crosstie.config.wiringOverlayMode.crowbar=仅手持撬棍时
+crosstie.config.wiringOverlayMode.toggle=切换(需按键)
+crosstie.config.wiringOverlayMode.push=按住(需按键)
+crosstie.config.wiringOverlayMode.off=关闭
+crosstie.config.wiringOverlayThroughWalls=布线可视化穿墙透视
+crosstie.config.wiringOverlayThroughWalls.tooltip=以半透明方式透视显示墙后的线路。
+crosstie.config.wiringOverlayMaxHops=布线可视化最大跳数
+crosstie.config.wiringOverlayMaxHops.tooltip=追踪布线网络的最大跳数。
+crosstie.config.wiringOverlayMaxNodes=布线可视化最大节点数
+crosstie.config.wiringOverlayMaxNodes.tooltip=单次追踪显示的最大节点数量。
+
+# B-6: Object Pipette & Air Right-Click Texture Selection
+crosstie.pipette.copied=吸管已复制
+crosstie.pipette.hint=吸管
+crosstie.tooltip.pipette.texture=贴图: %s
+crosstie.tooltip.pipette.offset=位置: off(%s, %s, %s) rot(%s/%s/%s)
+crosstie.tooltip.pipette.sc=转换器: s0=%s / s1=%s
+crosstie.config.enableObjectPipette=RTM 物体吸管（中键）
+crosstie.config.enableObjectPipette.tooltip=中键复制 RTM 全模型/贴图/DataMap/信号转换器设置（按住 Ctrl 含偏移与旋转）。
+crosstie.config.pipetteAllowSurvivalCopyToHeld=允许生存模式复制到手持物品
+crosstie.config.pipetteAllowSurvivalCopyToHeld.tooltip=生存模式下仅将设置复制到手持同类物品（不生成物品）。
+crosstie.config.enableTextureItemAirSelect=标牌/旗帜/停车标右键空气选择
+crosstie.config.enableTextureItemAirSelect.tooltip=手持标牌、旗帜或铁路标志右键空气即可打开贴图选择界面。
+
+# F-1: DH Far Light & Signal Glow Boost
+crosstie.config.farLightBoostEnabled=DH 远景车灯与信号灯增强
+crosstie.config.farLightBoostEnabled.tooltip=通过距离自适应光晕提升远景列车前照灯、尾灯和信号灯的可见度。
+crosstie.config.farLightBoostNightOnly=仅夜间增强远景灯光
+crosstie.config.farLightBoostNightOnly.tooltip=开启后仅在黄昏和夜间显示远景光晕（关闭时白天也保留微弱显示）。
+crosstie.config.farLightBoostIntensity=远景灯光增强强度(%)
+crosstie.config.farLightBoostIntensity.tooltip=远景光晕亮度倍率（25-200%）。
+crosstie.config.farLightBoostMaxDist=远景灯光增强最大距离
+crosstie.config.farLightBoostMaxDist.tooltip=绘制远景光晕的最大距离（方块）。
+
+# E-2: WebCTC 1.2.1+ Optimization
+crosstie.config.enableWebCtc121Optimization=WebCTC 1.2.1+ 优化
+crosstie.config.enableWebCtc121Optimization.tooltip=启用 WebCTC 1.2.1+ 的轨道/信号差分快照与 O(|positions|) 占线判定优化。
+
+# D-3 / D-6 Unified Reload Engine
+key.crosstie.hot_reload_model=单模型热重载（准星目标）
+crosstie.hotreload.no_target=准星处未找到可热重载的 RTM 模型
+crosstie.hotreload.done=热重载完成: %s (JS:%s / Tex:%s, %sms)
+crosstie.hotreload.js_failed=JS 重载失败（已回滚并生成报告）: %s (Tex:%s, %sms)
+crosstie.gui.reloadPacks.confirm_diff=是否仅差分重载已更改的模型包？(Shift+点击强制全量)
+crosstie.gui.reloadPacks.confirm_full=是否全量重载所有模型包？
+crosstie.gui.reloadPacks.no_changes=未检测到更改的模型包 (%sms)
+crosstie.gui.reloadPacks.done_diff=差分重载完成: %s包 / %s模型 (%s秒)
+crosstie.gui.reloadPacks.done_full=全量重载完成 (%s秒)
+crosstie.gui.reloadPacks.rolled_back=检测到错误，已安全回滚至先前状态
+crosstie.config.preferDifferentialPackReload=优先差分重载
+crosstie.config.preferDifferentialPackReload.tooltip=仅快速重载变更包（Shift+点击强制全量重载）。
+crosstie.config.enableSingleModelHotReload=准星单模型热重载
+crosstie.config.enableSingleModelHotReload.tooltip=按快捷键重载准星指向模型的 JS 与贴图。
+
+
+# CrossTie Mod Update Checker
+crosstie.update.mod.available=检测到新的 CrossTie 版本: %s -> %s
+crosstie.update.mod.open_releases=[打开发布页]
+crosstie.config.enableModUpdateChecker=CrossTie 本体更新检查
+crosstie.config.enableModUpdateChecker.tooltip=异步检查 GitHub Releases，有新版本时在进入世界/服务器时通知。
+crosstie.config.modUpdateIncludePrereleases=包含预发布版本
+crosstie.config.modUpdateIncludePrereleases.tooltip=将 Beta / RC 等预发布版本也纳入更新通知范围。
+
+
+# D-9: 模型包管理 (CrossTiePackManager)
+crosstie.config.rtm.packManager=模型包管理 (PackManager)
+crosstie.config.enablePackUpdateChecker=模型包更新检查
+crosstie.config.enablePackUpdateChecker.tooltip=异步检查受支持模型包的更新。
+crosstie.config.packUpdateNotifyOnJoin=进入世界时通知模型包更新
+crosstie.config.packUpdateNotifyOnJoin.tooltip=加入时仅发送1条更新数量提示。
+crosstie.config.packManagerAutoDiffReloadOnClose=关闭 PackManager 时自动差分重载
+crosstie.config.packManagerAutoDiffReloadOnClose.tooltip=关闭管理界面时在后台执行差分重载。
+crosstie.config.packManagerViewMode=PackManager 默认视图模式
+crosstie.config.packManagerViewMode.tooltip=切换管理界面的默认显示模式。
+crosstie.config.packManagerViewMode.grid=网格
+crosstie.config.packManagerViewMode.list=列表
+crosstie.config.packUpdateServerCheckIntervalMinutes=服务端定期检查间隔 (分钟)
+crosstie.config.packUpdateServerCheckIntervalMinutes.tooltip=服务端定期检查模型包更新的间隔（分钟，默认 360 = 6小时，0 为禁用）。
+crosstie.packmanager.title=CrossTie 模型包管理
+crosstie.packmanager.checking=检查中...
+crosstie.packmanager.btn_refresh=重新检查
+crosstie.packmanager.btn_download=打开下载
+crosstie.packmanager.btn_homepage=发布页面
+crosstie.packmanager.btn_copy_url=复制链接
+crosstie.packmanager.btn_mute=屏蔽此更新
+crosstie.packmanager.btn_unmute=取消屏蔽
+crosstie.packmanager.btn_copy_template=复制JSON模板
+crosstie.packmanager.refreshing=正在重新扫描并检查模型包更新...
+crosstie.packmanager.muted=已屏蔽此版本的更新通知
+crosstie.packmanager.unmuted=已取消屏蔽
+crosstie.packmanager.template_copied=已将 CrossTiePackManager.json 模板复制到剪贴板
+crosstie.packmanager.scope_local=本地
+crosstie.packmanager.scope_server=服务器
+crosstie.packmanager.scope_mismatch=不一致 (%d)
+crosstie.packmanager.tab_all=全部 (%d)
+crosstie.packmanager.tab_updates=有更新 (%d)
+crosstie.packmanager.tab_managed=已支持 (%d)
+crosstie.packmanager.search_hint=搜索 (名称 / 作者 / 文件名)...
+crosstie.packmanager.loading_server=正在获取服务器模型包列表...
+crosstie.packmanager.empty=没有可显示的模型包
+crosstie.packmanager.select_hint=请从左侧列表选择模型包
+crosstie.packmanager.author=作者: %s
+crosstie.packmanager.model_count=模型数: %d
+crosstie.packmanager.modified=修改时间: %s
+crosstie.packmanager.dep_warning=缺少依赖模型包或版本不满足要求:
+crosstie.packmanager.changelog=更新日志:
+crosstie.packmanager.description=说明:
+crosstie.packmanager.status_update=有可用更新
+crosstie.packmanager.status_latest=最新
+crosstie.packmanager.status_error=检查失败
+crosstie.packmanager.tooltip_hint=点击查看详情
+crosstie.packmanager.tooltip_hint_update=点击查看详情和下载链接
+crosstie.packmanager.badge_update=更新
+crosstie.packmanager.badge_missing=缺失
+crosstie.packmanager.badge_mismatch=版本差异
+crosstie.packmanager.badge_dep=依赖警告
+crosstie.packmanager.badge_latest=最新
+crosstie.packmanager.parity_match=与服务器一致
+crosstie.packmanager.parity_mismatch=版本不一致 (服务器: %s / 本地: %s)
+crosstie.packmanager.parity_server_only=仅服务器存在 (本地未安装)
+crosstie.packmanager.parity_client_only=仅客户端存在
+crosstie.packmanager.view_grid=网格
+crosstie.packmanager.view_list=列表
+crosstie.packmanager.bg_reload_done=后台差分重载完成: 更新 %d 项 / 新增 %d 项 (%dms)
+crosstie.packmanager.bg_reload_need_title=检测到模型包变更，请在标题画面执行模型包重载或重启游戏。
+crosstie.packmanager.join_notify=发现 %d 个模型包有可用更新。
+crosstie.packmanager.open_gui_btn=[打开管理界面]
+crosstie.packmanager.open_gui_hover=点击打开 CrossTie 模型包管理界面 (/ctpm)
+crosstie.packmanager.cmd.check_started=已开始扫描并检查模型包更新...
+crosstie.packmanager.cmd.check_done=模型包检查完成: 共 %d 个包，发现 %d 个更新。
+
+# Top-5 Performance Optimizations
+crosstie.config.category.performance.model_loading=模型加载优化
+crosstie.config.category.performance.model_loading.tooltip=缓存模型内存缩减与脚本初始化加速设置。
+crosstie.config.category.performance.rendering=渲染优化
+crosstie.config.category.performance.rendering.tooltip=Angelica 批处理防提前刷新与 libspng 直接纹理解码设置。
+crosstie.config.enableCachedModelVertexInterning=缓存模型顶点/UV 共享（驻留）
+crosstie.config.enableCachedModelVertexInterning.tooltip=在 KaizPatchX 缓存模型反序列化时共享相同的顶点、法线与 UV 实例，显著降低堆内存占用与 GC 压力。
+crosstie.config.enableScriptInitFastPath=无模型接触脚本初始化加速
+crosstie.config.enableScriptInitFastPath.tooltip=对于初始化期间不访问模型几何结构的 RTM 渲染脚本，跳过不必要的深拷贝、签名计算与共享模型同步重载。
+crosstie.config.enableAngelicaBatchGuardFix=避免 Angelica 批处理提前刷新
+crosstie.config.enableAngelicaBatchGuardFix.tooltip=避免冗余的 enableLightmap / glTexEnvf 调用触发 Angelica BatchStateGuard 提前刷新。
+crosstie.config.enableLibspngTextureDecode=libspng 纹理直接解码
+crosstie.config.enableLibspngTextureDecode.tooltip=在 lwjgl3ify 环境下通过 libspng 直接解码 PNG 并零拷贝上传至 OpenGL。
+crosstie.config.enableCoarseToFineBogieSearch=转向架两阶段粗精搜索（零分配）
+crosstie.config.enableCoarseToFineBogieSearch.tooltip=对转向架追踪与轨道搜索采用零分配两阶段搜索，降低服务端 Tick 耗时与 GC 压力。
+
+
+# PackManager Context Menu, Disable/Delete & Confirm Dialog
+crosstie.config.packManagerConfirmMode=PackManager 确认弹窗
+crosstie.config.packManagerConfirmMode.tooltip=切换模型包操作时的确认弹窗显示条件。
+crosstie.config.packManagerConfirmMode.destructive_only=仅禁用与删除
+crosstie.config.packManagerConfirmMode.all=全部确认
+crosstie.config.packManagerConfirmMode.none=不显示
+crosstie.packmanager.ctx_reveal=在文件夹中显示
+crosstie.packmanager.ctx_disable=禁用
+crosstie.packmanager.ctx_enable=启用
+crosstie.packmanager.ctx_delete=删除
+crosstie.packmanager.badge_disabled=已禁用
+crosstie.packmanager.badge_pending=重启后生效
+crosstie.packmanager.confirm_disable_title=要禁用此模型包吗？
+crosstie.packmanager.confirm_enable_title=要启用此模型包吗？
+crosstie.packmanager.confirm_delete_title=要删除此模型包吗？
+crosstie.packmanager.confirm_action_title=要执行此操作吗？
+crosstie.packmanager.confirm_disable_zip_desc=添加 .disabled 后缀以排除加载。
+crosstie.packmanager.confirm_disable_dir_desc=移至 CrossTie/disabled_packs 以排除加载。
+crosstie.packmanager.confirm_enable_desc=恢复至原位置并重新参与加载。
+crosstie.packmanager.confirm_delete_trash_desc=将此模型包移至系统回收站。
+crosstie.packmanager.confirm_delete_perm_desc=永久删除此模型包（无法撤销）。
+crosstie.packmanager.confirm_generic_desc=对所选模型包执行操作。
+crosstie.packmanager.confirm_dont_ask=下次不再确认
+crosstie.packmanager.toast_disabled=已禁用模型包
+crosstie.packmanager.toast_enabled=已启用模型包
+crosstie.packmanager.toast_trashed=已移至回收站
+crosstie.packmanager.toast_deleted=已删除模型包
+crosstie.packmanager.toast_pending_restart=文件正被占用，将在下次启动时自动应用
+crosstie.packmanager.toast_conflict=目标文件已存在: %s
+crosstie.packmanager.toast_op_failed=操作失败
+
+
+# Config Parent Category Guide & CrossTie/KaizPatchX Tips
+crosstie.config.guide.features.header=请从左侧菜单选择“建筑与界面”或“车辆相关”
+crosstie.config.guide.features.tip1=中键点击 RTM 设施/车辆可直接吸管复制（按住 Ctrl 可同时复制偏移与旋转）
+crosstie.config.guide.features.tip2=手持招牌、旗帜或铁路标志对空右键可直接打开贴图选择界面
+crosstie.config.guide.features.tip3=按住电线操作键+右键选择绝缘子，+左键可批量删除、替换或连接
+crosstie.config.guide.features.tip4=输入 /ct pm（多人查看服务端列表用 /ct pm s）可快速打开模型包管理界面
+crosstie.config.guide.features.tip5=MCTE 区域编辑后可用 /ct undo 撤销上一步操作
+crosstie.config.guide.performance.header=请从左侧菜单选择对应的性能优化分类
+crosstie.config.guide.performance.tip1=使用 /ct profile [秒数] 可定位 RTM 渲染或 JS 负载较高的模型
+crosstie.config.guide.performance.tip2=使用 /ct packcheck 可检测模型包重复定义与高内存占用模型
+crosstie.config.guide.performance.tip3=轨道 LOD 与机械简化渲染仅降低远距绘制开销，不影响内部逻辑
+crosstie.config.guide.performance.tip4=自动保存卡顿可在“服务端内存 → 自动保存周期”中调大间隔缓解
+crosstie.config.guide.fixes.header=请从左侧菜单选择“Angelica 修复”“OptiFine 修复”或“RTM 修复”
+crosstie.config.guide.fixes.tip1=OptiFine 专用修复在 Angelica 环境下会自动关闭，不会产生冲突
+crosstie.config.guide.fixes.tip2=连挂车辆穿模或脱节可在“RTM 修复 → 连挂车辆穿模修复”中开启修复
+crosstie.config.guide.fixes.tip3=嵌入方块的接触网柱或信号机过暗时，请开启“RTM 遮挡光照改善”

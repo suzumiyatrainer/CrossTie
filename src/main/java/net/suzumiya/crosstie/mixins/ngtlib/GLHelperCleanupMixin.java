@@ -82,9 +82,12 @@ public abstract class GLHelperCleanupMixin {
     }
 
     @Unique
+    private static volatile boolean crosstie$hasPendingDeletes = false;
+
     private static int[] crosstie$drainPendingIdsLocked(int maxBatch) {
         int total = CROSSTIE_PENDING_DELETE_IDS.size();
         if (total == 0) {
+            crosstie$hasPendingDeletes = false;
             return null;
         }
         int count = (maxBatch <= 0 || maxBatch >= total) ? total : maxBatch;
@@ -94,12 +97,13 @@ public abstract class GLHelperCleanupMixin {
             batch[i] = it.next();
             it.remove();
         }
+        crosstie$hasPendingDeletes = !CROSSTIE_PENDING_DELETE_IDS.isEmpty();
         return batch;
     }
 
     @Unique
     private static void crosstie$clearGLListBatch(int maxBatch) {
-        if (GLHelper.isCompiling()) {
+        if (!crosstie$hasPendingDeletes || GLHelper.isCompiling()) {
             return;
         }
         int[] batch;
@@ -171,6 +175,7 @@ public abstract class GLHelperCleanupMixin {
             par1.value = 0;
             CROSSTIE_ACTIVE_LISTS.remove(par1);
             CROSSTIE_PENDING_DELETE_IDS.add(id);
+            crosstie$hasPendingDeletes = true;
         }
     }
 

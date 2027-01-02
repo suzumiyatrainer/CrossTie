@@ -73,6 +73,10 @@ public final class GLHelperCleanupHandler {
     public void onWorldUnload(WorldEvent.Unload event) {
         if (event != null && event.world != null && event.world.isRemote) {
             pendingFlushAll = true;
+            VehiclePlayerLightHelper.clearCache();
+            if (cpw.mods.fml.common.Loader.isModLoaded("RTM")) {
+                net.suzumiya.crosstie.utils.js.CrossTieConductorClientUtils.clearSessionCaches();
+            }
         }
     }
 

@@ -1,10 +1,17 @@
-crosstie.command.usage=Usage: /crosstie <cfgr|undo> (alias: /ct)
+crosstie.command.usage=Usage: /crosstie <cfgr|undo|packcheck|profile> (alias: /ct)
 crosstie.command.unknown=Unknown subcommand.
 crosstie.command.cfgr.success=Config reloaded.
 crosstie.command.cfgr.restart_note=Some changes require a restart. Please restart Minecraft to apply all changes.
 crosstie.command.undo.player_only=This command can only be executed by a player.
 crosstie.command.undo.no_mcte=MCTE is not installed.
 crosstie.command.undo.empty=No recent MCTE operation is available to undo.
+crosstie.command.packcheck.usage=Usage: /crosstie packcheck [duplicates|memory]
+crosstie.command.packcheck.started=Started async model pack static diagnostics...
+crosstie.command.packcheck.already_running=Model pack diagnostics is already running. Please wait.
+crosstie.command.profile.usage=Usage: /crosstie profile [seconds(1-30)|stop]
+crosstie.command.profile.started=Started RTM render & JS performance profiling for %s seconds... (use /ct profile stop to end early)
+crosstie.command.profile.already_running=Profiling is already running. Use /ct profile stop to stop it.
+crosstie.command.profile.not_running=No profiling session is currently running.
 
 crosstie.gui.warning.title=Warning
 crosstie.gui.reloadPacks.warn_in_world=You are currently in a world or server. Please disconnect and return to the Title Screen to safely reload packs.
@@ -41,6 +48,15 @@ crosstie.wire.removed=Removed wire between (%s, %s, %s) and (%s, %s, %s).
 crosstie.wire.not_found=No wire connection found between the selected insulators.
 crosstie.wire.disabled=Fast wire removal is disabled on this server.
 crosstie.wire.too_far=Target insulator is too far away.
+crosstie.wire.hand_or_wire_only=Use empty hand (delete) or a wire item (replace/connect).
+crosstie.wire.status_delete=[Delete] %s chain(s) / %s insulator(s) selected - Key+L-Click to run
+crosstie.wire.status_replace=[Replace/Connect: %s] %s chain(s) / %s insulator(s) selected - Key+L-Click to run
+crosstie.wire.no_target_pairs=No valid targets to process (select at least 2 insulators).
+crosstie.wire.batch_sent=Sent batch wire request for %s insulator(s)...
+crosstie.wire.batch_deleted=Wire delete done (insulators): %s ok / %s skipped / %s failed
+crosstie.wire.batch_applied=Wire apply (%s) done (insulators): %s ok / %s skipped / %s failed
+crosstie.wire.invalid_request=Invalid wire batch request.
+crosstie.wire.invalid_model=Invalid wire model: %s
 
 crosstie.mcte.progress=%s progress: %s%% (%s/%s)
 crosstie.mcte.complete=%s complete: 100%% (%s/%s)
@@ -57,8 +73,10 @@ crosstie.config.title=CrossTie Configuration
 
 key.categories.crosstie=CrossTie
 key.crosstie.remove_wire=Fast Wire Removal
+key.crosstie.wire_utils=Wire Utils (R-Click Select / L-Click Run)
+key.crosstie.rail_info_hud=Rail Info HUD Toggle / Hold
 
-crosstie.config.rtm=RTM
+crosstie.config.rtm=RTM Utilities
 crosstie.config.rtm.tooltip=RTM utilities such as model pack reloading.
 crosstie.config.rtm.reloadPacks=Reload Packs
 crosstie.config.rtm.reloadPacks.tooltip=Reloads all installed RTM model packs.
@@ -99,8 +117,10 @@ crosstie.config.enableDiagnostics.tooltip=Enables internal CrossTie diagnostic l
 crosstie.config.enableSoundDebug=Sound Debug Logging
 crosstie.config.enableSoundDebug.tooltip=Outputs debug logs for sound and announcement APIs.
 
-crosstie.config.enableWireFastRemove=Fast Wire Removal
-crosstie.config.enableWireFastRemove.tooltip=Removes wires between two points via R + right-click.
+crosstie.config.enableWireFastRemove=Wire Batch Tool
+crosstie.config.enableWireFastRemove.tooltip=Hold key + R-Click to select, + L-Click to delete/replace/connect wires.
+crosstie.config.wireUtilsMaxDistance=Wire Utils Max Distance (m)
+crosstie.config.wireUtilsMaxDistance.tooltip=Maximum allowed distance (in blocks) for server-side wire batch operations.
 crosstie.config.standingRoomEnabled=[WIP] Roof Standing Follow
 crosstie.config.standingRoomEnabled.tooltip=WIP feature; enabling currently has no effect.
 crosstie.config.enableCustomTitleScreen=[WIP] Custom Title Screen
@@ -109,12 +129,49 @@ crosstie.config.preventRainInVehicle=Prevent Rain Inside Vehicles
 crosstie.config.preventRainInVehicle.tooltip=Blocks rain, snow, and particles inside vehicles.
 crosstie.config.enableVehicleRollFollow=Vehicle Roll Camera Follow
 crosstie.config.enableVehicleRollFollow.tooltip=Tilts the camera to match vehicle roll and cant.
+crosstie.config.enableVehicleInteriorPlayerLight=Vehicle Emissive Occupant Lighting Sync
+crosstie.config.enableVehicleInteriorPlayerLight.tooltip=Synchronizes brightness of riding/standing players and mobs when the vehicle's emissive light texture or interior light is lit.
+crosstie.config.vehicleInteriorPlayerLightLevel=Vehicle Occupant Min Block Light Level
+crosstie.config.vehicleInteriorPlayerLightLevel.tooltip=Minimum block light level (0-15, default 14) guaranteed for occupants inside a lit RTM vehicle.
 crosstie.config.enableTrainMinimalChunkLoader=Minimal Train Chunk Loader
 crosstie.config.enableTrainMinimalChunkLoader.tooltip=Loads +3 blocks around trains to prevent bogie loss.
 crosstie.config.enableSoundPreload=Sound Preloading
 crosstie.config.enableSoundPreload.tooltip=Pre-caches door and chime sounds to remove lag.
 crosstie.config.enableGlassConnectedTextures=Glass Connected Textures (CTM)
 crosstie.config.enableGlassConnectedTextures.tooltip=Enables glass CTM (auto-reloads resources when closing GUI).
+crosstie.config.railInfoHudMode=Rail Info HUD Mode
+crosstie.config.railInfoHudMode.tooltip=Left-click to advance, right-click to rewind.
+crosstie.config.railInfoHudMode.crowbar=Holding Crowbar (Default)
+crosstie.config.railInfoHudMode.rail_or_marker=Holding Rail or Marker
+crosstie.config.railInfoHudMode.always=Always Show
+crosstie.config.railInfoHudMode.toggle=Toggle (Keybind Req.)
+crosstie.config.railInfoHudMode.push=Hold (Keybind Req.)
+crosstie.config.railInfoHudMode.off=Off
+crosstie.config.railInfoHudGaugeMm=Rail Info HUD Gauge (mm)
+crosstie.config.railInfoHudGaugeMm.tooltip=Reference track gauge (mm) for cant height estimate (e.g. 762 / 1000 / 1067 / 1372 / 1435).
+crosstie.config.enableScriptCrashReport=JS Crash Report Generator
+crosstie.config.enableScriptCrashReport.tooltip=Writes diagnosed RTM / ATSAssistMod JS crash reports to CrossTie/ScriptCrashReport.
+crosstie.config.scriptCrashReportChatNotify=JS Report Chat Notification
+crosstie.config.scriptCrashReportChatNotify.tooltip=Shows a one-click chat link (VSCode preferred) when a JS report is saved.
+crosstie.config.scriptCrashReportShareScope=Server JS Error Share Scope
+crosstie.config.scriptCrashReportShareScope.tooltip=Selects who receives server-side JS error reports.
+crosstie.config.scriptCrashReportShareScope.author_and_op=Author & OP
+crosstie.config.scriptCrashReportShareScope.op_only=OP Only
+crosstie.config.scriptCrashReportShareScope.all=Everyone
+crosstie.config.scriptCrashReportShareScope.none=None
+crosstie.config.value.true=ON
+crosstie.config.value.false=OFF
+crosstie.config.enableModelPackCrashReport=ModelPack Diagnostic Report
+crosstie.config.enableModelPackCrashReport.tooltip=Writes diagnostic reports for RTM JSON syntax errors, missing/malformed 3D models, and ModelPackException to CrossTie/ModelPackCrashReport.
+crosstie.config.modelPackReportAutoOpenOnCrash=Auto-Open Report on Startup Crash
+crosstie.config.modelPackReportAutoOpenOnCrash.tooltip=Automatically opens the diagnostic report in VSCode (preferred) or default text editor when a startup ModelPack crash occurs (client only, once per session).
+crosstie.config.enableMissingTextureReport=Missing Texture Diagnostic Report
+crosstie.config.enableMissingTextureReport.tooltip=Detects missing RTM-related textures (.png) at runtime, logs them with referencing models to a session report, and notifies in chat.
+crosstie.config.enableEnhancedDataMapEditor=Enhanced Realtime DataMap Window
+crosstie.config.enableEnhancedDataMapEditor.tooltip=Replaces RTM's DataMapEditor with CrossTie's always-on-top, resizable, multi-window realtime DataMap monitor and direct editor.
+crosstie.config.dataMapRefreshIntervalTicks=DataMap Refresh Interval (ticks)
+crosstie.config.dataMapRefreshIntervalTicks.tooltip=Polling interval in ticks for the realtime DataMap window (default: 4 ticks = 5 Hz).
+crosstie.script_report.not_found=The requested JS crash report was not found or has expired.
 
 crosstie.config.farProxyEnabled=DH Far Proxy Rendering
 crosstie.config.farProxyEnabled.tooltip=Renders lightweight RTM proxies in DH distant view.
@@ -164,6 +221,8 @@ crosstie.config.enableServerMemoryOptimizer=Server Memory Optimizer
 crosstie.config.enableServerMemoryOptimizer.tooltip=Trims dormant chunk caches to prevent OOM crashes.
 crosstie.config.dormantChunkCacheLimit=Dormant Chunk Cache Limit
 crosstie.config.dormantChunkCacheLimit.tooltip=Max Forge dormant chunk cache size (0 = disable).
+crosstie.config.autoSaveIntervalTicks=Auto-Save Interval (ticks)
+crosstie.config.autoSaveIntervalTicks.tooltip=World auto-save interval when /save-on is active (20 ticks = 1s; vanilla: 900 = 45s, default: 6000 = 5m, 12000 = 10m). Deferred to Hodgepodge when its AutoSaveInterval mixin is present.
 
 crosstie.config.fixAngelicaCloudRendering=Fix Angelica Cloud Double Render
 crosstie.config.fixAngelicaCloudRendering.tooltip=Fixes double vanilla clouds with Angelica shaders.
@@ -188,3 +247,239 @@ crosstie.config.fixRtmOccludedLighting.tooltip=Brightens RTM objects embedded in
 
 fml.configgui.tooltip.default=[default: %s]
 fml.configgui.tooltip.defaultNumeric=[range: %s ~ %s, default: %s]
+
+# B-8 / B-9: Model & Texture GUI Favorites / History / Tooltip
+crosstie.gui.modelSelect.tab.all=All
+crosstie.gui.modelSelect.tab.fav=Fav
+crosstie.gui.modelSelect.tab.recent=Recent
+crosstie.gui.modelSelect.emptyFav=No favorites yet (Right-click to pin)
+crosstie.gui.modelSelect.emptyRecent=No recent history yet
+crosstie.gui.textureTip.size2d=Size: %s x %s m
+crosstie.gui.textureTip.size3d=Size: %s x %s x %s m
+crosstie.gui.textureTip.animFrames=Anim: %s frames (%s tick)
+crosstie.gui.textureTip.staticFrame=Static (1 frame)
+crosstie.gui.textureTip.backLabel=Back: %s
+crosstie.gui.textureTip.back.same=Same as front
+crosstie.gui.textureTip.back.different=Separate texture
+crosstie.gui.textureTip.back.none=None (side color)
+crosstie.gui.textureTip.light.always=Always lit (Lv.%s)
+crosstie.gui.textureTip.light.rs=RS lit (Lv.%s)
+crosstie.gui.textureTip.light.blink=Random blink
+crosstie.gui.textureTip.flagRes=Mesh resolution: %s x %s
+crosstie.gui.textureTip.rrsType=Type: Railroad Sign (RRS)
+crosstie.gui.textureTip.path=Path: %s
+crosstie.gui.textureTip.hintFav=Right-click: Add to Favorites
+crosstie.gui.textureTip.hintUnfav=Right-click: Remove from Favorites
+crosstie.config.enableModelGuiFavoritesAndHistory=Model/Texture GUI Favorites & History
+crosstie.config.enableModelGuiFavoritesAndHistory.tooltip=Adds right-click favorites and recent history tabs to RTM model and texture GUIs.
+crosstie.config.modelGuiHistoryLimit=GUI Recent History Limit
+crosstie.config.modelGuiHistoryLimit.tooltip=Maximum number of recent entries kept per category.
+crosstie.config.enableTextureGuiTooltip=Texture GUI Size & Frame Tooltip
+crosstie.config.enableTextureGuiTooltip.tooltip=Shows real size, animation frames, and path tooltip on hover in SignBoard/Flag/RRS GUIs.
+
+# B-7: Wiring & Wireless Connection Visualization Overlay
+key.crosstie.wiring_overlay=Wiring & Wireless Overlay
+crosstie.hud.wiring.channel=ch:%s
+crosstie.hud.wiring.wirelessPeers=Wireless: %s peer(s) (%sm-%sm)
+crosstie.hud.wiring.wirelessNone=Wireless: none
+crosstie.hud.wiring.stats=Graph: %s nodes (WIRE %s / DIRECT %s)
+crosstie.hud.wiring.limit=(limit reached)
+crosstie.config.wiringOverlayMode=Wiring & Wireless Overlay Mode
+crosstie.config.wiringOverlayMode.tooltip=When to render 3D lines for WIRE/DIRECT/SC_Wireless connections (Right-click to reverse).
+crosstie.config.wiringOverlayMode.crowbar_or_wire=Holding Crowbar/Wire (Default)
+crosstie.config.wiringOverlayMode.crowbar=Holding Crowbar Only
+crosstie.config.wiringOverlayMode.toggle=Toggle (Keybind)
+crosstie.config.wiringOverlayMode.push=Push (Keybind)
+crosstie.config.wiringOverlayMode.off=Off
+crosstie.config.wiringOverlayThroughWalls=Wiring Overlay Through Walls
+crosstie.config.wiringOverlayThroughWalls.tooltip=Draws occluded wires semi-transparently through walls (2-pass).
+crosstie.config.wiringOverlayMaxHops=Wiring Overlay Max Hops
+crosstie.config.wiringOverlayMaxHops.tooltip=Maximum BFS hop depth when tracing wiring networks.
+crosstie.config.wiringOverlayMaxNodes=Wiring Overlay Max Nodes
+crosstie.config.wiringOverlayMaxNodes.tooltip=Maximum number of wiring nodes traced at once.
+
+# B-6: Object Pipette & Air Right-Click Texture Selection
+crosstie.pipette.copied=Pipette copied
+crosstie.pipette.hint=Pipette
+crosstie.tooltip.pipette.texture=Texture: %s
+crosstie.tooltip.pipette.offset=Placement: off(%s, %s, %s) rot(%s/%s/%s)
+crosstie.tooltip.pipette.sc=Converter: s0=%s / s1=%s
+crosstie.config.enableObjectPipette=RTM Object Pipette (Middle-Click)
+crosstie.config.enableObjectPipette.tooltip=Copies model/texture/DataMap/SC settings on middle-click (hold Ctrl to include offset & rotation).
+crosstie.config.pipetteAllowSurvivalCopyToHeld=Allow Survival Copy to Held Item
+crosstie.config.pipetteAllowSurvivalCopyToHeld.tooltip=In survival mode, copies settings only onto a matching held item without spawning items.
+crosstie.config.enableTextureItemAirSelect=Air Right-Click Texture Select
+crosstie.config.enableTextureItemAirSelect.tooltip=Opens GuiSelectTexture when right-clicking air with a SignBoard, Flag, or Railroad Sign.
+
+# F-1: DH Far Light & Signal Glow Boost
+crosstie.config.farLightBoostEnabled=DH Far Light & Signal Boost
+crosstie.config.farLightBoostEnabled.tooltip=Boosts visibility of distant train headlights, taillights, and signal aspects using distance-adaptive billboard glow.
+crosstie.config.farLightBoostNightOnly=Night-Only Far Light Boost
+crosstie.config.farLightBoostNightOnly.tooltip=Show distant glow only at dusk/night (when false, subtle daytime glow is kept).
+crosstie.config.farLightBoostIntensity=Far Light Boost Intensity (%)
+crosstie.config.farLightBoostIntensity.tooltip=Brightness multiplier for distant glow (25-200%).
+crosstie.config.farLightBoostMaxDist=Far Light Boost Max Distance
+crosstie.config.farLightBoostMaxDist.tooltip=Maximum distance in blocks to draw distant glow sprites.
+
+# E-2: WebCTC 1.2.1+ Optimization
+crosstie.config.enableWebCtc121Optimization=WebCTC 1.2.1+ Optimization
+crosstie.config.enableWebCtc121Optimization.tooltip=Enables incremental rail/signal snapshots and O(|positions|) occupancy lookup for WebCTC 1.2.1+.
+
+# D-3 / D-6 Unified Reload Engine
+key.crosstie.hot_reload_model=Hot-Reload Looked Model
+crosstie.hotreload.no_target=No RTM model targeted for hot-reload
+crosstie.hotreload.done=Hot-reload done: %s (JS:%s / Tex:%s, %sms)
+crosstie.hotreload.js_failed=JS reload failed (rolled back & report saved): %s (Tex:%s, %sms)
+crosstie.gui.reloadPacks.confirm_diff=Run differential reload for changed packs? (Shift+Click for full)
+crosstie.gui.reloadPacks.confirm_full=Run full reload for all model packs?
+crosstie.gui.reloadPacks.no_changes=No changed model packs detected (%sms)
+crosstie.gui.reloadPacks.done_diff=Differential reload done: %s pack(s) / %s model(s) (%ss)
+crosstie.gui.reloadPacks.done_full=Full reload done (%ss)
+crosstie.gui.reloadPacks.rolled_back=Error detected; rolled back safely to previous state
+crosstie.config.preferDifferentialPackReload=Prefer Differential Pack Reload
+crosstie.config.preferDifferentialPackReload.tooltip=Reloads only changed packs (Shift+Click for full reload).
+crosstie.config.enableSingleModelHotReload=Single Model Hot-Reload
+crosstie.config.enableSingleModelHotReload.tooltip=Press the hotkey to reload JS & textures of the targeted model.
+
+
+# CrossTie Mod Update Checker
+crosstie.update.mod.available=A new CrossTie release is available: %s -> %s
+crosstie.update.mod.open_releases=[Open Releases]
+crosstie.config.enableModUpdateChecker=CrossTie Update Checker
+crosstie.config.enableModUpdateChecker.tooltip=Checks GitHub Releases asynchronously and notifies you on join when a newer CrossTie release is available.
+crosstie.config.modUpdateIncludePrereleases=Include Pre-releases in Update Check
+crosstie.config.modUpdateIncludePrereleases.tooltip=Includes Beta / RC pre-release versions in CrossTie update notifications.
+
+
+# D-9: Model Pack Manager (CrossTiePackManager)
+crosstie.config.rtm.packManager=Model Pack Manager (PackManager)
+crosstie.config.enablePackUpdateChecker=Model Pack Update Checker
+crosstie.config.enablePackUpdateChecker.tooltip=Checks supported model packs for updates asynchronously.
+crosstie.config.packUpdateNotifyOnJoin=Notify Pack Updates on Join
+crosstie.config.packUpdateNotifyOnJoin.tooltip=Sends one chat message with the update count on join.
+crosstie.config.packManagerAutoDiffReloadOnClose=Auto Diff Reload on Close
+crosstie.config.packManagerAutoDiffReloadOnClose.tooltip=Runs a background diff reload when closing PackManager.
+crosstie.config.packManagerViewMode=PackManager Default View Mode
+crosstie.config.packManagerViewMode.tooltip=Switches the default layout of PackManager.
+crosstie.config.packManagerViewMode.grid=Grid
+crosstie.config.packManagerViewMode.list=List
+crosstie.config.packUpdateServerCheckIntervalMinutes=Server Pack Check Interval (min)
+crosstie.config.packUpdateServerCheckIntervalMinutes.tooltip=Periodic model pack update check interval on the server in minutes (default 360 = 6h, 0 = disabled).
+crosstie.packmanager.title=CrossTie Model Pack Manager
+crosstie.packmanager.checking=Checking...
+crosstie.packmanager.btn_refresh=Refresh
+crosstie.packmanager.btn_download=Open Download
+crosstie.packmanager.btn_homepage=Homepage
+crosstie.packmanager.btn_copy_url=Copy URL
+crosstie.packmanager.btn_mute=Mute This Update
+crosstie.packmanager.btn_unmute=Unmute
+crosstie.packmanager.btn_copy_template=Copy JSON Template
+crosstie.packmanager.refreshing=Rescanning packs and checking for updates...
+crosstie.packmanager.muted=Muted update notification for this version
+crosstie.packmanager.unmuted=Unmuted update notification
+crosstie.packmanager.template_copied=Copied CrossTiePackManager.json template to clipboard
+crosstie.packmanager.scope_local=Local
+crosstie.packmanager.scope_server=Server
+crosstie.packmanager.scope_mismatch=Mismatch (%d)
+crosstie.packmanager.tab_all=All (%d)
+crosstie.packmanager.tab_updates=Updates (%d)
+crosstie.packmanager.tab_managed=Managed (%d)
+crosstie.packmanager.search_hint=Search (name / author / file)...
+crosstie.packmanager.loading_server=Fetching server pack list...
+crosstie.packmanager.empty=No model packs to display
+crosstie.packmanager.select_hint=Select a model pack from the list
+crosstie.packmanager.author=Author: %s
+crosstie.packmanager.model_count=Models: %d
+crosstie.packmanager.modified=Modified: %s
+crosstie.packmanager.dep_warning=Missing or outdated dependencies:
+crosstie.packmanager.changelog=Changelog:
+crosstie.packmanager.description=Description:
+crosstie.packmanager.status_update=Update Available
+crosstie.packmanager.status_latest=Up to Date
+crosstie.packmanager.status_error=Check Failed
+crosstie.packmanager.tooltip_hint=Click for details
+crosstie.packmanager.tooltip_hint_update=Click for details & download link
+crosstie.packmanager.badge_update=UPD
+crosstie.packmanager.badge_missing=MISS
+crosstie.packmanager.badge_mismatch=DIFF
+crosstie.packmanager.badge_dep=DEP
+crosstie.packmanager.badge_latest=OK
+crosstie.packmanager.parity_match=Matches Server
+crosstie.packmanager.parity_mismatch=Version Mismatch (Server: %s / Local: %s)
+crosstie.packmanager.parity_server_only=Server Only (Not Installed Locally)
+crosstie.packmanager.parity_client_only=Client Only
+crosstie.packmanager.view_grid=Grid
+crosstie.packmanager.view_list=List
+crosstie.packmanager.bg_reload_done=Background diff reload complete: %d updated, %d added (%dms)
+crosstie.packmanager.bg_reload_need_title=Pack changes detected. Use Reload Packs on Title Screen or restart to fully apply.
+crosstie.packmanager.join_notify=%d model pack update(s) available.
+crosstie.packmanager.open_gui_btn=[Open Pack Manager]
+crosstie.packmanager.open_gui_hover=Click to open CrossTie Model Pack Manager (/ctpm)
+crosstie.packmanager.cmd.check_started=Started model pack scan and update check...
+crosstie.packmanager.cmd.check_done=Model pack check complete: %d updates found across %d packs.
+
+# Top-5 Performance Optimizations
+crosstie.config.category.performance.model_loading=Model Loading
+crosstie.config.category.performance.model_loading.tooltip=Memory reduction for cached models and fast script initialization.
+crosstie.config.category.performance.rendering=Rendering
+crosstie.config.category.performance.rendering.tooltip=Angelica batch guard fixes and libspng direct texture decoding.
+crosstie.config.enableCachedModelVertexInterning=Cached Model Vertex/UV Interning
+crosstie.config.enableCachedModelVertexInterning.tooltip=Interns identical Vertex, Normal, and UV instances during KaizPatchX cached model deserialization to reduce heap and GC pressure.
+crosstie.config.enableScriptInitFastPath=Script Init Fast Path
+crosstie.config.enableScriptInitFastPath.tooltip=Skips unnecessary deepCopy, model signature hashing, and shared-model disk reloads when an RTM render script does not access model geometry during init().
+crosstie.config.enableAngelicaBatchGuardFix=Angelica Batch Guard Flush Fix
+crosstie.config.enableAngelicaBatchGuardFix.tooltip=Avoids redundant enableLightmap and glTexEnvf calls that trigger Angelica BatchStateGuard early batch flushes.
+crosstie.config.enableLibspngTextureDecode=libspng Direct Texture Decode
+crosstie.config.enableLibspngTextureDecode.tooltip=Decodes PNG textures directly via lwjgl3ify libspng with zero-copy GL upload, falling back losslessly to ImageIO on non-PNG or error.
+crosstie.config.enableCoarseToFineBogieSearch=Coarse-to-Fine Bogie Search
+crosstie.config.enableCoarseToFineBogieSearch.tooltip=Uses zero-allocation two-stage coarse-to-fine rail search for bogie tracking to reduce server tick time and GC churn.
+
+
+# PackManager Context Menu, Disable/Delete & Confirm Dialog
+crosstie.config.packManagerConfirmMode=PackManager Confirm Dialog
+crosstie.config.packManagerConfirmMode.tooltip=Controls when confirmation dialogs appear for pack actions.
+crosstie.config.packManagerConfirmMode.destructive_only=Disable & Delete Only
+crosstie.config.packManagerConfirmMode.all=All Actions
+crosstie.config.packManagerConfirmMode.none=Don't Show
+crosstie.packmanager.ctx_reveal=Show in Folder
+crosstie.packmanager.ctx_disable=Disable
+crosstie.packmanager.ctx_enable=Enable
+crosstie.packmanager.ctx_delete=Delete
+crosstie.packmanager.badge_disabled=Disabled
+crosstie.packmanager.badge_pending=Pending Restart
+crosstie.packmanager.confirm_disable_title=Disable this pack?
+crosstie.packmanager.confirm_enable_title=Enable this pack?
+crosstie.packmanager.confirm_delete_title=Delete this pack?
+crosstie.packmanager.confirm_action_title=Confirm action?
+crosstie.packmanager.confirm_disable_zip_desc=Appends .disabled so this pack will no longer load.
+crosstie.packmanager.confirm_disable_dir_desc=Moves this folder pack to CrossTie/disabled_packs.
+crosstie.packmanager.confirm_enable_desc=Restores this pack so it will be loaded again.
+crosstie.packmanager.confirm_delete_trash_desc=Moves this pack to the system Trash / Recycle Bin.
+crosstie.packmanager.confirm_delete_perm_desc=Permanently deletes this pack (cannot be undone).
+crosstie.packmanager.confirm_generic_desc=Executes the selected action on this pack.
+crosstie.packmanager.confirm_dont_ask=Don't ask again
+crosstie.packmanager.toast_disabled=Pack disabled
+crosstie.packmanager.toast_enabled=Pack enabled
+crosstie.packmanager.toast_trashed=Pack moved to Trash
+crosstie.packmanager.toast_deleted=Pack deleted
+crosstie.packmanager.toast_pending_restart=File in use; will apply automatically on next launch
+crosstie.packmanager.toast_conflict=Target already exists: %s
+crosstie.packmanager.toast_op_failed=Operation failed
+
+
+# Config Parent Category Guide & CrossTie/KaizPatchX Tips
+crosstie.config.guide.features.header=Select "Building & UI" or "Vehicles" from the left menu
+crosstie.config.guide.features.tip1=Middle-click RTM objects/vehicles to pipette them (hold Ctrl to copy offset & rotation)
+crosstie.config.guide.features.tip2=Right-click in the air while holding SignBoard, Flag, or RailroadSign to pick a texture
+crosstie.config.guide.features.tip3=Wire key + Right-click selects insulators; + Left-click batch-deletes, replaces, or connects
+crosstie.config.guide.features.tip4=Run /ct pm (or /ct pm s for server view in multiplayer) to open Model Pack Manager
+crosstie.config.guide.features.tip5=Run /ct undo to revert your last MCTE area edit by one step
+crosstie.config.guide.performance.header=Select an optimization category from the left menu
+crosstie.config.guide.performance.tip1=Run /ct profile [seconds] to pinpoint heavy RTM renderers and JS scripts
+crosstie.config.guide.performance.tip2=Run /ct packcheck to detect duplicate definitions and high-memory models in packs
+crosstie.config.guide.performance.tip3=Rail LOD and Machine simplified rendering reduce distant GPU cost without altering logic
+crosstie.config.guide.performance.tip4=Reduce autosave lag spikes via "Server Memory -> Autosave Interval"
+crosstie.config.guide.fixes.header=Select "Angelica Fixes", "OptiFine Fixes", or "RTM Fixes" from the left menu
+crosstie.config.guide.fixes.tip1=OptiFine-only fixes automatically disable themselves when Angelica is installed
+crosstie.config.guide.fixes.tip2=Enable "RTM Fixes -> Fix Connected Train Clipping" to prevent coupled car overlap/gaps
+crosstie.config.guide.fixes.tip3=Enable "Fix RTM Occluded Lighting" if poles or signals embedded in blocks look too dark

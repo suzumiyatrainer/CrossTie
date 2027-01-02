@@ -1,8 +1,14 @@
 package net.suzumiya.crosstie.utils.texture;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.relauncher.Side;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.entity.Entity;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
+import net.suzumiya.crosstie.server.MaterialOverrideWorldData;
 
 /**
  * Manages texture overrides for entities. Uses primitive array-based lookup to
@@ -12,12 +18,49 @@ import net.minecraft.util.ResourceLocation;
 public class CrossTieTextureOverrideManager {
 
     private static final IntObjectMap<MaterialOverrideTable> OVERRIDES = new IntObjectMap<>(64);
+    private static final Map<Long, MaterialOverrideTable> TILE_OVERRIDES = new ConcurrentHashMap<Long, MaterialOverrideTable>();
+    private static volatile boolean hasEntityOverrides = false;
+    private static volatile boolean hasTileOverrides = false;
+
+    private static boolean isDedicatedServer() {
+        return FMLCommonHandler.instance().getSide() == Side.SERVER;
+    }
 
     public static int getObjectId(Object obj) {
         if (obj instanceof Entity) {
             return ((Entity) obj).getEntityId();
         }
         return System.identityHashCode(obj);
+    }
+
+    private static Object createTextureEntry(String path) {
+        if (path.toLowerCase().endsWith(".gif")) {
+            return CrossTieGifTextureManager.getOrCreate(path);
+        }
+        return path.contains(":") ? new ResourceLocation(path) : new ResourceLocation("minecraft", path);
+    }
+
+    private static boolean isSameEntryPath(Object current, String path) {
+        if (current instanceof ResourceLocation) {
+            ResourceLocation loc = (ResourceLocation) current;
+            String full = loc.getResourceDomain() + ":" + loc.getResourcePath();
+            return loc.getResourcePath().equals(path) || full.equals(path);
+        }
+        if (current instanceof GifTextureRecord) {
+            return ((GifTextureRecord) current).getPath().equals(path);
+        }
+        return false;
+    }
+
+    private static String extractEntryPath(Object current) {
+        if (current instanceof ResourceLocation) {
+            ResourceLocation loc = (ResourceLocation) current;
+            return "minecraft".equals(loc.getResourceDomain()) ? loc.getResourcePath() : loc.toString();
+        }
+        if (current instanceof GifTextureRecord) {
+            return ((GifTextureRecord) current).getPath();
+        }
+        return "";
     }
 
     /**
@@ -30,40 +73,52 @@ public class CrossTieTextureOverrideManager {
      * @param path   The texture path.
      */
     public static void setTexture(Object entity, int matId, String path) {
-        if (entity == null || path == null)
+        if (entity == null || path == null || isDedicatedServer())
             return;
 
-        int entityId = getObjectId(entity);
-        int matIndex = matId & 0xFF;
+        if (entity instanceof TileEntity) {
+            TileEntity te = (TileEntity) entity;
+            setTextureByTilePos(te.xCoord, te.yCoord, te.zCoord, matId, path);
+            return;
+        }
+        setTextureByEntityId(getObjectId(entity), matId, path);
+    }
 
+    public static synchronized void setTextureByEntityId(int entityId, int matId, String path) {
+        if (path == null || isDedicatedServer()) {
+            return;
+        }
+        int matIndex = matId & 0xFF;
         MaterialOverrideTable entityMap = OVERRIDES.get(entityId);
         if (entityMap != null) {
-            Object current = entityMap.get(matIndex);
-            // Early return if the path is identical
-            if (current instanceof ResourceLocation) {
-                if (((ResourceLocation) current).getResourcePath().equals(path)) {
-                    return;
-                }
-            } else if (current instanceof GifTextureRecord) {
-                if (((GifTextureRecord) current).getPath().equals(path)) {
-                    return;
-                }
+            if (isSameEntryPath(entityMap.get(matIndex), path)) {
+                return;
             }
         } else {
             entityMap = new MaterialOverrideTable();
             OVERRIDES.put(entityId, entityMap);
         }
+        entityMap.put(matIndex, createTextureEntry(path));
+        hasEntityOverrides = true;
+    }
 
-        // Path changed or first time
-        if (path.toLowerCase().endsWith(".gif")) {
-            GifTextureRecord record = CrossTieGifTextureManager.getOrCreate(path);
-            entityMap.put(matIndex, record);
-        } else {
-            // Static texture
-            ResourceLocation loc = path.contains(":") ? new ResourceLocation(path)
-                    : new ResourceLocation("minecraft", path);
-            entityMap.put(matIndex, loc);
+    public static void setTextureByTilePos(int x, int y, int z, int matId, String path) {
+        if (path == null || isDedicatedServer()) {
+            return;
         }
+        int matIndex = matId & 0xFF;
+        long key = MaterialOverrideWorldData.packBlockPos(x, y, z);
+        MaterialOverrideTable table = TILE_OVERRIDES.get(key);
+        if (table != null) {
+            if (isSameEntryPath(table.get(matIndex), path)) {
+                return;
+            }
+        } else {
+            table = new MaterialOverrideTable();
+            TILE_OVERRIDES.put(key, table);
+        }
+        table.put(matIndex, createTextureEntry(path));
+        hasTileOverrides = true;
     }
 
     /**
@@ -74,19 +129,93 @@ public class CrossTieTextureOverrideManager {
      * @param matId  The material ID (0-255).
      */
     public static void resetTexture(Object entity, int matId) {
-        if (entity == null)
+        if (entity == null || isDedicatedServer())
             return;
 
-        int entityId = getObjectId(entity);
-        int matIndex = matId & 0xFF;
+        if (entity instanceof TileEntity) {
+            TileEntity te = (TileEntity) entity;
+            resetTextureByTilePos(te.xCoord, te.yCoord, te.zCoord, matId);
+            return;
+        }
+        resetTextureByEntityId(getObjectId(entity), matId);
+    }
 
+    public static synchronized void resetTextureByEntityId(int entityId, int matId) {
+        int matIndex = matId & 0xFF;
         MaterialOverrideTable entityMap = OVERRIDES.get(entityId);
         if (entityMap != null) {
             entityMap.remove(matIndex);
             if (entityMap.isEmpty()) {
                 OVERRIDES.remove(entityId);
+                hasEntityOverrides = !OVERRIDES.isEmpty();
             }
         }
+    }
+
+    public static synchronized void resetAllByEntityId(int entityId) {
+        OVERRIDES.remove(entityId);
+        hasEntityOverrides = !OVERRIDES.isEmpty();
+    }
+
+    public static void resetTextureByTilePos(int x, int y, int z, int matId) {
+        long key = MaterialOverrideWorldData.packBlockPos(x, y, z);
+        MaterialOverrideTable table = TILE_OVERRIDES.get(key);
+        if (table != null) {
+            table.remove(matId & 0xFF);
+            if (table.isEmpty()) {
+                TILE_OVERRIDES.remove(key);
+                hasTileOverrides = !TILE_OVERRIDES.isEmpty();
+            }
+        }
+    }
+
+    public static void resetAllByTilePos(int x, int y, int z) {
+        TILE_OVERRIDES.remove(MaterialOverrideWorldData.packBlockPos(x, y, z));
+        hasTileOverrides = !TILE_OVERRIDES.isEmpty();
+    }
+
+    public static void resetAll(Object entity) {
+        if (entity == null || isDedicatedServer()) {
+            return;
+        }
+        if (entity instanceof TileEntity) {
+            TileEntity te = (TileEntity) entity;
+            resetAllByTilePos(te.xCoord, te.yCoord, te.zCoord);
+        } else {
+            resetAllByEntityId(getObjectId(entity));
+        }
+    }
+
+    public static String getTexturePath(Object entity, int matId) {
+        if (entity == null || isDedicatedServer()) {
+            return "";
+        }
+        Object ov = getOverrideForObject(entity, (byte) matId);
+        return extractEntryPath(ov);
+    }
+
+    /**
+     * Entity / TileEntity（実 TE および DH 遠景シャドウ TE 含む）からオーバーライドを取得する。
+     */
+    public static Object getOverrideForObject(Object obj, byte materialId) {
+        if (obj == null || (!hasTileOverrides && !hasEntityOverrides)) {
+            return null;
+        }
+        if (hasTileOverrides && obj instanceof TileEntity) {
+            TileEntity te = (TileEntity) obj;
+            MaterialOverrideTable table = TILE_OVERRIDES
+                    .get(MaterialOverrideWorldData.packBlockPos(te.xCoord, te.yCoord, te.zCoord));
+            if (table != null) {
+                Object ov = table.get(materialId & 0xFF);
+                if (ov != null) {
+                    return ov;
+                }
+            }
+        }
+        if (!hasEntityOverrides) {
+            return null;
+        }
+        return getOverride(getObjectId(obj), materialId);
     }
 
     /**
@@ -99,6 +228,13 @@ public class CrossTieTextureOverrideManager {
      *         null.
      */
     public static Object getOverride(int entityId, byte materialId) {
+        if (!hasEntityOverrides) {
+            return null;
+        }
+        return getOverrideSynced(entityId, materialId);
+    }
+
+    private static synchronized Object getOverrideSynced(int entityId, byte materialId) {
         if (OVERRIDES.isEmpty()) {
             return null;
         }
@@ -112,15 +248,23 @@ public class CrossTieTextureOverrideManager {
     /**
      * Clears all overrides. Used for garbage collection (e.g. on reload).
      */
-    public static void clearAll() {
+    public static synchronized void clearAll() {
         OVERRIDES.clear();
-        CrossTieGifTextureManager.clearAll();
+        TILE_OVERRIDES.clear();
+        hasEntityOverrides = false;
+        hasTileOverrides = false;
+        if (!isDedicatedServer()) {
+            CrossTieGifTextureManager.clearAll();
+        }
     }
 
     public static void bindTexture(Object entity, int matId, String defaultPath) {
+        if (isDedicatedServer()) {
+            return;
+        }
         Object override = null;
         if (entity != null) {
-            override = getOverride(getObjectId(entity), (byte) matId);
+            override = getOverrideForObject(entity, (byte) matId);
         }
 
         boolean handled = false;

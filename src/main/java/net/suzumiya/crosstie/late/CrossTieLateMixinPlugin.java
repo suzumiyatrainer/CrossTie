@@ -42,6 +42,22 @@ public class CrossTieLateMixinPlugin implements IMixinConfigPlugin {
             }
             return isLegacy;
         }
+        if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.webctcv121.")) {
+            boolean hasWebCtc = cpw.mods.fml.common.Loader.isModLoaded("webctc")
+                    || cpw.mods.fml.common.Loader.isModLoaded("WebCTC");
+            if (!hasWebCtc) {
+                return false;
+            }
+            ModDetector detector = CrossTieCorePlugin.getModDetector();
+            if (detector == null) {
+                detector = new ModDetector(null);
+            }
+            boolean isModern = !detector.isLegacyWebCtcPresent();
+            if (isModern) {
+                WebCtcDirtyTracker.setEnabled(true);
+            }
+            return isModern;
+        }
         if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.recipeplus.")) {
             return cpw.mods.fml.common.Loader.isModLoaded("RecipePlusMod");
         }

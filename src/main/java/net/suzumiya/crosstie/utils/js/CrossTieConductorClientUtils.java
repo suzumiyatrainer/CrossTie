@@ -1,9 +1,7 @@
 package net.suzumiya.crosstie.utils.js;
 
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import jp.ngt.rtm.entity.train.EntityTrainBase;
@@ -28,6 +26,77 @@ public final class CrossTieConductorClientUtils {
     // isLeftの状態保持用（毎フレームパケット送信防止）
     private static final Map<Integer, Boolean> lastIsLeftMap = new HashMap<>();
 
+    // P1-6: リフレクションキャッシュ・フレーム単位キー状態キャッシュ
+    private static volatile Class<?> cachedDataMapClass = null;
+    private static volatile Method cachedGetBoolean = null;
+    private static volatile Method cachedSetBoolean = null;
+    private static volatile Method cachedGetString = null;
+    private static volatile Method cachedGetInt = null;
+    private static volatile Method cachedSetInt = null;
+
+    private static int cachedKeyScanFrame = -1;
+    private static final boolean[] cachedPressedKeys = new boolean[256];
+    private static final String[] cachedKeyNames = new String[256];
+    private static boolean keyNamesInitialized = false;
+
+    private static final String[] CONDUCTOR_KEY_NAMES = { "BuzzerKey", "BellKey", "DoorControlKey", "NextAnnounceKey",
+            "PrevAnnounceKey", "AnnounceKey", "EBKey", "MelodyKey", "TojimeKey", "FDCtrlKey" };
+
+    private static final String[] NAMES_LBRACKET = { "LBRACKET", "[" };
+    private static final String[] NAMES_RBRACKET = { "RBRACKET", "]" };
+    private static final String[] NAMES_AT = { "AT", "@" };
+    private static final String[] NAMES_COLON = { "COLON", ":" };
+    private static final String[] NAMES_SEMICOLON = { "SEMICOLON", ";" };
+    private static final String[] NAMES_APOSTROPHE = { "APOSTROPHE", "'" };
+    private static final String[] NAMES_BACKSLASH = { "BACKSLASH", "\\" };
+    private static final String[] NAMES_MINUS = { "MINUS", "-" };
+    private static final String[] NAMES_EQUALS = { "EQUALS", "=", "^" };
+    private static final String[] NAMES_SLASH = { "SLASH", "/" };
+    private static final String[] NAMES_PERIOD = { "PERIOD", "." };
+    private static final String[] NAMES_COMMA = { "COMMA", "," };
+    private static final String[] NAMES_GRAVE = { "GRAVE", "`" };
+
+    /** ワールドアンロード時にクライアント側静的キャッシュを解放する。 */
+    public static void clearSessionCaches() {
+        lastSentKeys.clear();
+        lastIsLeftMap.clear();
+        cachedKeyScanFrame = -1;
+    }
+
+    private static void ensureDataMapMethods(Object dataMapObj) throws NoSuchMethodException {
+        Class<?> cls = dataMapObj.getClass();
+        if (cls == cachedDataMapClass && cachedGetBoolean != null) {
+            return;
+        }
+        cachedGetBoolean = cls.getMethod("getBoolean", String.class);
+        cachedSetBoolean = cls.getMethod("setBoolean", String.class, boolean.class, int.class);
+        cachedGetString = cls.getMethod("getString", String.class);
+        cachedGetInt = cls.getMethod("getInt", String.class);
+        cachedSetInt = cls.getMethod("setInt", String.class, int.class, int.class);
+        cachedDataMapClass = cls;
+    }
+
+    private static boolean containsCsvToken(String csv, String token) {
+        if (csv == null || csv.isEmpty() || token == null || token.isEmpty()) {
+            return false;
+        }
+        int len = csv.length();
+        int tLen = token.length();
+        int start = 0;
+        while (start <= len) {
+            int comma = csv.indexOf(',', start);
+            int end = (comma < 0) ? len : comma;
+            if (end - start == tLen && csv.regionMatches(start, token, 0, tLen)) {
+                return true;
+            }
+            if (comma < 0) {
+                break;
+            }
+            start = comma + 1;
+        }
+        return false;
+    }
+
     /**
      * クライアントサイドのキー入力処理。onRender() から毎フレームで呼ぶ。
      */
@@ -46,18 +115,15 @@ public final class CrossTieConductorClientUtils {
             return;
 
         try {
-            Method getBoolean = dataMapObj.getClass().getMethod("getBoolean", String.class);
-            Method setBoolean = dataMapObj.getClass().getMethod("setBoolean", String.class, boolean.class, int.class);
-            Method getString = dataMapObj.getClass().getMethod("getString", String.class);
+            ensureDataMapMethods(dataMapObj);
+            Method getBoolean = cachedGetBoolean;
+            Method setBoolean = cachedSetBoolean;
+            Method getString = cachedGetString;
 
             String playerID = String.valueOf(player.getEntityId());
             String cabPlayers = (String) getString.invoke(dataMapObj, "suzu_cabPlayers");
 
-            boolean inCab = false;
-            if (cabPlayers != null && !cabPlayers.isEmpty()) {
-                List<String> pList = Arrays.asList(cabPlayers.split(","));
-                inCab = pList.contains(playerID);
-            }
+            boolean inCab = containsCsvToken(cabPlayers, playerID);
 
             int trainId = train.getEntityId();
 
@@ -102,7 +168,7 @@ public final class CrossTieConductorClientUtils {
             int keyCode) throws Exception {
         String fullKey = "suzu_keys_" + keyName;
         boolean currentInput = isKeyActuallyDown(keyCode);
-        
+
         String mapKey = trainId + "_" + fullKey;
         Boolean lastSent = lastSentKeys.get(mapKey);
 
@@ -120,9 +186,11 @@ public final class CrossTieConductorClientUtils {
     }
 
     private static void releaseKeysIfHeld(int trainId, Object dataMap, Method getBoolean, Method setBoolean) {
-        String[] keyNames = { "BuzzerKey", "BellKey", "DoorControlKey", "NextAnnounceKey", "PrevAnnounceKey",
-                "AnnounceKey", "EBKey", "MelodyKey", "TojimeKey", "FDCtrlKey" };
-        for (String keyName : keyNames) {
+        if (lastSentKeys.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < CONDUCTOR_KEY_NAMES.length; i++) {
+            String keyName = CONDUCTOR_KEY_NAMES[i];
             String fullKey = "suzu_keys_" + keyName;
             String mapKey = trainId + "_" + fullKey;
             Boolean lastSent = lastSentKeys.get(mapKey);
@@ -139,23 +207,25 @@ public final class CrossTieConductorClientUtils {
     /**
      * JS側から呼び出される、特定キー押下時のDataMap同期処理。
      */
-    public static void syncDataOnKeyPress(int entityId, Object dataMap, int keyCode, String[] sourceKeys, String[] targetKeys) {
+    public static void syncDataOnKeyPress(int entityId, Object dataMap, int keyCode, String[] sourceKeys,
+            String[] targetKeys) {
         try {
             boolean currentInput = isKeyActuallyDown(keyCode);
-            
+
             String mapKey = entityId + "_syncKey_" + keyCode;
             Boolean lastSent = lastSentKeys.get(mapKey);
-            
+
             if (currentInput) {
                 if (lastSent == null || !lastSent) {
-                    Method getInt = dataMap.getClass().getMethod("getInt", String.class);
-                    Method setInt = dataMap.getClass().getMethod("setInt", String.class, int.class, int.class);
-                    
+                    ensureDataMapMethods(dataMap);
+                    Method getInt = cachedGetInt;
+                    Method setInt = cachedSetInt;
+
                     for (int i = 0; i < sourceKeys.length && i < targetKeys.length; i++) {
                         int val = (Integer) getInt.invoke(dataMap, sourceKeys[i]);
                         CrossTieDMUtils.setThrottledInt(dataMap, getInt, setInt, targetKeys[i], val, 3);
                     }
-                    
+
                     lastSentKeys.put(mapKey, true);
                 }
             } else if (lastSent != null && lastSent) {
@@ -187,20 +257,33 @@ public final class CrossTieConductorClientUtils {
                 }
             }
         }
-        
+
         boolean isDown = false;
         if (isExpectedName) {
             isDown = Keyboard.isKeyDown(expectedKeyCode);
         }
 
-        // lwjgl3ify環境用: 現在押されている全てのキーについて、その名前が期待する名前と一致すればtrue
+        // lwjgl3ify環境用: 1フレームにつき1回だけ255キー押下スナップショットを更新して参照
         if (!isDown) {
+            int frame = net.suzumiya.crosstie.client.CrossTieRenderFrameTracker.getRenderFrame();
+            if (frame != cachedKeyScanFrame) {
+                cachedKeyScanFrame = frame;
+                if (!keyNamesInitialized) {
+                    for (int i = 1; i < 256; i++) {
+                        cachedKeyNames[i] = Keyboard.getKeyName(i);
+                    }
+                    keyNamesInitialized = true;
+                }
+                for (int i = 1; i < 256; i++) {
+                    cachedPressedKeys[i] = Keyboard.isKeyDown(i);
+                }
+            }
             for (int i = 1; i < 256; i++) {
-                if (Keyboard.isKeyDown(i)) {
-                    String name = Keyboard.getKeyName(i);
+                if (cachedPressedKeys[i]) {
+                    String name = cachedKeyNames[i];
                     if (name != null) {
-                        for (String ex : expectedNames) {
-                            if (name.equalsIgnoreCase(ex)) {
+                        for (int j = 0; j < expectedNames.length; j++) {
+                            if (name.equalsIgnoreCase(expectedNames[j])) {
                                 return true;
                             }
                         }
@@ -208,7 +291,7 @@ public final class CrossTieConductorClientUtils {
                 }
             }
         }
-        
+
         return isDown;
     }
 
@@ -218,21 +301,35 @@ public final class CrossTieConductorClientUtils {
      */
     private static String[] getExpectedNamesForLwjgl2(int keyCode) {
         switch (keyCode) {
-            case Keyboard.KEY_LBRACKET: return new String[]{"LBRACKET", "["};
-            case Keyboard.KEY_RBRACKET: return new String[]{"RBRACKET", "]"};
-            case Keyboard.KEY_AT: return new String[]{"AT", "@"};
-            case Keyboard.KEY_COLON: return new String[]{"COLON", ":"};
-            case Keyboard.KEY_SEMICOLON: return new String[]{"SEMICOLON", ";"};
-            case Keyboard.KEY_APOSTROPHE: return new String[]{"APOSTROPHE", "'"};
-            case Keyboard.KEY_BACKSLASH: return new String[]{"BACKSLASH", "\\"};
-            case Keyboard.KEY_MINUS: return new String[]{"MINUS", "-"};
-            case Keyboard.KEY_EQUALS: return new String[]{"EQUALS", "=", "^"};
-            case Keyboard.KEY_SLASH: return new String[]{"SLASH", "/"};
-            case Keyboard.KEY_PERIOD: return new String[]{"PERIOD", "."};
-            case Keyboard.KEY_COMMA: return new String[]{"COMMA", ","};
-            case Keyboard.KEY_GRAVE: return new String[]{"GRAVE", "`"};
-            // その他のキー（アルファベット等）はズレにくいため null を返す
-            default: return null;
+        case Keyboard.KEY_LBRACKET:
+            return NAMES_LBRACKET;
+        case Keyboard.KEY_RBRACKET:
+            return NAMES_RBRACKET;
+        case Keyboard.KEY_AT:
+            return NAMES_AT;
+        case Keyboard.KEY_COLON:
+            return NAMES_COLON;
+        case Keyboard.KEY_SEMICOLON:
+            return NAMES_SEMICOLON;
+        case Keyboard.KEY_APOSTROPHE:
+            return NAMES_APOSTROPHE;
+        case Keyboard.KEY_BACKSLASH:
+            return NAMES_BACKSLASH;
+        case Keyboard.KEY_MINUS:
+            return NAMES_MINUS;
+        case Keyboard.KEY_EQUALS:
+            return NAMES_EQUALS;
+        case Keyboard.KEY_SLASH:
+            return NAMES_SLASH;
+        case Keyboard.KEY_PERIOD:
+            return NAMES_PERIOD;
+        case Keyboard.KEY_COMMA:
+            return NAMES_COMMA;
+        case Keyboard.KEY_GRAVE:
+            return NAMES_GRAVE;
+        // その他のキー（アルファベット等）はズレにくいため null を返す
+        default:
+            return null;
         }
     }
 }

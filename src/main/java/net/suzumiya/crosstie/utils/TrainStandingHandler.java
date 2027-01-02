@@ -16,7 +16,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
-import net.suzumiya.crosstie.client.TrainStandingClientHandler;
+import net.suzumiya.crosstie.CrossTie;
 
 public class TrainStandingHandler {
 
@@ -62,11 +62,13 @@ public class TrainStandingHandler {
     private static final Map<UUID, StandingPlayerState> serverStandingStates = new HashMap<>();
 
     public static EntityTrainBase getClientStandingTrain() {
-        return TrainStandingClientHandler.getClientStandingTrain();
+        return CrossTie.proxy != null ? CrossTie.proxy.getClientStandingTrain() : null;
     }
 
     public static void clearClientStandingTrain(EntityTrainBase train) {
-        TrainStandingClientHandler.clearClientStandingTrain(train);
+        if (CrossTie.proxy != null) {
+            CrossTie.proxy.clearClientStandingTrain(train);
+        }
     }
 
     public static boolean isPlayerActuallyStandingOn(EntityTrainBase train, EntityPlayer player) {
@@ -107,8 +109,10 @@ public class TrainStandingHandler {
         boolean isRemote = train.worldObj.isRemote;
 
         if (isRemote) {
-            // クライアント側（ローカルプレイヤー）は隔離されたクライアント専用ハンドラーで実行
-            TrainStandingClientHandler.onTrainUpdateClient(train, nearby, dYaw, halfLength, halfWidth, speed);
+            // クライアント側（ローカルプレイヤー）は @SidedProxy 経由で隔離されたクライアント専用ハンドラーを実行
+            if (CrossTie.proxy != null) {
+                CrossTie.proxy.onTrainStandingUpdateClient(train, nearby, dYaw, halfLength, halfWidth, speed);
+            }
             return;
         }
 

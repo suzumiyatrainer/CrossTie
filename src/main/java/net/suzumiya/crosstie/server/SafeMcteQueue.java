@@ -546,6 +546,11 @@ public final class SafeMcteQueue {
         serverThread = Thread.currentThread();
         immediateCountThisTick = 0;
 
+        // P1-12: 平常時（タスク・ブロックキュー・ライト同期すべて空）は nanoTime / isMemoryHigh を呼ばず即リターン
+        if (taskQueue.isEmpty() && pendingCount.get() <= 0 && pendingLightMap.isEmpty() && dirtyLightSections.isEmpty()) {
+            return;
+        }
+
         long startNs = System.nanoTime();
         boolean highLoad = (lastTickNs != 0L && (startNs - lastTickNs) > HIGH_LOAD_TICK_INTERVAL_NS) || isMemoryHigh();
         lastTickNs = startNs;

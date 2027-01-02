@@ -6,9 +6,11 @@ import jp.ngt.ngtlib.block.NGTObject;
 import jp.ngt.ngtlib.renderer.NGTRenderer;
 import jp.ngt.ngtlib.world.IBlockAccessNGT;
 import jp.ngt.ngtlib.world.NGTWorld;
+import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.Entity;
 import net.minecraft.tileentity.TileEntity;
 import net.suzumiya.crosstie.client.CrossTieBlendStateHelper;
+import net.suzumiya.crosstie.client.MiniatureArmorLightContext;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -52,6 +54,42 @@ public abstract class NGTRendererOptimizationMixin {
     private static void crosstie$beginNgtoPass(IBlockAccessNGT par1, NGTObject par2, boolean changeLightting, int mode, int pass,
             CallbackInfo ci) {
         crosstie$ngtoBlendEnabledByUs = false;
+    }
+
+    @Inject(
+        method = "renderNGTObject(Ljp/ngt/ngtlib/world/IBlockAccessNGT;Ljp/ngt/ngtlib/block/NGTObject;ZII)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/Tessellator;startDrawingQuads()V",
+            shift = At.Shift.AFTER,
+            remap = true
+        ),
+        require = 0,
+        remap = false
+    )
+    private static void crosstie$applyArmorSculptureBrightnessMcp(IBlockAccessNGT par1, NGTObject par2,
+            boolean changeLightting, int mode, int pass, CallbackInfo ci) {
+        if (MiniatureArmorLightContext.isCompilingBlocks()) {
+            Tessellator.instance.setBrightness(MiniatureArmorLightContext.getCurrentBrightness());
+        }
+    }
+
+    @Inject(
+        method = "renderNGTObject(Ljp/ngt/ngtlib/world/IBlockAccessNGT;Ljp/ngt/ngtlib/block/NGTObject;ZII)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/Tessellator;func_78382_b()V",
+            shift = At.Shift.AFTER,
+            remap = false
+        ),
+        require = 0,
+        remap = false
+    )
+    private static void crosstie$applyArmorSculptureBrightnessSrg(IBlockAccessNGT par1, NGTObject par2,
+            boolean changeLightting, int mode, int pass, CallbackInfo ci) {
+        if (MiniatureArmorLightContext.isCompilingBlocks()) {
+            Tessellator.instance.setBrightness(MiniatureArmorLightContext.getCurrentBrightness());
+        }
     }
 
     @Redirect(

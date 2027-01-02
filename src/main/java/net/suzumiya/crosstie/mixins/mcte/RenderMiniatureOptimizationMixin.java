@@ -166,7 +166,9 @@ public abstract class RenderMiniatureOptimizationMixin extends TileEntitySpecial
         }
 
         GLHelper.enableLighting();
-        NGTUtilClient.getMinecraft().entityRenderer.enableLightmap(par3);
+        if (!net.suzumiya.crosstie.client.CrossTieAngelicaStateHelper.isLightmapAlreadyEnabled()) {
+            NGTUtilClient.getMinecraft().entityRenderer.enableLightmap(par3);
+        }
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }

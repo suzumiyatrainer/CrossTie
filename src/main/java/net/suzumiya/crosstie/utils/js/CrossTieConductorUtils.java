@@ -27,6 +27,36 @@ public class CrossTieConductorUtils {
     // 車両ごとのDataMapスナップショット保持用 (変更検知用)
     private static final Map<Integer, Map<String, Object>> lastDataMapSnapshots = new HashMap<>();
 
+    // P1-6: リフレクションキャッシュ
+    private static volatile Class<?> cachedDataMapClass = null;
+    private static volatile Method cachedGetInt = null;
+    private static volatile Method cachedSetInt = null;
+    private static volatile Method cachedGetBoolean = null;
+    private static volatile Method cachedSetBoolean = null;
+    private static volatile Method cachedGetString = null;
+    private static volatile Method cachedSetString = null;
+
+    private static void ensureDataMapMethods(Object dataMapObj) throws NoSuchMethodException {
+        Class<?> cls = dataMapObj.getClass();
+        if (cls == cachedDataMapClass && cachedGetInt != null) {
+            return;
+        }
+        cachedGetInt = cls.getMethod("getInt", String.class);
+        cachedSetInt = cls.getMethod("setInt", String.class, int.class, int.class);
+        cachedGetBoolean = cls.getMethod("getBoolean", String.class);
+        cachedSetBoolean = cls.getMethod("setBoolean", String.class, boolean.class, int.class);
+        cachedGetString = cls.getMethod("getString", String.class);
+        cachedSetString = cls.getMethod("setString", String.class, String.class, int.class);
+        cachedDataMapClass = cls;
+    }
+
+    /** ワールド停止時に静的スナップショット・音声状態キャッシュを解放する。 */
+    public static void clearSessionCaches() {
+        lastDataMapSnapshots.clear();
+        melodyStates.clear();
+        buzzerStates.clear();
+    }
+
     private static final String[] TRACKED_BOOL_KEYS = { "suzu_cabIsLeft", "suzu_cabIsRight", "suzu_isMelodyToggle",
             "suzu_isBuzzer", "suzu_isBell", "suzu_isEB", "suzu_isMelody", "suzu_fdToggleReq", "SZ_isFD",
             "suzu_isBuzzerFormation", "suzu_isBellFormation", "suzu_isMelodyFormation", "suzu_keyPlayerIsLeft",
@@ -160,12 +190,13 @@ public class CrossTieConductorUtils {
             return;
 
         try {
-            Method getInt = dataMapObj.getClass().getMethod("getInt", String.class);
-            Method setInt = dataMapObj.getClass().getMethod("setInt", String.class, int.class, int.class);
-            Method getBoolean = dataMapObj.getClass().getMethod("getBoolean", String.class);
-            Method setBoolean = dataMapObj.getClass().getMethod("setBoolean", String.class, boolean.class, int.class);
-            Method getString = dataMapObj.getClass().getMethod("getString", String.class);
-            Method setString = dataMapObj.getClass().getMethod("setString", String.class, String.class, int.class);
+            ensureDataMapMethods(dataMapObj);
+            Method getInt = cachedGetInt;
+            Method setInt = cachedSetInt;
+            Method getBoolean = cachedGetBoolean;
+            Method setBoolean = cachedSetBoolean;
+            Method getString = cachedGetString;
+            Method setString = cachedSetString;
 
             int trainTick = train.ticksExisted;
 

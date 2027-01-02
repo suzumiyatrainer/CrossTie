@@ -76,7 +76,7 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
     @Unique
     private static final int BRIGHTNESS_CACHE_MASK = BRIGHTNESS_CACHE_SIZE - 1;
     @Unique
-    private static World crosstie$brightnessCacheWorld;
+    private static int crosstie$brightnessCacheWorldId = 0;
     @Unique
     private static long crosstie$brightnessCacheBucket = Long.MIN_VALUE;
     @Unique
@@ -261,8 +261,9 @@ public abstract class RailPartsRendererMixin extends TileEntityPartsRenderer<Mod
             return;
         }
         long bucket = world.getTotalWorldTime() / 10L;
-        if (crosstie$brightnessCacheWorld != world || crosstie$brightnessCacheBucket != bucket) {
-            crosstie$brightnessCacheWorld = world;
+        int worldId = System.identityHashCode(world);
+        if (crosstie$brightnessCacheWorldId != worldId || crosstie$brightnessCacheBucket != bucket) {
+            crosstie$brightnessCacheWorldId = worldId;
             crosstie$brightnessCacheBucket = bucket;
             Arrays.fill(crosstie$brightnessOccupied, false);
             return;

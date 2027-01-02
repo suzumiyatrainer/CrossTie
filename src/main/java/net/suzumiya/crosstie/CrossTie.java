@@ -1,8 +1,10 @@
 package net.suzumiya.crosstie;
 
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerStartingEvent;
+import net.suzumiya.crosstie.proxy.CommonProxy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -13,6 +15,9 @@ public class CrossTie {
 
     @Mod.Instance(Tags.MODID)
     public static CrossTie instance;
+
+    @SidedProxy(clientSide = "net.suzumiya.crosstie.proxy.ClientProxy", serverSide = "net.suzumiya.crosstie.proxy.CommonProxy")
+    public static CommonProxy proxy;
 
     /**
      * Pre-Initialization イベントハンドラ。
@@ -67,56 +72,84 @@ public class CrossTie {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS
                 .register(net.suzumiya.crosstie.server.dh.DhFarEntityTracker.INSTANCE);
 
+        // 材質上書き API ネットワーク同期・永続化ハンドラ登録
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.server.MaterialOverrideSyncEventHandler.INSTANCE);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                .register(net.suzumiya.crosstie.server.MaterialOverrideSyncEventHandler.INSTANCE);
+
+        // B-6: 信号変換器スポイト設置時パラメータ復元ハンドラ
+        if (cpw.mods.fml.common.Loader.isModLoaded("RTM")) {
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS
+                    .register(net.suzumiya.crosstie.server.SignalConverterPlaceHandler.INSTANCE);
+        }
+
+        // D-7: RTM 描画・スクリプト負荷プロファイラ（自動停止 Tick 監視）
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.INSTANCE);
+
+        // D-9: モデルパック管理・サーバー定期更新チェック
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus()
+                .register(net.suzumiya.crosstie.packmanager.PackUpdateService.INSTANCE);
+
         LOGGER.info("CrossTie preInit completed. Config file: {}",
                 event.getSuggestedConfigurationFile().getAbsolutePath());
     }
 
     @Mod.EventHandler
     public void init(cpw.mods.fml.common.event.FMLInitializationEvent event) {
-        if (event.getSide() == cpw.mods.fml.relauncher.Side.CLIENT) {
-            net.suzumiya.crosstie.client.CrossTieKeyBindings.init();
-            net.minecraftforge.client.ClientCommandHandler.instance
-                    .registerCommand(new net.suzumiya.crosstie.client.gui.CommandViewImage());
-            net.suzumiya.crosstie.gui.CrossTieGuiEventHandler guiEventHandler = new net.suzumiya.crosstie.gui.CrossTieGuiEventHandler();
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(guiEventHandler);
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(guiEventHandler);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(new net.suzumiya.crosstie.client.WireFastRemoveTracker());
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(new net.suzumiya.crosstie.client.sound.SoundPreloadManager.SoundPreloadEventHandler());
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                    .register(new net.suzumiya.crosstie.client.CrossTieDiagnosticsTicker());
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                    .register(new net.suzumiya.crosstie.client.CrossTieRenderFrameTracker());
-            net.suzumiya.crosstie.client.GLHelperCleanupHandler glCleanupHandler = new net.suzumiya.crosstie.client.GLHelperCleanupHandler();
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(glCleanupHandler);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(glCleanupHandler);
-            net.suzumiya.crosstie.compat.AngelicaDynamicBoundsCompat.registerDynamicTileEntities();
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                    .register(new net.suzumiya.crosstie.client.ConnectedTrainSyncHandler());
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(net.suzumiya.crosstie.client.dh.DhRtmProxyRenderer.INSTANCE);
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                    .register(net.suzumiya.crosstie.client.dh.DhFarEntityManager.INSTANCE);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(net.suzumiya.crosstie.client.dh.DhFarEntityManager.INSTANCE);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(net.suzumiya.crosstie.client.dh.DhRtmEntityProxyRenderer.INSTANCE);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                    .register(net.suzumiya.crosstie.client.dh.DhDebugOverlayRenderer.INSTANCE);
-            cpw.mods.fml.common.FMLCommonHandler.instance().bus()
-                    .register(net.suzumiya.crosstie.network.MessageMcteLightSyncHandler.ClientSyncTicker.INSTANCE);
-            if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS
-                        .register(net.suzumiya.crosstie.client.McteEditorWorldLastRenderer.INSTANCE);
-            }
+        if (proxy != null) {
+            proxy.init(event);
         }
     }
 
     @Mod.EventHandler
     public void postInit(cpw.mods.fml.common.event.FMLPostInitializationEvent event) {
-        if (event.getSide() == cpw.mods.fml.relauncher.Side.CLIENT) {
-            net.suzumiya.crosstie.client.dh.DistantHorizonsCompat.registerIgnoredRtmBlocks();
+        if (proxy != null) {
+            proxy.postInit(event);
+        }
+        // 番外編: CrossTie 本体 GitHub Releases 更新チェック（非同期）
+        net.suzumiya.crosstie.version.CrossTieModUpdateChecker.checkAsync();
+
+        // P3-7: ArchaicFix の optimizeEntityTicking による RTM 運転士 (EntityMotorman) 停止防止
+        protectMotormanFromArchaicFix();
+    }
+
+    /**
+     * ArchaicFix 導入時、{@code optimizeEntityTicking=true} により 64m 圏外の
+     * {@code EntityMotorman}（運転士 NPC）の Tick が停止して自動運転列車が止まるのを防ぐため、
+     * {@code ArchaicConfig.optimizeEntityTickingIgnoreList} へ自動登録する（専用サーバー対応）。
+     */
+    private static void protectMotormanFromArchaicFix() {
+        if (!cpw.mods.fml.common.Loader.isModLoaded("RTM")
+                || !cpw.mods.fml.common.Loader.isModLoaded("archaicfix")) {
+            return;
+        }
+        try {
+            Class<?> motormanCls = Class.forName("jp.ngt.rtm.entity.npc.EntityMotorman");
+            Object regNameObj = net.minecraft.entity.EntityList.classToStringMapping.get(motormanCls);
+            String motormanName = (regNameObj instanceof String && !((String) regNameObj).isEmpty())
+                    ? (String) regNameObj
+                    : "RTM.E.Motorman";
+
+            Class<?> archaicCfgCls = Class.forName("org.embeddedt.archaicfix.ArchaicConfig");
+            java.lang.reflect.Field listField = archaicCfgCls.getField("optimizeEntityTickingIgnoreList");
+            Object curObj = listField.get(null);
+            if (curObj instanceof String[]) {
+                String[] cur = (String[]) curObj;
+                for (int i = 0; i < cur.length; i++) {
+                    if (motormanName.equals(cur[i])) {
+                        return;
+                    }
+                }
+                String[] updated = java.util.Arrays.copyOf(cur, cur.length + 1);
+                updated[cur.length] = motormanName;
+                listField.set(null, updated);
+                LOGGER.info("[CrossTie] Registered {} to ArchaicFix optimizeEntityTickingIgnoreList to prevent distant auto-drive train stall.",
+                        motormanName);
+            }
+        } catch (Throwable t) {
+            LOGGER.debug("[CrossTie] Skipped ArchaicFix EntityMotorman protection: {}", t.toString());
         }
     }
 
@@ -141,6 +174,9 @@ public class CrossTie {
 
         // Discord 連携初期化 (Dedicated Server かつ enabled=true 時のみ動作)
         net.suzumiya.crosstie.discord.DiscordManager.onServerStarting(event);
+
+        // D-9: サーバー起動時モデルパックスキャン＆更新チェック（非同期）
+        net.suzumiya.crosstie.packmanager.PackUpdateService.INSTANCE.refreshAsync(false, true, null);
     }
 
     @Mod.EventHandler
@@ -151,11 +187,19 @@ public class CrossTie {
         net.suzumiya.crosstie.server.dh.DistantHorizonsChunkSync.INSTANCE.clear();
         net.suzumiya.crosstie.server.dh.FarTeIndex.INSTANCE.clear();
         net.suzumiya.crosstie.server.dh.DhFarEntityTracker.INSTANCE.clear();
+        net.suzumiya.crosstie.server.MaterialOverrideSyncStore.clearAll();
         if (cpw.mods.fml.common.Loader.isModLoaded("MCTE")) {
             net.suzumiya.crosstie.server.McteLastUndoManager.clear();
         }
         net.suzumiya.crosstie.discord.DiscordManager.onServerStopping(event);
         net.suzumiya.crosstie.discord.DiscordImageLinkRegistry.clear();
+        net.suzumiya.crosstie.discord.DiscordPackUpdateWebhook.clearSessionHistory();
+        net.suzumiya.crosstie.network.MessagePackListRequest.clearCooldowns();
+        net.suzumiya.crosstie.diagnostics.RtmPerformanceProfiler.INSTANCE.clear();
+        if (cpw.mods.fml.common.Loader.isModLoaded("RTM")) {
+            net.suzumiya.crosstie.utils.CrossTieTascUtils.clearSessionCaches();
+            net.suzumiya.crosstie.utils.js.CrossTieConductorUtils.clearSessionCaches();
+        }
     }
 
     @cpw.mods.fml.common.network.NetworkCheckHandler

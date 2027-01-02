@@ -205,9 +205,16 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             } else if (mixinClassName.endsWith(".ScriptUtilInvocableCacheMixin")) {
                 shouldApply = hasNgtScriptUtil;
                 debugReason = "NGTScriptUtil=" + hasNgtScriptUtil;
-            } else if (mixinClassName.endsWith(".ModelLoaderKtFallbackMixin")) {
+            } else if (mixinClassName.endsWith(".ModelLoaderKtFallbackMixin")
+                    || mixinClassName.endsWith(".CachedModelInternMixin")) {
                 shouldApply = isClient && hasKaizPatch;
                 debugReason = "isClient=" + isClient + ", KaizPatch=" + hasKaizPatch;
+            } else if (mixinClassName.endsWith(".ModelPackManagerPrepareSharedUseMixin")) {
+                shouldApply = isClient && hasRtm && hasKaizPatch;
+                debugReason = "isClient=" + isClient + ", RTM=" + hasRtm + ", KaizPatch=" + hasKaizPatch;
+            } else if (mixinClassName.endsWith(".RailMapSectionOptimizationMixin")) {
+                shouldApply = hasRtm && hasKaizPatch;
+                debugReason = "RTM=" + hasRtm + ", KaizPatch=" + hasKaizPatch;
             } else {
                 shouldApply = hasNgtScriptUtil;
                 debugReason = "NGTScriptUtil=" + hasNgtScriptUtil;
@@ -223,9 +230,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = isClient && hasAnyAngelica && hasRtm;
                 debugReason = "isClient=" + isClient + ", Angelica=" + hasAnyAngelica + ", RTM=" + hasRtm;
             } else if (mixinClassName.endsWith(".AngelicaRenderGlobalDisplayListCrashMixin")) {
-                shouldApply = isClient && hasAngelicaGlsm;
+                boolean nativeEnabled = isNativeRenderGlobalDisplayListsEnabled();
+                shouldApply = isClient && hasAngelicaGlsm && nativeEnabled;
                 debugReason = "isClient=" + isClient + ", AngelicaGlsm=" + hasAngelicaGlsm
-                        + ", nativeLists=forced_for_rtm_parts";
+                        + ", nativeLists=" + nativeEnabled;
             } else if (mixinClassName.endsWith(".IrisLoadingCompleteFixMixin")) {
                 shouldApply = isClient && hasAnyAngelica;
                 debugReason = "isClient=" + isClient + ", Angelica(GLSM)?=" + hasAnyAngelica;
@@ -259,7 +267,18 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".NGTTessellatorDrawVertexArrayFixMixin")
                     || mixinClassName.endsWith(".NGTRendererOptimizationMixin")
                     || mixinClassName.endsWith(".TileEntityPlaceableAabbMixin")
-                    || mixinClassName.endsWith(".NGTClientProxyDistanceMixin")) {
+                    || mixinClassName.endsWith(".NGTClientProxyDistanceMixin")
+                    || mixinClassName.endsWith(".NGTWorldBrightnessMixin")
+                    || mixinClassName.endsWith(".NGTObjectTooltipCacheMixin")
+                    || mixinClassName.endsWith(".FaceNormalOptimizationMixin")
+                    || mixinClassName.endsWith(".GroupObjectNormalOptimizationMixin")
+                    || mixinClassName.endsWith(".VertexHashOptimizationMixin")
+                    || mixinClassName.endsWith(".MqoModelOptimizationMixin")
+                    || mixinClassName.endsWith(".ObjModelOptimizationMixin")
+                    || mixinClassName.endsWith(".PolygonModelOptimizationMixin")
+                    || mixinClassName.endsWith(".PolygonModelSnapshotOptimizationMixin")
+                    || mixinClassName.endsWith(".NGTOModelLightmapMixin")
+                    || mixinClassName.endsWith(".NGTZModelPartsLightmapMixin")) {
                 shouldApply = isClient && hasNgtLib;
                 debugReason = "isClient=" + isClient + ", NGTLib=" + hasNgtLib;
             } else {
@@ -270,7 +289,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             boolean hasMcte = isModPresent("MCTE");
             if (mixinClassName.endsWith(".RenderMiniatureOptimizationMixin")
                     || mixinClassName.endsWith(".RenderEditorGlStateFixMixin")
-                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")) {
+                    || mixinClassName.endsWith(".TileEntityMiniatureOptimizationMixin")
+                    || mixinClassName.endsWith(".RenderItemMiniatureArmorMixin")) {
                 shouldApply = isClient && hasMcte;
                 debugReason = "isClient=" + isClient + ", MCTE=" + hasMcte;
             } else {
@@ -296,6 +316,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".MixinSoundAPIEntityTrainBase")
                     || mixinClassName.endsWith(".TrainSoundPreloadMixin")
                     || mixinClassName.endsWith(".GuiTrainControlPanelFormationSyncMixin")
+                    || mixinClassName.endsWith(".GuiSelectModelSearchMixin")
+                    || mixinClassName.endsWith(".GuiSelectModelDataMapMixin")
+                    || mixinClassName.endsWith(".GuiSelectTexturePagingMixin")
                     || mixinClassName.endsWith(".PacketVehicleMovementSyncMixin")
                     || mixinClassName.endsWith(".EntityVehicleBaseSyncInterpMixin")
                     || mixinClassName.endsWith(".EntityTrainBaseOptimizationMixin")
@@ -314,10 +337,21 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".TileEntityOrnamentAabbMixin")
                     || mixinClassName.endsWith(".TileEntityLargeRailCoreSwitchDisplayListMixin")
                     || mixinClassName.endsWith(".TileEntityPaintDisplayListMixin")
-                    || mixinClassName.endsWith(".PartsRendererBindTextureHookMixin")) {
+                    || mixinClassName.endsWith(".PartsRendererBindTextureHookMixin")
+                    || mixinClassName.endsWith(".RenderContainerCacheMixin")
+                    || mixinClassName.endsWith(".RenderArtilleryCacheMixin")
+                    || mixinClassName.endsWith(".RenderPipeOptimizationMixin")
+                    || mixinClassName.endsWith(".RenderRailroadSignOptimizationMixin")
+                    || mixinClassName.endsWith(".EntityBogieClientOptMixin")
+                    || mixinClassName.endsWith(".RenderTurntableLightmapMixin")
+                    || mixinClassName.endsWith(".RenderMirrorTexEnvMixin")) {
                 // クライアント専用パッチ/API: クライアントかつRTM存在時のみ適用
                 shouldApply = isClient && hasRtm;
                 debugReason = "isClient=" + isClient + ", RTM=" + hasRtm;
+            } else if (mixinClassName.endsWith(".ModelObjectScriptInitOptimizationMixin")) {
+                boolean hasKaizPatch = isModPresent("KaizPatch");
+                shouldApply = isClient && hasRtm && hasKaizPatch;
+                debugReason = "isClient=" + isClient + ", RTM=" + hasRtm + ", KaizPatch=" + hasKaizPatch;
             } else {
                 shouldApply = hasRtm;
                 debugReason = "RTM=" + hasRtm;
@@ -345,6 +379,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                     || mixinClassName.endsWith(".ServerConfigurationManagerLoginMixin")) {
                 shouldApply = true;
                 debugReason = "always=true";
+            } else if (mixinClassName.endsWith(".WorldTileEntityRemovalOptimizationMixin")) {
+                boolean hasHodge = isModPresent("Hodgepodge");
+                boolean hasArchaic = isModPresent("ArchaicFix");
+                shouldApply = !hasHodge && !hasArchaic;
+                debugReason = "Hodgepodge=" + hasHodge + ", ArchaicFix=" + hasArchaic;
             } else if (mixinClassName.endsWith(".WorldVehicleIndexMixin")
                     || mixinClassName.endsWith(".TrainEntityInteractionRangeMixin")) {
                 boolean hasRtm = isModPresent("RTM");
@@ -364,6 +403,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 boolean hasDh = isModPresent("DistantHorizons");
                 shouldApply = isClient && hasDh;
                 debugReason = "isClient=" + isClient + ", DistantHorizons=" + hasDh;
+            } else if (mixinClassName.endsWith(".SimpleTextureSpngMixin")) {
+                boolean hasLwjgl3ify = isModPresent("lwjgl3ify");
+                shouldApply = isClient && hasLwjgl3ify;
+                debugReason = "isClient=" + isClient + ", lwjgl3ify=" + hasLwjgl3ify;
             } else {
                 boolean hasGtnhLib = isModPresent("GTNHLib");
                 shouldApply = isClient && hasGtnhLib;
@@ -379,12 +422,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             debugReason = "CustomNpc=" + hasCustomNpc;
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.webctc.")) {
             boolean hasLegacyWebCtc = isLegacyWebCtcPresent();
+            boolean hasAnyWebCtc = hasLegacyWebCtc || isModPresent("WebCTC");
             boolean hasRtm = isModPresent("RTM");
-            shouldApply = hasLegacyWebCtc && hasRtm;
+            shouldApply = hasAnyWebCtc && hasRtm;
             if (shouldApply) {
                 net.suzumiya.crosstie.utils.WebCtcDirtyTracker.setEnabled(true);
             }
-            debugReason = "WebCTC_Legacy(<=1.2.0)=" + hasLegacyWebCtc + ", RTM=" + hasRtm;
+            debugReason = "WebCTC=" + hasAnyWebCtc + " (Legacy=" + hasLegacyWebCtc + "), RTM=" + hasRtm;
         } else if (mixinClassName.startsWith("net.suzumiya.crosstie.mixins.dimensionalanchors.")) {
             // "dimensionalanchors" is typical FML Mod ID, also check jar file name patterns
             boolean hasDA = isModPresent("DimensionalAnchors") || isModPresent("dimensionalanchors") || isModPresent("dimensional-anchor");
@@ -414,6 +458,10 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 shouldApply = isClient && hasRecipePlus;
                 debugReason = "isClient=" + isClient + ", RecipePlusMod=" + hasRecipePlus;
             }
+        } else if (mixinClassName.endsWith(".MinecraftServerAutoSaveIntervalMixin")) {
+            boolean hasHodgepodgeAutoSave = isHodgepodgeAutoSavePresent();
+            shouldApply = !hasHodgepodgeAutoSave;
+            debugReason = "HodgepodgeAutoSave=" + hasHodgepodgeAutoSave;
         } else {
             shouldApply = true;
             debugReason = "default=true";
@@ -456,6 +504,14 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         mixins.add("minecraft.ChatComponentTextNullGuardMixin");
         mixins.add("minecraft.ChatComponentStyleNullGuardMixin");
         mixins.add("minecraft.ServerConfigurationManagerLoginMixin");
+
+        // サーバー自動保存周期の Config 変更（Hodgepodge に同機能実装済み Ver がある場合はスキップしてそちらを優先）
+        if (!isHodgepodgeAutoSavePresent()) {
+            mixins.add("minecraft.MinecraftServerAutoSaveIntervalMixin");
+        } else {
+            System.out.println(
+                    "[CrossTieMixin] Hodgepodge AutoSaveInterval detected; skipping CrossTie MinecraftServerAutoSaveIntervalMixin.");
+        }
 
         // Hodgepodge
         if (isClient && isModPresent("Hodgepodge")) {
@@ -508,6 +564,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("rtm.EntityVehicleBaseFixRiderPosMixin");
             mixins.add("rtm.TrainMinimalChunkLoaderMixin");
             mixins.add("rtm.VehicleTrackerSyncPhaseMixin");
+            mixins.add("rtm.ItemInstalledObjectPipetteMixin");
+            mixins.add("rtm.ItemRailroadSignPipetteMixin");
 
             if (isModPresent("KaizPatch")) {
                 mixins.add("kaizpatch.RailTransitionSearchRangeMixin");
@@ -529,6 +587,13 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
 
         if (isClient && isModPresent("KaizPatch")) {
             mixins.add("kaizpatch.ModelLoaderKtFallbackMixin");
+            mixins.add("kaizpatch.CachedModelInternMixin");
+            if (isModPresent("RTM")) {
+                mixins.add("kaizpatch.ModelPackManagerPrepareSharedUseMixin");
+            }
+        }
+        if (isModPresent("RTM") && isModPresent("KaizPatch")) {
+            mixins.add("kaizpatch.RailMapSectionOptimizationMixin");
         }
 
         if (isModPresent("RailMapCustom")) {
@@ -553,6 +618,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("mcte.PacketMCTEKeySafeThreadMixin");
             mixins.add("mcte.PacketGeneratorSafeThreadMixin");
             mixins.add("mcte.ItemPainterSafeQueueMixin");
+            mixins.add("mcte.ItemMiniatureArmorSlotsMixin");
+            mixins.add("mcte.PacketNbtSafeThreadMixin");
         }
 
         // Client-side mixins
@@ -603,7 +670,9 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             }
 
             if (isModPresent("AngelicaGlsm")) {
-                mixins.add("angelica.AngelicaRenderGlobalDisplayListCrashMixin");
+                if (isNativeRenderGlobalDisplayListsEnabled()) {
+                    mixins.add("angelica.AngelicaRenderGlobalDisplayListCrashMixin");
+                }
                 mixins.add("angelica.IrisLoadingCompleteFixMixin");
                 mixins.add("angelica.PolygonRendererAngelicaMixin");
                 mixins.add("angelica.NGTTessellatorAngelicaMixin");
@@ -636,6 +705,8 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 // mixins.crosstie.json の client 配列に静的登録済みのため重複追加しない
                 mixins.add("rtm.RenderEntityInstalledObjectCullingMixin");
                 mixins.add("rtm.GuiSelectTexturePagingMixin");
+                mixins.add("rtm.GuiSelectModelSearchMixin");
+                mixins.add("rtm.GuiSelectModelDataMapMixin");
                 mixins.add("rtm.GuiTrainControlPanelFormationSyncMixin");
                 mixins.add("rtm.RtmPartsMatrixPushMixin");
                 mixins.add("rtm.BasicVehiclePartsRendererMixin");
@@ -649,7 +720,7 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("rtm.RenderItemWithModelCacheMixin");
                 mixins.add("rtm.ItemWithModelNbtSyncGuardMixin");
                 mixins.add("rtm.MixinSoundAPIEntityTrainBase");
-                mixins.add("rtm.PartsDoorGhostFixMixin");
+                // PartsDoorGhostFixMixin は RtmPartsMatrixPushMixin へ統合済み（HEAD キャンセル時の glPushMatrix リーク防止）
                 mixins.add("rtm.NGTRenderHelperDoorFilterMixin");
                 mixins.add("rtm.EntityTrainBaseOptimizationMixin");
                 // EntityVehicleBasePacketSmoothingMixin handles train and vehicle snapshots
@@ -679,6 +750,23 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
                 mixins.add("rtm.TileEntityOrnamentAabbMixin");
                 mixins.add("rtm.TileEntityLargeRailCoreSwitchDisplayListMixin");
                 mixins.add("rtm.TileEntityPaintDisplayListMixin");
+                // A-8: 特殊発光（light テクスチャ）点灯時の乗車・立ち乗りエンティティおよび一人称ハンド発光同期
+                mixins.add("minecraft.EntityVehicleLightMixin");
+                mixins.add("minecraft.ItemRendererVehicleLightMixin");
+                // D-5: RTM 関連 Missing Texture (.png 欠落) 検出
+                mixins.add("minecraft.TextureManagerMissingTextureMixin");
+                // パフォーマンス改善事業 (Phase 2 クライアント専用描画・台車最適化)
+                mixins.add("rtm.RenderContainerCacheMixin");
+                mixins.add("rtm.RenderArtilleryCacheMixin");
+                mixins.add("rtm.RenderPipeOptimizationMixin");
+                mixins.add("rtm.RenderRailroadSignOptimizationMixin");
+                mixins.add("rtm.EntityBogieClientOptMixin");
+                // 上位5項目パフォーマンス改善 (P3-2 / P2-L4②)
+                mixins.add("rtm.RenderTurntableLightmapMixin");
+                mixins.add("rtm.RenderMirrorTexEnvMixin");
+                if (isModPresent("KaizPatch")) {
+                    mixins.add("rtm.ModelObjectScriptInitOptimizationMixin");
+                }
 
 
                 if (isModPresent("NGTLib")) {
@@ -728,6 +816,22 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             if (isModPresent("NGTLib")) {
                 mixins.add("ngtlib.TileEntityPlaceableAabbMixin");
                 mixins.add("ngtlib.NGTClientProxyDistanceMixin");
+                mixins.add("ngtlib.NGTWorldBrightnessMixin");
+                mixins.add("ngtlib.GuiTextFieldCustomImeMixin");
+                mixins.add("ngtlib.GuiScreenCustomImeMixin");
+                mixins.add("ngtlib.NGTFileLoaderDialogFixMixin");
+                mixins.add("ngtlib.NGTObjectTooltipCacheMixin");
+                // パフォーマンス改善事業 (Phase 2 NGTLib クライアント専用 3Dモデルロード・パース・法線最適化)
+                mixins.add("ngtlib.FaceNormalOptimizationMixin");
+                mixins.add("ngtlib.GroupObjectNormalOptimizationMixin");
+                mixins.add("ngtlib.VertexHashOptimizationMixin");
+                mixins.add("ngtlib.MqoModelOptimizationMixin");
+                mixins.add("ngtlib.ObjModelOptimizationMixin");
+                mixins.add("ngtlib.PolygonModelOptimizationMixin");
+                mixins.add("ngtlib.PolygonModelSnapshotOptimizationMixin");
+                // 上位5項目パフォーマンス改善 (P3-2)
+                mixins.add("ngtlib.NGTOModelLightmapMixin");
+                mixins.add("ngtlib.NGTZModelPartsLightmapMixin");
                 mixins.add("minecraft.TileEntityRendererDispatcherDistanceMixin");
                 if (isModPresent("AngelicaGlsm") || isModPresent("lwjgl3ify")) {
                     mixins.add("ngtlib.NGTTextScriptRedirectMixin");
@@ -737,12 +841,17 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             if (isModPresent("DistantHorizons")) {
                 mixins.add("minecraft.WorldDhReadSetMixin");
             }
+            if (isModPresent("lwjgl3ify")) {
+                mixins.add("minecraft.SimpleTextureSpngMixin");
+            }
 
             // MCTE client
             if (isModPresent("MCTE")) {
                 mixins.add("mcte.TileEntityMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderMiniatureOptimizationMixin");
                 mixins.add("mcte.RenderEditorGlStateFixMixin");
+                mixins.add("mcte.RenderItemMiniatureArmorMixin");
+                mixins.add("mcte.GuiEditorExportImportFixMixin");
             }
         }
 
@@ -754,6 +863,11 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("minecraft.WorldVehicleIndexMixin");
             mixins.add("rtm.TileEntityElectricalWiringInvalidateMixin");
             mixins.add("rtm.RailMapChunkLoadMixin");
+            mixins.add("rtm.RailMapCustomScriptNameMixin");
+            mixins.add("rtm.ModelPackManagerScriptErrorMixin");
+            // D-5: 非 JS モデルパッククラッシュ（JSON 構文・3D モデル欠落/書式異常・ModelPackException）診断
+            mixins.add("rtm.CrashableFutureTaskErrorMixin");
+            mixins.add("rtm.ModelPackLoadThreadErrorMixin");
             mixins.add("rtm.TileEntityLargeRailCoreInvalidateMixin");
             mixins.add("rtm.TileEntityLargeRailBaseOptimizationMixin");
             mixins.add("rtm.TileEntityLargeRailCoreOptimizationMixin");
@@ -781,6 +895,16 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             // 同 tick 内の onUpdate() 本体と getActiveRailMap() からはキャッシュを参照する。
             // 分岐レールが通常レールより4倍重い(~11.4% vs ~3.02%)原因の主要部を削減。
             mixins.add("rtm.PointRSCacheMixin");
+            // パフォーマンス改善事業 (Phase 2 共通/サーバー最適化)
+            mixins.add("rtm.ModelPackLoadThreadSingleScanMixin");
+            mixins.add("rtm.RailTransitionResolverOptimizationMixin");
+            mixins.add("rtm.BogieControllerOptimizationMixin");
+            mixins.add("rtm.EntityVehicleBaseModelSetCacheMixin");
+            mixins.add("rtm.RailMapBreakOptimizationMixin");
+            mixins.add("rtm.FormationOptimizationMixin");
+            // 上位5項目パフォーマンス改善 (P2-T1 共通/サーバー)
+            mixins.add("rtm.RailMapBasicFastPosMixin");
+            mixins.add("rtm.EntityBogiePosOptimizationMixin");
         }
 
         if (isModPresent("NGTLib")) {
@@ -788,11 +912,22 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
             mixins.add("ngtlib.PacketNBTRangeBroadcastMixin");
             mixins.add("ngtlib.NGTMathOptimizationMixin");
             mixins.add("ngtlib.BezierCurveOptimizationMixin");
+            mixins.add("ngtlib.StraightLineOptimizationMixin");
+            // D-5: NGTJson.readFromJson のファイル・生 JSON コンテキスト保持
+            mixins.add("ngtlib.NGTJsonContextMixin");
+            // パフォーマンス改善事業 (Phase 2/3 NGTLib 共通ロード最適化)
+            mixins.add("ngtlib.NGTObjectReadOptimizationMixin");
+            mixins.add("ngtlib.NGTFileLoaderArchiveCacheMixin");
+        }
+
+        // P3-6: Hodgepodge / ArchaicFix 非導入環境向け World.updateEntities 大量 TE 削除 O(N^2)->O(N) 補完
+        if (!isModPresent("Hodgepodge") && !isModPresent("ArchaicFix")) {
+            mixins.add("minecraft.WorldTileEntityRemovalOptimizationMixin");
         }
 
         // WebCTC (RTM-side hooks are registered here; WebCTC-target mixins are registered in CrossTieLateMixinLoader)
-        // WebCTC 1.2.1+ は全面刷新されているため 1.2.0 以前のみ適用する
-        if (isLegacyWebCtcPresent() && isModPresent("RTM")) {
+        // Legacy (<=1.2.0) および 1.2.1+ の双方で WebCtcDirtyTracker フックを共用する
+        if ((isLegacyWebCtcPresent() || isModPresent("WebCTC")) && isModPresent("RTM")) {
             net.suzumiya.crosstie.utils.WebCtcDirtyTracker.setEnabled(true);
             mixins.add("webctc.TileEntityLargeRailCoreWebCtcHookMixin");
             mixins.add("webctc.TileEntitySignalWebCtcHookMixin");
@@ -832,6 +967,22 @@ public class CrossTieMixinPlugin implements IMixinConfigPlugin {
         System.out.println(
                 "[CrossTieMixin] Dynamic mixin count: " + mixins.size() + " / " + (isClient ? "CLIENT" : "SERVER"));
         return mixins;
+    }
+
+    private boolean isHodgepodgeAutoSavePresent() {
+        if (!isModPresent("Hodgepodge")) {
+            return false;
+        }
+        try {
+            net.minecraft.launchwrapper.LaunchClassLoader loader = net.minecraft.launchwrapper.Launch.classLoader;
+            if (loader == null) {
+                return true;
+            }
+            return loader.getResource(
+                    "com/mitchej123/hodgepodge/mixins/early/minecraft/server/MixinMinecraftServer_AutoSaveInterval.class") != null;
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     private boolean isWhiteChatImePresent() {

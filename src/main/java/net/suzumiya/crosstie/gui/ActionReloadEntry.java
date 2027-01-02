@@ -3,12 +3,16 @@ package net.suzumiya.crosstie.gui;
 import cpw.mods.fml.client.config.GuiConfig;
 import cpw.mods.fml.client.config.GuiConfigEntries;
 import cpw.mods.fml.client.config.IConfigElement;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiYesNo;
 import net.minecraft.client.gui.GuiYesNoCallback;
 import net.minecraft.client.resources.I18n;
+import net.suzumiya.crosstie.CrossTieConfig;
 
 @SuppressWarnings({ "rawtypes" })
 public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements GuiYesNoCallback {
+
+    private boolean forceFullReload = false;
 
     public ActionReloadEntry(GuiConfig owningScreen, GuiConfigEntries owningEntryList, IConfigElement configElement) {
         super(owningScreen, owningEntryList, configElement);
@@ -24,9 +28,13 @@ public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements G
                 this.mc.displayGuiScreen(
                         new GuiWarningScreen(this.owningScreen, I18n.format("crosstie.gui.reloadPacks.warn_in_world")));
             } else {
+                this.forceFullReload = GuiScreen.isShiftKeyDown() || !CrossTieConfig.preferDifferentialPackReload;
+                String titleKey = this.forceFullReload
+                        ? "crosstie.gui.reloadPacks.confirm_full"
+                        : "crosstie.gui.reloadPacks.confirm_diff";
                 GuiYesNo guiYesNo = new GuiYesNo(
                         this,
-                        I18n.format("crosstie.gui.reloadPacks.confirm"),
+                        I18n.format(titleKey),
                         I18n.format("crosstie.gui.reloadPacks.confirm_sub"),
                         0);
                 this.mc.displayGuiScreen(guiYesNo);
@@ -39,7 +47,7 @@ public class ActionReloadEntry extends GuiConfigEntries.ButtonEntry implements G
     @Override
     public void confirmClicked(boolean result, int id) {
         if (result) {
-            Thread loadingThread = RTMReloadPacksLogic.reloadPacks();
+            Thread loadingThread = RTMReloadPacksLogic.reloadPacks(this.forceFullReload);
             GuiReloadingWaitScreen waitScreen = new GuiReloadingWaitScreen(loadingThread);
             if (loadingThread == null) {
                 waitScreen.hasError = true;

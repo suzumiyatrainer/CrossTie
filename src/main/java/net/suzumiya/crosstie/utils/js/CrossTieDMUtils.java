@@ -213,13 +213,26 @@ public final class CrossTieDMUtils {
      * 編成エントリ(FormationEntry等)からEntityTrainBaseを取得する。 FormationEntry.train
      * はリフレクションではなくpublicフィールドとして直接公開されているため、 getTrain()のようなメソッド呼び出しは行わないこと(存在しない)。
      */
+    private static volatile Class<?> cachedFormationEntryClass = null;
+    private static volatile Field cachedTrainField = null;
+    private static volatile Class<?> cachedTrainClass = null;
+    private static volatile Method cachedGetResourceState = null;
+    private static volatile Class<?> cachedResourceStateClass = null;
+    private static volatile Method cachedGetDataMap = null;
+
     public static EntityTrainBase getTrainFromFormationEntry(Object entry) {
         if (entry instanceof EntityTrainBase)
             return (EntityTrainBase) entry;
         if (entry == null)
             return null;
         try {
-            Field trainField = entry.getClass().getField("train");
+            Class<?> cls = entry.getClass();
+            Field trainField = cachedTrainField;
+            if (cls != cachedFormationEntryClass || trainField == null) {
+                trainField = cls.getField("train");
+                cachedTrainField = trainField;
+                cachedFormationEntryClass = cls;
+            }
             return (EntityTrainBase) trainField.get(entry);
         } catch (Exception e) {
             return null;
@@ -230,10 +243,28 @@ public final class CrossTieDMUtils {
      * 編成メンバー車両のDataMapをリフレクション経由で取得する。
      */
     public static Object getFormationDataMap(EntityTrainBase fEntity) {
+        if (fEntity == null) {
+            return null;
+        }
         try {
-            Method getResourceState = fEntity.getClass().getMethod("getResourceState");
+            Class<?> tCls = fEntity.getClass();
+            Method getResourceState = cachedGetResourceState;
+            if (tCls != cachedTrainClass || getResourceState == null) {
+                getResourceState = tCls.getMethod("getResourceState");
+                cachedGetResourceState = getResourceState;
+                cachedTrainClass = tCls;
+            }
             Object rState = getResourceState.invoke(fEntity);
-            Method getDataMap = rState.getClass().getMethod("getDataMap");
+            if (rState == null) {
+                return null;
+            }
+            Class<?> rCls = rState.getClass();
+            Method getDataMap = cachedGetDataMap;
+            if (rCls != cachedResourceStateClass || getDataMap == null) {
+                getDataMap = rCls.getMethod("getDataMap");
+                cachedGetDataMap = getDataMap;
+                cachedResourceStateClass = rCls;
+            }
             return getDataMap.invoke(rState);
         } catch (Exception e) {
             return null;
