@@ -42,7 +42,7 @@ CrossTie는 RTM / NGTLib / MCTE (KaizPatchX), Angelica, Bamboo(대나무 모드)
 
 | 모드명 | 권장 버전 | 구분 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta3` | **코어** |
+| **CrossTie** | `1.0.0-Beta4` | **코어** |
 | **UniMixins** | `0.3.1+` | **필수** |
 | **KaizPatchX** | `1.10.4` | 권장 |
 | **Angelica** | `2.3.0+` | 권장 |

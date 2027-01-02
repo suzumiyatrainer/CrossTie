@@ -42,7 +42,7 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 
 | Mod名 | 推奨バージョン | 区分 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta3` | **本体** |
+| **CrossTie** | `1.0.0-Beta4` | **本体** |
 | **UniMixins** | `0.3.1+` | **必須** |
 | **KaizPatchX** | `1.10.4` | 推奨 |
 | **Angelica** | `2.3.0+` | 推奨 |

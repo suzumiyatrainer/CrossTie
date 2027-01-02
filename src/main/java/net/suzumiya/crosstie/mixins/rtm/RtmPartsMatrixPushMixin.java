@@ -2,6 +2,7 @@ package net.suzumiya.crosstie.mixins.rtm;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import jp.ngt.ngtlib.renderer.GLHelper;
 import jp.ngt.rtm.entity.vehicle.EntityVehicleBase;
 import jp.ngt.rtm.render.Parts;
 import jp.ngt.rtm.render.PartsRenderer;
@@ -37,7 +38,15 @@ public abstract class RtmPartsMatrixPushMixin {
     public String[] objNames;
 
     /**
-     * Parts.render() の開始時: スキップ判定を通過した場合のみ glPushMatrix() + enter() を実行する。
+     * ネストされた Parts.render() 呼び出しごとに実際に glPushMatrix() を実行したかを記録するビットスタック。
+     * DisplayList コンパイル中は glPushMatrix()/glPopMatrix() を記録しないようにしつつ、
+     * HEAD/RETURN の対応を絶対に崩さない。
+     */
+    @Unique
+    private static final ThreadLocal<long[]> CROSSTIE_PUSH_STACK = ThreadLocal.withInitial(() -> new long[2]);
+
+    /**
+     * Parts.render() の開始時: スキップ判定を通過した場合のみ処理を実行する。
      */
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void crosstie$onRenderHead(PartsRenderer<?, ?> renderer, CallbackInfo ci) {
@@ -52,16 +61,44 @@ public abstract class RtmPartsMatrixPushMixin {
             ci.cancel();
             return;
         }
-        GL11.glPushMatrix();
+        boolean pushed = false;
+        if (!GLHelper.isCompiling()) {
+            GL11.glPushMatrix();
+            pushed = true;
+        }
+        long[] stack = CROSSTIE_PUSH_STACK.get();
+        int depth = (int) stack[0];
+        if (depth < 64) {
+            long bit = 1L << depth;
+            if (pushed) {
+                stack[1] |= bit;
+            } else {
+                stack[1] &= ~bit;
+            }
+        }
+        stack[0] = depth + 1;
         CrossTiePartsRenderContext.enter();
     }
 
     /**
-     * Parts.render() の終了時: glPopMatrix() を実行し、コンテキストから抜ける。
+     * Parts.render() の終了時: HEAD で実際に push した場合のみ glPopMatrix() を実行し、コンテキストから抜ける。
      */
     @Inject(method = "render", at = @At("RETURN"))
     private void crosstie$onRenderReturn(PartsRenderer<?, ?> renderer, CallbackInfo ci) {
-        GL11.glPopMatrix();
+        long[] stack = CROSSTIE_PUSH_STACK.get();
+        int depth = (int) stack[0] - 1;
+        boolean shouldPop = false;
+        if (depth >= 0) {
+            stack[0] = depth;
+            if (depth < 64) {
+                long bit = 1L << depth;
+                shouldPop = (stack[1] & bit) != 0L;
+                stack[1] &= ~bit;
+            }
+        }
+        if (shouldPop) {
+            GL11.glPopMatrix();
+        }
         CrossTiePartsRenderContext.exit();
     }
 
