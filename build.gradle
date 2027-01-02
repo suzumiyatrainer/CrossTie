@@ -1,3 +1,13 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        // ATSAssistMod (JarInJar) の core.jar.lzma を展開するために使用
+        classpath 'org.tukaani:xz:1.10'
+    }
+}
+
 plugins {
     id 'java-library'
     id 'com.gtnewhorizons.retrofuturagradle' version '2.0.4'
@@ -145,9 +155,44 @@ def downloadWebCTC = tasks.register('downloadWebCTC') {
     }
 }
 
+// GitHub ReleaseからATSAssistModをダウンロードし、JarInJar内のcore.jar.lzmaを展開する設定（CI・ローカル共通）
+def atsAssistOuterJarFile = file("$buildDir/downloaded-libs/ATSAssistMod-mc1.7.10-v1.8.0-rc.2.jar")
+def atsAssistCoreJarFile = file("$buildDir/downloaded-libs/ATSAssistMod-mc1.7.10-v1.8.0-rc.2-core.jar")
+def downloadATSAssistMod = tasks.register('downloadATSAssistMod') {
+    outputs.file(atsAssistCoreJarFile)
+    doLast {
+        if (!atsAssistCoreJarFile.exists()) {
+            atsAssistCoreJarFile.parentFile.mkdirs()
+            if (!atsAssistOuterJarFile.exists()) {
+                println "Downloading ATSAssistMod jar from GitHub Release..."
+                new URL("https://github.com/Kai-Z-JP/ATSAssistMod/releases/download/1.8.0-rc.2/ATSAssistMod-mc1.7.10-v1.8.0-rc.2.jar").withInputStream { input ->
+                    atsAssistOuterJarFile.withOutputStream { output ->
+                        output << input
+                    }
+                }
+            }
+            println "Extracting core.jar.lzma from ATSAssistMod jar..."
+            def zipFile = new java.util.zip.ZipFile(atsAssistOuterJarFile)
+            try {
+                def entry = zipFile.getEntry('core.jar.lzma')
+                if (entry == null) {
+                    throw new GradleException("core.jar.lzma not found in ${atsAssistOuterJarFile}")
+                }
+                new org.tukaani.xz.LZMAInputStream(zipFile.getInputStream(entry)).withCloseable { lzmaIn ->
+                    atsAssistCoreJarFile.withOutputStream { out ->
+                        out << lzmaIn
+                    }
+                }
+            } finally {
+                zipFile.close()
+            }
+        }
+    }
+}
+
 // Gradleのプロジェクト評価前にダウンロードを保証
 tasks.withType(JavaCompile).configureEach {
-    dependsOn downloadWebCTC
+    dependsOn downloadWebCTC, downloadATSAssistMod
 }
 
 dependencies {
@@ -230,6 +275,9 @@ dependencies {
 
     // WebCTC: GitHub Release から自動取得したファイルを rfg.deobf に渡す
     compileOnly rfg.deobf(files(webctcJarFile))
+
+    // ATSAssistMod: GitHub Release から自動取得・展開した core.jar を rfg.deobf に渡す
+    compileOnly rfg.deobf(files(atsAssistCoreJarFile))
 
     // IFTTTUtilMixin用: ATSAssistModが実行時に提供するJacksonのDatabindを
     // コンパイル時のみ参照する(CrossTie本体には同梱しない)

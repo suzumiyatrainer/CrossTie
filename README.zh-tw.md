@@ -26,7 +26,7 @@ CrossTie 將橫跨多個模組（例如 RTM / NGTLib / MCTE (KaizPatchX)、Angel
 | **Gradle** | `9.9.4` |
 | **必備模組** | `UniMixins 0.3.1+` |
 | **建置系統** | RetroFuturaGradle 2.0.4 |
-| **最後確認** | `2026-12-31` |
+| **最後確認** | `2027-01-02` |
 
 ### 🔍 內部結構索引
 * **Mixin 控制**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -42,11 +42,11 @@ CrossTie 將橫跨多個模組（例如 RTM / NGTLib / MCTE (KaizPatchX)、Angel
 
 | 模組名稱 | 推薦版本 | 類別 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta2` | **核心** |
+| **CrossTie** | `1.0.0-Beta3` | **核心** |
 | **UniMixins** | `0.3.1+` | **必備** |
 | **KaizPatchX** | `1.10.4` | 推薦 |
-| **Angelica** | `2.2.30+` | 推薦 |
-| **GTNHLib** | `0.11.52+` | 推薦 |
+| **Angelica** | `2.3.0+` | 推薦 |
+| **GTNHLib** | `0.12.32+` | 推薦 |
 | **Hodgepodge** | `2.7.193` | 選用 |
 | **ArchaicFix** | `0.8.0+` | 選用 |
 | **ShaderFixer** | `5.4+` | 選用 |

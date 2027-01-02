@@ -26,7 +26,7 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 | **Gradle** | `9.9.4` |
 | **必須Mod** | `UniMixins 0.3.1+` |
 | **ビルドシステム** | RetroFuturaGradle 2.0.4 |
-| **最終確認** | `2026-12-31` |
+| **最終確認** | `2027-01-02` |
 
 ### 🔍 内部構造インデックス
 * **Mixin 制御**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -42,11 +42,11 @@ CrossTie は、RTM / NGTLib / MCTE (KaizPatchX)、Angelica、Bamboo（竹Mod）�
 
 | Mod名 | 推奨バージョン | 区分 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta2` | **本体** |
+| **CrossTie** | `1.0.0-Beta3` | **本体** |
 | **UniMixins** | `0.3.1+` | **必須** |
 | **KaizPatchX** | `1.10.4` | 推奨 |
-| **Angelica** | `2.2.30+` | 推奨 |
-| **GTNHLib** | `0.11.52+` | 推奨 |
+| **Angelica** | `2.3.0+` | 推奨 |
+| **GTNHLib** | `0.12.32+` | 推奨 |
 | **Hodgepodge** | `2.7.193` | 任意 |
 | **ArchaicFix** | `0.8.0+` | 任意 |
 | **ShaderFixer** | `5.4+` | 任意 |

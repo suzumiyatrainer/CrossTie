@@ -26,7 +26,7 @@ CrossTie는 RTM / NGTLib / MCTE (KaizPatchX), Angelica, Bamboo(대나무 모드)
 | **Gradle** | `9.9.4` |
 | **필수 모드** | `UniMixins 0.3.1+` |
 | **빌드 시스템** | RetroFuturaGradle 2.0.4 |
-| **최종 확인** | `2026-12-31` |
+| **최종 확인** | `2027-01-02` |
 
 ### 🔍 내부 구조 인덱스
 * **Mixin 제어**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -42,11 +42,11 @@ CrossTie는 RTM / NGTLib / MCTE (KaizPatchX), Angelica, Bamboo(대나무 모드)
 
 | 모드명 | 권장 버전 | 구분 |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta2` | **코어** |
+| **CrossTie** | `1.0.0-Beta3` | **코어** |
 | **UniMixins** | `0.3.1+` | **필수** |
 | **KaizPatchX** | `1.10.4` | 권장 |
-| **Angelica** | `2.2.30+` | 권장 |
-| **GTNHLib** | `0.11.52+` | 권장 |
+| **Angelica** | `2.3.0+` | 권장 |
+| **GTNHLib** | `0.12.32+` | 권장 |
 | **Hodgepodge** | `2.7.193` | 선택 |
 | **ArchaicFix** | `0.8.0+` | 선택 |
 | **ShaderFixer** | `5.4+` | 선택 |

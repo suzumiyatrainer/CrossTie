@@ -26,7 +26,7 @@ CrossTie provides **rendering load reduction, update frequency suppression, and 
 | **Gradle** | `9.9.4` |
 | **Required Mod** | `UniMixins 0.3.1+` |
 | **Build System** | RetroFuturaGradle 2.0.4 |
-| **Last Checked** | `2026-12-31` |
+| **Last Checked** | `2027-01-02` |
 
 ### 🔍 Internal Structure Index
 * **Mixin Control**: [`CrossTieMixinPlugin.java`](./src/main/java/net/suzumiya/crosstie/mixins/CrossTieMixinPlugin.java)
@@ -42,11 +42,11 @@ Recommended mod versions for a smooth experience.
 
 | Mod Name | Recommended Version | Category |
 | --- | --- | --- |
-| **CrossTie** | `1.0.0-Beta2` | **Core** |
+| **CrossTie** | `1.0.0-Beta3` | **Core** |
 | **UniMixins** | `0.3.1+` | **Required** |
 | **KaizPatchX** | `1.10.4` | Recommended |
-| **Angelica** | `2.2.30+` | Recommended |
-| **GTNHLib** | `0.11.52+` | Recommended |
+| **Angelica** | `2.3.0+` | Recommended |
+| **GTNHLib** | `0.12.32+` | Recommended |
 | **Hodgepodge** | `2.7.193` | Optional |
 | **ArchaicFix** | `0.8.0+` | Optional |
 | **ShaderFixer** | `5.4+` | Optional |
